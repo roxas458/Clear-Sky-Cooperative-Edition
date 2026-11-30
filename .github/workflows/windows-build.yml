@@ -9,6 +9,7 @@ on:
   push:
     paths:
       - Clear_Sky_Together_0.10.0_Cloud_Build.zip
+      - .github/workflows/windows-build.yml
 permissions:
   contents: read
 jobs:
@@ -42,6 +43,21 @@ jobs:
           python engine/apply.py upstream --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python engine/apply.py upstream
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Normalize temporary test paths
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          p = Path("tests/alpha_test.py")
+          source = p.read_text(encoding="utf-8")
+          old = "root=Path(td);game="
+          new = "root=Path(td).resolve();game="
+          if source.count(old) == 1:
+              p.write_text(source.replace(old, new), encoding="utf-8")
+          elif new not in source:
+              raise RuntimeError("Unexpected alpha_test.py; cannot apply path fix")
+          '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and test CST
         run: |
