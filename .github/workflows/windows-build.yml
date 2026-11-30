@@ -10,6 +10,8 @@ on:
     paths:
       - Clear_Sky_Together_0.10.0_Cloud_Build.zip
       - .github/workflows/windows-build.yml
+      - ci/cst103.py
+      - ci/cst_launcher.cpp
 permissions:
   contents: read
 jobs:
@@ -197,6 +199,11 @@ jobs:
               assert 'set "CST_HUD=1"' in s and 'start "" /wait' in s
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.10.3 player replication
+        shell: pwsh
+        run: |
+          python ci/cst103.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and test CST
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -236,15 +243,21 @@ jobs:
           foreach ($name in @('xrGame.dll','xrEngine.exe','cst_bridge.dll','cst_server.exe','cst_client.exe')) {
             if (!(Test-Path "out/bin/$name")) { throw "Missing $name" }
           }
+          Copy-Item build/Release/cst_launcher.exe out/bin/
           Copy-Item ci-runtime/* out/
+          & out/bin/cst_launcher.exe --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($name in @('CST_LOCAL_HOST.cmd','CST_LOCAL_GUEST.cmd','CST_LOCAL_PREPARE.cmd','CST_LOCAL_HOST_SAFE.cmd','CST_LOCAL_GUEST_SAFE.cmd')) {
+            if (!(Test-Path "out/$name")) { throw "Missing $name" }
+          }
           git -C upstream rev-parse HEAD | Set-Content out/OPENXRAY_COMMIT.txt
       - name: Verify packaged CST engine hook
         shell: pwsh
         run: |
-          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.10.2] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.10.3] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: CST-0.10.2-Windows-x64-EXPERIMENTAL
+          name: CST-0.10.3-Windows-x64-EXPERIMENTAL
           path: out/
           if-no-files-found: error
