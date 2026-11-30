@@ -12,7 +12,7 @@
 #include <string>
 namespace cst_sync {
 using Clock=std::chrono::steady_clock;
-constexpr unsigned item_limit=64, player_limit=4;
+constexpr unsigned item_limit=48, task_limit=32, player_limit=4;
 constexpr size_t capacity=32768;
 inline bool token(const std::string& s) {
     return !s.empty() && s.size()<=80 && s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")==std::string::npos;
@@ -24,6 +24,8 @@ struct Player {
     float health=0,power=0,radiation=0,weight=0;
     unsigned money=0,count=0,complete=0;
     std::map<std::string,unsigned> items;
+    unsigned task_count=0, tasks_complete=0;
+    std::map<std::string,unsigned> tasks;
 };
 struct Environment {
     std::string map,weather;
@@ -34,6 +36,8 @@ struct Environment {
 inline void write_player(std::ostream& out,const Player& p) {
     out<<p.map<<' '<<p.health<<' '<<p.power<<' '<<p.radiation<<' '<<p.money<<' '<<p.count<<' '<<p.weight<<' '<<p.complete<<' '<<p.items.size();
     for(const auto& item:p.items) out<<' '<<item.first<<' '<<item.second;
+    out<<' '<<p.task_count<<' '<<p.tasks_complete<<' '<<p.tasks.size();
+    for(const auto& task:p.tasks) out<<' '<<task.first<<' '<<task.second;
 }
 inline bool read_player(std::istringstream& in,Player& p) {
     Player v;unsigned n;
@@ -45,7 +49,11 @@ inline bool read_player(std::istringstream& in,Player& p) {
         if(!(in>>key>>amount)||!token(key)||!amount||amount>100000||sum>100000-amount||!v.items.emplace(key,amount).second)return false;
         sum+=amount;
     }
-    if(!end(in)||(v.complete&&sum!=v.count))return false;
+    if(v.complete&&sum!=v.count)return false;
+    unsigned tasks;
+    if(!(in>>v.task_count>>v.tasks_complete>>tasks)||v.task_count>100000||v.tasks_complete>1||tasks>task_limit||(!v.tasks_complete&&tasks)||(v.tasks_complete&&tasks!=v.task_count))return false;
+    for(unsigned i=0;i<tasks;++i){std::string key;unsigned state;if(!(in>>key>>state)||!token(key)||state>8||!v.tasks.emplace(key,state).second)return false;}
+    if(!end(in))return false;
     p=std::move(v);return true;
 }
 inline void write_env(std::ostream& out,const Environment& e){out<<e.map<<' '<<e.time<<' '<<e.factor<<' '<<e.weather<<' '<<e.fx;}
@@ -61,7 +69,7 @@ inline std::string update(const Player& p,const Environment* e=nullptr){
     if(e){out<<" | E ";write_env(out,*e);}return out.str();
 }
 inline bool parse_update(const std::string& payload,Player& p,Environment& e,bool& has_env){
-    if(payload.size()>=capacity)return false;
+    if(payload.empty()||payload.size()>=capacity||payload.back()=='|')return false;
     std::istringstream all(payload);std::string part,code;
     if(!std::getline(all,part,'|'))return false;
     std::istringstream row(part);row.imbue(std::locale::classic());
