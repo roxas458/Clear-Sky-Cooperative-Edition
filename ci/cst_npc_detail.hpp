@@ -1,4 +1,5 @@
-#pragma once
+#ifndef CST_NPC_DETAIL_HPP_INCLUDED
+#define CST_NPC_DETAIL_HPP_INCLUDED
 // Shared wire metadata for NPC snapshots. No pointers or native object IDs are
 // used as permanent cross-save identity. Legacy rows remain readable.
 #include <cmath>
@@ -53,3 +54,4 @@ inline bool same_identity(const Detail& a,const Detail& b) {
     return a.name!="-"&&a.name==b.name;
 }
 }
+#endif // CST_NPC_DETAIL_HPP_INCLUDED
