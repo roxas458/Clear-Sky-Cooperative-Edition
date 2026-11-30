@@ -97,13 +97,14 @@ try:
         assert command(f"INVDO {r} take bandage 2").startswith("OK INV ")
         s=command("INVREAD")
         assert count(s,"B","bandage")==2 and count(s,"C","bandage")==10
+        assert host(scan)=="OK INVSCAN"
         assert "G 43 bread" in command("INVGROUND")
         bridge.cst_stop()
         wait(lambda: count(host("INVREAD"),"C","bandage")==12)
         # Disconnect returns all virtual stock, and cancels outstanding offers.
         assert owner(f"INVDO {revision(owner('INVREAD'))} offer {target} bread 2 0").startswith("OK INV ")
         gf.close();gs.close()
-        wait(lambda: " | O " not in host("INVREAD"))
+        wait(lambda: count(host("INVREAD"),"C","bread")+count(host("INVREAD"),"B","bread")==8 and " | O " not in host("INVREAD"))
         v=host("INVREAD")
         assert count(v,"C","bread")+count(v,"B","bread")==8
     print("PASS: atomic shared inventory, revision race, escrow, credits, permissions, native ground catalogue, DLL, disconnect refunds")
