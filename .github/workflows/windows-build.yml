@@ -1,0 +1,91 @@
+name: CST Windows alpha build
+on:
+  workflow_dispatch:
+    inputs:
+      openxray_ref:
+        description: OpenXRay branch or exact commit
+        default: dev
+        required: true
+  push:
+    paths:
+      - Clear_Sky_Together_0.10.0_Cloud_Build.zip
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract CST project
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath Clear_Sky_Together_0.10.0_Cloud_Build.zip -DestinationPath extracted
+          $src = 'extracted/clear_sky_together'
+          foreach ($item in @('src','engine','tests','tools','ci-runtime','windows','CMakeLists.txt','alpha_config.json')) {
+            Copy-Item -Recurse -LiteralPath "$src/$item" -Destination .
+          }
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenXRay/xray-16
+          ref: ${{ inputs.openxray_ref || 'dev' }}
+          path: upstream
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: microsoft/setup-msbuild@v2
+      - uses: NuGet/setup-nuget@v2
+      - name: Check and apply CST source hook
+        run: |
+          python engine/apply.py upstream --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python engine/apply.py upstream
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and test CST
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --config Debug
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/run_all.py build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Restore engine dependencies
+        working-directory: upstream
+        run: nuget restore src/engine.sln
+      - name: Build patched OpenXRay
+        working-directory: upstream/src
+        run: msbuild engine.sln /m /p:Configuration=Mixed /p:Platform=x64
+      - name: Stage network binaries with engine
+        shell: pwsh
+        run: |
+          $dest = 'upstream/bin/x64/Mixed'
+          if (!(Test-Path "$dest/xrGame.dll") -or !(Test-Path "$dest/xrEngine.exe")) { throw 'Expected engine binaries not found' }
+          Copy-Item build/Release/cst_bridge.dll $dest
+          Copy-Item build/Release/cst_server.exe $dest
+          Copy-Item build/Release/cst_client.exe $dest
+      - name: Package engine
+        working-directory: upstream
+        shell: cmd
+        run: misc\windows\xr_pack_build.cmd Mixed x64
+      - name: Prepare test artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path out | Out-Null
+          $archive = @(Get-ChildItem upstream/res/OpenXRay.*.7z)
+          if ($archive.Count -ne 1) { throw 'Expected a single engine archive' }
+          & 7z x $archive[0].FullName '-oout' -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($name in @('xrGame.dll','xrEngine.exe','cst_bridge.dll','cst_server.exe')) {
+            if (!(Test-Path "out/bin/$name")) { throw "Missing $name" }
+          }
+          Copy-Item ci-runtime/* out/
+          git -C upstream rev-parse HEAD | Set-Content out/OPENXRAY_COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CST-0.10.0-Windows-x64-EXPERIMENTAL
+          path: out/
+          if-no-files-found: error
