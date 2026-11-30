@@ -4,7 +4,7 @@ on:
     inputs:
       openxray_ref:
         description: OpenXRay branch or exact commit
-        default: dev
+        default: e973013044fd9afcfa4eb214a811988d14b71a0d
         required: true
   push:
     paths:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: OpenXRay/xray-16
-          ref: ${{ inputs.openxray_ref || 'dev' }}
+          ref: ${{ inputs.openxray_ref || 'e973013044fd9afcfa4eb214a811988d14b71a0d' }}
           path: upstream
           submodules: recursive
           persist-credentials: false
@@ -57,6 +57,49 @@ jobs:
               p.write_text(source.replace(old, new), encoding="utf-8")
           elif new not in source:
               raise RuntimeError("Unexpected alpha_test.py; cannot apply path fix")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Add CST initialization diagnostics
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          p = Path("upstream/src/xrGame/cst_engine_hook.hpp")
+          s = p.read_text(encoding="utf-8")
+          def replace(old, new):
+              global s
+              if s.count(old) != 1:
+                  raise RuntimeError("Unexpected hook source: " + old[:80])
+              s = s.replace(old, new, 1)
+          replace("    bool attempted=false, visuals=false, animate=false, labels=false;",
+                  "    int last_gate=-1;\n    bool attempted=false, visuals=false, animate=false, labels=false;")
+          replace("        if(!ni||ni>=sizeof(ip)||!nn||nn>=sizeof(player)) return;",
+                  '        if(!ni||ni>=sizeof(ip)||!nn||nn>=sizeof(player)) { Msg("[CST] missing or invalid CST_IP/CST_NAME; start CST_HOST.cmd or CST_GUEST.cmd"); return; }\n        Msg("[CST] setup requested: %s:%s as %s",ip,np?port_text:"27040",player);')
+          replace('if(*end||!port||port>65535) return;',
+                  'if(*end||!port||port>65535) { Msg("[CST] invalid CST_PORT"); return; }')
+          replace("reinterpret_cast<LPCWSTR>(&attempted),&own)) return;",
+                  'reinterpret_cast<LPCWSTR>(&attempted),&own)) { Msg("[CST] GetModuleHandleEx failed: %lu",(unsigned long)GetLastError()); return; }')
+          replace("if(!n||n>=32768) return;",
+                  'if(!n||n>=32768) { Msg("[CST] cannot locate xrGame.dll: %lu",(unsigned long)GetLastError()); return; }')
+          replace("if(!n || n+sizeof(leaf)/sizeof(wchar_t)>32768) return;",
+                  'if(!n || n+sizeof(leaf)/sizeof(wchar_t)>32768) { Msg("[CST] invalid bridge path"); return; }')
+          replace('Msg("[CST] cst_bridge.dll not loaded")',
+                  'Msg("[CST] cst_bridge.dll not loaded, Win32 error %lu",(unsigned long)GetLastError())')
+          replace("    void frame(CLevel& level) {",
+                  '''    void frame(CLevel& level) {
+                  int gate=0;
+                  if(GEnv.isDedicatedServer) gate=1;
+                  else if(!level.game) gate=2;
+                  else if(!level.game_configured) gate=3;
+                  else if(!IsGameTypeSingle()) gate=4;
+                  else if(!smart_cast<CActor*>(level.CurrentEntity())) gate=5;
+                  else { auto name=level.name(); if(!name.c_str() || !name.c_str()[0]) gate=6; }
+                  if(gate!=last_gate) {
+                      last_gate=gate;
+                      const char* reasons[]={"ready","dedicated server","no game","game not configured","not single player","no current actor","no map"};
+                      Msg("[CST 0.10.1] frame hook active: %s; network requested=%d",reasons[gate],(!env("CST_IP").empty()&&!env("CST_NAME").empty())?1:0);
+                  }''')
+          p.write_text(s, encoding="utf-8")
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and test CST
@@ -100,8 +143,13 @@ jobs:
           }
           Copy-Item ci-runtime/* out/
           git -C upstream rev-parse HEAD | Set-Content out/OPENXRAY_COMMIT.txt
+      - name: Verify packaged CST engine hook
+        shell: pwsh
+        run: |
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.10.1] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: CST-0.10.0-Windows-x64-EXPERIMENTAL
+          name: CST-0.10.1-Windows-x64-DIAGNOSTIC
           path: out/
           if-no-files-found: error
