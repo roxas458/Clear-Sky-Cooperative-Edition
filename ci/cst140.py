@@ -244,7 +244,7 @@ edit("src/cst_launcher.cpp",[
     ('        setvar(L"CST_IP",ip.c_str());','''        if(!single){
         setvar(L"CST_INTERACTIONS",interactions?L"1":L"0");setvar(L"CST_DOOR_SYNC",doors?L"1":L"0");
         setvar(L"CST_IP",ip.c_str());'''),
-    ('        std::wstring command=L"\\\\\\""+exe.wstring()+L"\\\\\\""+args;', '''        }else{
+    ("        std::wstring command=L\"\\\"\"+exe.wstring()+L\"\\\"\"+args;", '''        }else{
             // The original data profile is locked; remove inherited CST variables before game start.
             auto* block=GetEnvironmentStringsW();
             if(!block)throw std::runtime_error("Cannot read environment");
@@ -254,7 +254,7 @@ edit("src/cst_launcher.cpp",[
             FreeEnvironmentStringsW(block);
             for(const auto& key:keys)SetEnvironmentVariableW(key.c_str(),nullptr);
         }
-        std::wstring command=L"\\\\\\""+exe.wstring()+L"\\\\\\""+args;'''),
+''' + "        std::wstring command=L\"\\\"\"+exe.wstring()+L\"\\\"\"+args;"),
 ])
 for path in ("tests/session_test.py","tests/living_wire_test.py","tests/inventory_test.py"):
     edit(path,[("Clear Sky Together 0.13.0","Clear Sky Together 0.14.0")])
