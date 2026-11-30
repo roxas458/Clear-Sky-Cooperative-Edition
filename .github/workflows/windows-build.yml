@@ -102,6 +102,101 @@ jobs:
           p.write_text(s, encoding="utf-8")
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.10.2 multiplayer foundation
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          def edit(path, replacements):
+              p=Path(path)
+              s=p.read_text(encoding="utf-8")
+              for old,new in replacements:
+                  if s.count(old)!=1:
+                      raise RuntimeError(f"{path}: unexpected anchor {old[:90]}")
+                  s=s.replace(old,new,1)
+              p.write_text(s,encoding="utf-8")
+          edit("src/server.cpp",[
+              ('        return "OK JOIN "+std::to_string(id)+" "+std::to_string(world.host);',
+               '        std::cout<<"[JOIN] "<<name<<" id="<<id<<" players="<<world.players.size()<<"/4 host="<<world.host<<std::endl;\n        return "OK JOIN "+std::to_string(id)+" "+std::to_string(world.host);'),
+              ('auto& p=world.players.at(id); p.level=level;',
+               'auto& p=world.players.at(id); if(p.level!=level) std::cout<<"[MAP] "<<p.name<<" -> "<<level<<std::endl; p.level=level;'),
+              ('std::lock_guard<std::mutex> lock(world.mutex); world.players.erase(id);',
+               'std::lock_guard<std::mutex> lock(world.mutex); std::string name; if(id && world.players.count(id)) name=world.players.at(id).name; world.players.erase(id);'),
+              ('if(!designated_host.empty()) world.flags.clear(); }',
+               'if(!designated_host.empty()) world.flags.clear(); }\n        if(!name.empty()) std::cout<<"[LEAVE] "<<name<<" id="<<id<<" players="<<world.players.size()<<"/4 host="<<world.host<<std::endl;'),
+              ('Clear Sky Together 0.10 |','Clear Sky Together 0.10.2 |'),
+          ])
+          edit("CMakeLists.txt",[("VERSION 0.10.0","VERSION 0.10.2")])
+          edit("upstream/src/xrGame/cst_engine_hook.hpp",[
+              ("    int last_gate=-1;","    std::string hud_text;\n    int last_gate=-1;"),
+              ("        if(!labels || proxies.empty() || Device.IsAnselActive) return;",
+               "        if(Device.IsAnselActive || (hud_text.empty() && (!labels || proxies.empty()))) return;"),
+              ("        font->SetColor(0xff9ee7ff);\n        for(const auto& entry:proxies) {",
+               '        font->SetColor(0xff9ee7ff);\n        if(!hud_text.empty()) font->Out(16.f,36.f,"%s",hud_text.c_str());\n        if(labels) for(const auto& entry:proxies) {'),
+              ("        proxies.clear(); clear_npc(); font.reset();","        proxies.clear(); clear_npc(); font.reset(); hud_text.clear(); last_gate=-1;"),
+              ("        if(GEnv.isDedicatedServer || !level.game || !level.game_configured || !IsGameTypeSingle()) { proxies.clear();",
+               "        if(gate!=0) hud_text.clear();\n        if(GEnv.isDedicatedServer || !level.game || !level.game_configured || !IsGameTypeSingle()) { proxies.clear();"),
+              ("        if(!tick) return;\n        auto now=",
+               '        if(!tick) { if(env("CST_HUD")=="1") hud_text="CST | bridge inactive"; return; }\n        auto now='),
+              ('            char buffer[8192]{}; status(buffer,sizeof(buffer)); Msg("[CST] %s",buffer);',
+               '''            char buffer[8192]{}; status(buffer,sizeof(buffer)); Msg("[CST] %s",buffer);
+                      if(env("CST_HUD")=="1") {
+                          std::string state(buffer);
+                          if(state.rfind("STATE ",0)==0) hud_text="CST | Online | other players on map: "+std::to_string(count);
+                          else if(state.rfind("ERROR",0)==0) hud_text="CST | Connection error";
+                          else if(state=="RECONNECTING") hud_text="CST | Reconnecting";
+                          else hud_text="CST | Connecting";
+                      } else hud_text.clear();'''),
+              ("[CST 0.10.1] frame hook active:","[CST 0.10.2] frame hook active:"),
+          ])
+          runtime=Path("ci-runtime")
+          def launcher(role):
+              name="Host" if role=="HOST" else "Guest"
+              capture="1" if role=="HOST" else "0"
+              lines=[
+                  "@echo off","setlocal",'cd /d "%~dp0"',
+                  'for /f "tokens=1 delims==" %%V in (\'set CST_ 2^>nul\') do set "%%V="',
+                  'set "CST_IP=127.0.0.1"','if not "%~1"=="" set "CST_IP=%~1"',
+                  'set "CST_PORT=27040"',f'set "CST_NAME={name}"',
+                  f'set "CST_ALIFE_CAPTURE={capture}"','set "CST_WORLD_DIAGNOSTICS=1"',
+                  'set "CST_VISUALS=0"','set "CST_LABELS=0"','set "CST_HUD=1"',
+                  'if /i "%~2"=="visual" set "CST_VISUALS=1"',
+                  'if /i "%~2"=="visual" set "CST_LABELS=1"',
+                  'if not exist "bin\x5cxrEngine.exe" (echo Missing bin\x5cxrEngine.exe & pause & exit /b 1)',
+                  'if not exist "bin\x5ccst_bridge.dll" (echo Missing bin\x5ccst_bridge.dll & pause & exit /b 1)',
+                  'echo [CST 0.10.2] %CST_NAME% - %CST_IP%:%CST_PORT% - visuals=%CST_VISUALS%',
+                  'start "" /wait "%~dp0bin\x5cxrEngine.exe"',
+                  'if errorlevel 1 (echo Engine exited with an error & pause & exit /b 1)',
+                  "endlocal",
+              ]
+              (runtime/f"CST_{role}.cmd").write_bytes(("\r\n".join(lines)+"\r\n").encode("ascii"))
+          for role in ("HOST","GUEST"):
+              launcher(role)
+              (runtime/f"CST_{role}_VISUAL.cmd").write_bytes((f'@echo off\r\ncall "%~dp0CST_{role}.cmd" "%~1" visual\r\n').encode("ascii"))
+          (runtime/"CST_SERVER.cmd").write_bytes(('\r\n'.join(['@echo off','setlocal','cd /d "%~dp0"','set "CST_BIND=127.0.0.1"','if not "%~1"=="" set "CST_BIND=%~1"','bin\\cst_server.exe "%CST_BIND%" 27040 Host','pause','endlocal',''])).encode("ascii"))
+          (runtime/"CST_PROBE.cmd").write_bytes(('@echo off\r\ncd /d "%~dp0"\r\nbin\\cst_client.exe 127.0.0.1 27040 Probe\r\npause\r\n').encode("ascii"))
+          (runtime/"CST_0.10.2_README.txt").write_text(
+              "CST 0.10.2 experimental. Start CST_SERVER.cmd then CST_HOST.cmd, load a save. Server prints JOIN/MAP/LEAVE. HUD shows status and other players on the same map. "
+              "CST_PROBE.cmd starts a console-only second client; type STATE2 or DIAG, then quit. It is not a second game actor. "
+              "For two game instances, use separate installations AND app-data directories; second PC on trusted LAN is preferable. "
+              "Server and host/guest launchers accept the host's LAN IPv4 address as first argument; default is loopback. "
+              "Do not expose unauthenticated server to internet. Visual launchers enable experimental player render proxies only; default launchers leave visuals off. "
+              "No unified AI, inventory or story synchronization. Back up saves. Build/standalone tests do not prove in-game rendering.\n",encoding="utf-8")
+          edit("tests/integration.py",[
+              ("    print('PASS: join, validation",'''    server.terminate(); server.wait(timeout=5)
+              logs=server.stdout.read()
+              assert "[JOIN] Scar id=1 players=1/4 host=1" in logs
+              assert "[JOIN] Friend id=2 players=2/4 host=1" in logs
+              assert "[MAP] Scar -> marsh" in logs
+              assert "[LEAVE] Scar id=1 players=3/4 host=2" in logs
+              print('PASS: join, validation'''),
+          ])
+          # Packaging assertions also cover the actual Windows launcher contents.
+          for role in ("HOST","GUEST"):
+              s=(runtime/f"CST_{role}.cmd").read_text()
+              assert 'set "CST_HUD=1"' in s and 'start "" /wait' in s
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and test CST
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -138,7 +233,7 @@ jobs:
           if ($archive.Count -ne 1) { throw 'Expected a single engine archive' }
           & 7z x $archive[0].FullName '-oout' -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($name in @('xrGame.dll','xrEngine.exe','cst_bridge.dll','cst_server.exe')) {
+          foreach ($name in @('xrGame.dll','xrEngine.exe','cst_bridge.dll','cst_server.exe','cst_client.exe')) {
             if (!(Test-Path "out/bin/$name")) { throw "Missing $name" }
           }
           Copy-Item ci-runtime/* out/
@@ -146,10 +241,10 @@ jobs:
       - name: Verify packaged CST engine hook
         shell: pwsh
         run: |
-          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.10.1] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.10.2] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: CST-0.10.1-Windows-x64-DIAGNOSTIC
+          name: CST-0.10.2-Windows-x64-EXPERIMENTAL
           path: out/
           if-no-files-found: error
