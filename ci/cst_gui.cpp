@@ -57,6 +57,7 @@ std::wstring options(bool local){
     if(local&&checked(inv))s+=L" --inventory";
     if(local&&checked(interact))s+=L" --interactions";
     if(local&&checked(interact)&&checked(doors))s+=L" --doors";
+    if(local&&!checked(world))s+=L" --no-world";
     return s;
 }
 bool launch(const std::wstring& role,const std::wstring& address,const std::wstring& player,bool local){
