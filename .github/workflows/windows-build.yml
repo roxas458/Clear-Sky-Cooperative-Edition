@@ -22,6 +22,10 @@ on:
       - ci/cst130.py
       - ci/cst_inventory.hpp
       - ci/inventory_test.py
+      - ci/cst140.py
+      - ci/cst_gui.cpp
+      - ci/cst_interactions.hpp
+      - ci/interactions_test.py
       - ci/cst_launcher.cpp
 permissions:
   contents: read
@@ -235,6 +239,11 @@ jobs:
         run: |
           python ci/cst130.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.14.0 launcher and interactions
+        shell: pwsh
+        run: |
+          python ci/cst140.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and test CST
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -248,6 +257,10 @@ jobs:
           python tests/living_wire_test.py build/Debug/cst_server.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/inventory_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/interactions_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build -C Debug --output-on-failure
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -281,20 +294,22 @@ jobs:
             if (!(Test-Path "out/bin/$name")) { throw "Missing $name" }
           }
           Copy-Item build/Release/cst_launcher.exe out/bin/
+          Copy-Item build/Release/cst_gui.exe out/CST_LAUNCHER.exe
           Copy-Item ci-runtime/* out/
           & out/bin/cst_launcher.exe --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($name in @('CST_LOCAL_HOST.cmd','CST_LOCAL_GUEST.cmd','CST_LOCAL_PREPARE.cmd','CST_LOCAL_HOST_SAFE.cmd','CST_LOCAL_GUEST_SAFE.cmd','CST_LOCAL_HOST_WORLD.cmd','CST_LOCAL_GUEST_WORLD.cmd','CST_LOCAL_HOST_LIVING.cmd','CST_LOCAL_GUEST_LIVING.cmd','CST_LOCAL_HOST_INVENTORY.cmd','CST_LOCAL_GUEST_INVENTORY.cmd')) {
-            if (!(Test-Path "out/$name")) { throw "Missing $name" }
-          }
+          if (!(Test-Path out/CST_LAUNCHER.exe)) { throw 'Missing unified launcher' }
+          if (Get-ChildItem out -Filter 'CST_*.cmd') { throw 'Unexpected legacy CMD files' }
+          $check = Start-Process -FilePath (Resolve-Path out/CST_LAUNCHER.exe) -ArgumentList '--self-test' -Wait -PassThru
+          if ($check.ExitCode -ne 0) { exit $check.ExitCode }
           git -C upstream rev-parse HEAD | Set-Content out/OPENXRAY_COMMIT.txt
       - name: Verify packaged CST engine hook
         shell: pwsh
         run: |
-          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.13.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.14.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: CST-0.13.0-Windows-x64-EXPERIMENTAL
+          name: CST-0.14.0-Windows-x64-EXPERIMENTAL
           path: out/
           if-no-files-found: error
