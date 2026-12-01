@@ -13,6 +13,14 @@ for folder in (Path("src"),Path("engine"),root):
     shutil.copyfile("ci/cst_zone_census.hpp",folder/"cst_zone_census.hpp")
 for name in ("cst_zone_mailbox.hpp","cst_zone_engine.hpp"):
     shutil.copyfile("ci/"+name,root/name)
+# Pass the protected registry explicitly from CALifeUpdateManager::update().
+# The helper must not access the virtual base's protected objects() itself.
+edit(root/"cst_zone_engine.hpp",[
+    ('void cst_zone_update(CALifeUpdateManager& manager)', 'void cst_zone_update(CALifeUpdateManager& manager, const CALifeObjectRegistry& registry)'),
+    ('manager.objects().objects()', 'registry.objects()'),
+    ('manager.objects().object(creature->m_group_id,true)', 'registry.object(creature->m_group_id,true)'),
+    ('manager.objects().object(creature->m_smart_terrain_id,true)', 'registry.object(creature->m_smart_terrain_id,true)'),
+])
 edit("CMakeLists.txt",[("VERSION 0.15.5","VERSION 0.16.0")])
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_zone_test tests/zone_test.cpp)\nadd_test(NAME zone_census COMMAND cst_zone_test)\n")
@@ -86,7 +94,7 @@ int cst_zone_read(char* output,unsigned capacity){
 edit(root/"alife_update_manager.cpp",[
     ('using namespace ALife;','''#include "cst_zone_engine.hpp"
 using namespace ALife;'''),
-    ('    update_scheduled(false);\n}','    update_scheduled(false);\n    if(!m_changing_level)cst_zone_update(*this);\n}'),
+    ('    update_scheduled(false);\n}','    update_scheduled(false);\n    if(!m_changing_level)cst_zone_update(*this,objects());\n}'),
 ])
 edit(root/"cst_engine_hook.hpp",[
     ('#include "cst_alife_expansion.hpp"','#include "cst_alife_expansion.hpp"\n#include "cst_zone_mailbox.hpp"'),
