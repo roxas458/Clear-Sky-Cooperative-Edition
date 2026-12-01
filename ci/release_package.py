@@ -8,13 +8,13 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = "0.39.0"
+VERSION = "0.40.0"
 REQUIRED = (
     "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
     "bin/cst_launcher.exe", "bin/cst_coop_menu.exe", "CST_README.txt",
-    "CST_0.39.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
-    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md", "DEDICATED_WORLD_033.md", "cst_world_probe.py", "NATIVE_COOPERATIVE_034.md", "UNIFIED_ALIFE_035.md", "COOPERATIVE_CAMPAIGN_036.md", "SHARED_SAVES_037.md", "COOPERATIVE_MENU_038.md", "SERVER_BROWSER_039.md",
+    "CST_0.40.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
+    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md", "DEDICATED_WORLD_033.md", "cst_world_probe.py", "NATIVE_COOPERATIVE_034.md", "UNIFIED_ALIFE_035.md", "COOPERATIVE_CAMPAIGN_036.md", "SHARED_SAVES_037.md", "COOPERATIVE_MENU_038.md", "SERVER_BROWSER_039.md", "LARGE_SCALE_040.md", "cst_scale_benchmark.py",
 )
 MANIFEST = "CST_MANIFEST.json"
 PRIVATE_DIRS = {"cst_profiles", "cst_persistent", "cst_campaigns", "cst_world_probes", "appdata", "_appdata_", "savedgames", "logs", "screenshots"}
