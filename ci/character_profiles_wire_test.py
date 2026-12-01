@@ -27,8 +27,8 @@ with tempfile.TemporaryDirectory() as td:
                 stream.write((line+"\n").encode("ascii"));stream.flush();return stream.readline().decode().strip()
             assert cmd("JOIN "+name).startswith("OK JOIN ")
             yield cmd
-    def pose(c,inc=1):
-        assert c(f"POSEACTOR2 marsh 0 0 0 0 0 0 csky 1 0 {inc}").startswith("STATE ")
+    def pose(c,inc=1,alive=1):
+        assert c(f"POSEACTOR2 marsh 0 0 0 0 0 0 csky {alive} 0 {inc}").startswith("STATE ")
     def tele(c,money):
         assert c(f"COOPUPDATE marsh 1 1 0 {money} 2 1 1 1 medkit 2 0 1 0").startswith("COOP ")
     with server() as port,peer(port,"Host") as h,peer(port,"Guest") as g:
@@ -42,6 +42,8 @@ with tempfile.TemporaryDirectory() as td:
         assert g("CHARREAD 1")=="ERR character_arguments"
         assert g("CHARREAD").startswith("CHARREAD 1 CHARACTER1 1 0 2 ")
         assert g("CHARREAD").endswith("marsh 1 1 0 50 2 1 1 1 medkit 2 0 0 0")
+        pose(g,alive=0)
+        assert g("CHARSAVE 1")=="ERR character_observation"
         pose(g,2)
         assert g("CHARSAVE 1")=="ERR character_observation"
         tele(g,75)
