@@ -38,6 +38,12 @@ struct Entry {
     bool visible=false;
 };
 struct Event {uint64_t seq=0,id=0;std::string type;};
+struct NpcEvent {
+    uint64_t seq=0,id=0;
+    std::string type,map;
+    unsigned graph=0,online=0,alive=0;
+};
+constexpr unsigned npc_page_limit=64,npc_event_limit=256;
 class Stream {
     std::string prefix,scope;
     unsigned limit,ttl,owner=0;
@@ -47,6 +53,16 @@ class Stream {
     unsigned duplicates=0;
     std::map<std::string,Entry> entries;
     std::deque<Event> events;
+    std::deque<NpcEvent> npc_events;
+    uint64_t npc_next=1;
+    bool npc(const Entry& e)const{
+        return prefix=="A"&&(e.row.kind=="npc"||e.row.kind=="mutant");
+    }
+    void life(const char* type,const Entry& e){
+        if(!npc(e))return;
+        npc_events.push_back({npc_next++,e.id,type,e.row.map,e.row.graph,e.row.online,e.row.alive});
+        if(npc_events.size()>npc_event_limit)npc_events.pop_front();
+    }
     void push(const char* type,uint64_t id){
         events.push_back({next_event++,id,type});
         if(events.size()>event_limit)events.pop_front();
@@ -56,7 +72,7 @@ public:
     void clear(){
         if(owner){++epoch;++revision;}
         owner=0;scope.clear();guid0=guid1=0;at={};complete=false;overflow=false;
-        duplicates=0;entries.clear();events.clear();
+        duplicates=0;entries.clear();events.clear();npc_events.clear();npc_next=1;
     }
     void expire(unsigned host,Clock::time_point now=Clock::now()){
         if(owner&&(owner!=host||now-at>std::chrono::seconds(ttl)))clear();
@@ -79,22 +95,33 @@ public:
         for(const auto& key:ambiguous)unique.erase(key);
         // Ambiguity is uncertainty, not a despawn. Forget the binding for
         // that key so a later unique observation cannot inherit its ID.
-        for(const auto& key:ambiguous)entries.erase(key);
+        for(const auto& key:ambiguous){
+            auto it=entries.find(key);
+            if(it!=entries.end()){life("ambiguous",it->second);entries.erase(it);}
+        }
         complete=full&&ambiguous.empty()&&observations.size()<=limit;
         for(auto it=entries.begin();it!=entries.end();){
             auto& e=it->second;
             auto current=unique.find(it->first);
             if(current!=unique.end()){
                 if(e.visible&&changed(e.row,*current->second))push("changed",e.id);
+                const auto old=e.row;
+                const bool was_visible=e.visible;
                 e.row=*current->second;e.visible=true;e.absent=0;
+                if(!was_visible)life("reobserved",e);
+                if(old.alive!=e.row.alive)life(e.row.alive?"alive_observed":"death_observed",e);
+                if(old.online!=e.row.online)life(e.row.online?"online":"offline",e);
+                if(old.map!=e.row.map)life("map_changed",e);
+                else if(old.graph!=e.row.graph)life("graph_changed",e);
                 unique.erase(current);++it;continue;
             }
+            if(e.visible)life("missing",e);
             e.visible=false;
             if(complete){
                 if(++e.absent>=2){
                     // Two complete observations no longer contain this key.
                     // This is NOT a native destruction notification.
-                    push("not_observed",e.id);it=entries.erase(it);continue;
+                    push("not_observed",e.id);life("not_observed",e);it=entries.erase(it);continue;
                 }
             }else e.absent=0;
             ++it;
@@ -103,9 +130,53 @@ public:
             if(entries.size()>=limit){overflow=true;complete=false;break;}
             Entry e;e.id=next_id++;e.row=*item.second;e.visible=true;
             const auto id=e.id;
+            life(baseline?"baseline":"observed",e);
             entries.emplace(item.first,std::move(e));
             if(!baseline)push("observed",id);
         }
+    }
+    // Read-only, epoch/revision checked lifecycle view. Includes retained
+    // unobserved entries so incomplete scans cannot be mistaken for death.
+    std::string npc_info()const{
+        unsigned retained=0,visible=0;
+        for(const auto& item:entries)if(npc(item.second)){++retained;if(item.second.visible)++visible;}
+        std::ostringstream s;
+        s<<"NPCINFO 1 "<<epoch<<' '<<revision<<' '<<owner<<' '
+         <<(scope.empty()?"-":scope)<<' '<<complete<<' '<<visible<<' '<<retained<<' '
+         <<duplicates<<' '<<overflow<<' '<<(npc_events.empty()?npc_next:npc_events.front().seq)<<' '<<npc_next-1;
+        return s.str();
+    }
+    std::string npc_page(uint64_t e,uint64_t r,unsigned offset,unsigned count)const{
+        if(!owner)return "ERR npc_unavailable";
+        if(e!=epoch||r!=revision)return "ERR npc_revision";
+        if(!count||count>npc_page_limit)return "ERR npc_page";
+        unsigned total=0,i=0,n=0;
+        for(const auto& item:entries)if(npc(item.second))++total;
+        if(offset>total)return "ERR npc_page";
+        std::ostringstream rows;
+        for(const auto& item:entries){
+            const auto& v=item.second;if(!npc(v))continue;
+            if(i++<offset)continue;if(n>=count)break;
+            const auto& a=v.row;
+            rows<<" | A"<<v.id<<' '<<a.kind<<' '<<a.section<<' '<<a.name<<' '<<a.map<<' '
+                <<a.story<<' '<<a.graph<<' '<<a.online<<' '<<a.alive<<' '<<v.visible<<' '<<v.absent;
+            ++n;
+        }
+        return "NPCPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(total)+rows.str();
+    }
+    std::string npc_history(uint64_t e,uint64_t after,unsigned count)const{
+        if(!owner)return "ERR npc_unavailable";
+        if(e!=epoch||after>=npc_next)return "ERR npc_revision";
+        if(!count||count>npc_page_limit)return "ERR npc_page";
+        if(!npc_events.empty()&&after<npc_events.front().seq-1)return "ERR npc_history_gap";
+        std::ostringstream rows;unsigned n=0;uint64_t cursor=after;
+        for(const auto& v:npc_events)if(v.seq>after&&n<count){
+            ++n;cursor=v.seq;
+            rows<<" | "<<v.seq<<' '<<v.type<<" A"<<v.id<<' '<<v.map<<' '<<v.graph<<' '<<v.online<<' '<<v.alive;
+        }
+        return "NPCEVENTS 1 "+std::to_string(epoch)+" "+std::to_string(cursor)+" "+
+            std::to_string(npc_next-1)+" "+std::to_string(n)+rows.str();
     }
     std::string info()const{
         unsigned visible=0;
