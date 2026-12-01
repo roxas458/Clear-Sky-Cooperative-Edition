@@ -1,5 +1,6 @@
 """CST 0.30.0: release metadata, documentation and generated source checks.
 Build retry 1: fix the 0.17.0 zone HUD anchor to match 0.16.8.
+Build retry 2: avoid Windows near macro in native zone squad code.
 """
 from pathlib import Path
 from shutil import copyfile

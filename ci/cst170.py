@@ -82,7 +82,7 @@ edit(zone,'''        auto confirmed=tracker.confirmed(request.remote);
                        bool(group->m_bOnline)!=bool(l->online)||
                        group->m_tGraphID!=l->graph||!group->can_switch_online()||
                        !group->can_switch_offline()||group->squad_members().size()!=l->members)continue;
-                    bool allowed=true,near=false;
+                    bool allowed=true,member_in_online_range=false;
                     for(const auto& member:group->squad_members()){
                         auto* npc=member.second;
                         if(!npc||!npc->g_Alive()||npc->m_story_id!=ALife::_STORY_ID(-1)||
@@ -94,11 +94,11 @@ edit(zone,'''        auto confirmed=tracker.confirmed(request.remote);
                             allowed=false;break;
                         }
                         const float distance=actor_position.distance_to(npc->o_Position);
-                        if(h->online&&distance<=manager.online_distance())near=true;
+                        if(h->online&&distance<=manager.online_distance())member_in_online_range=true;
                         if(!h->online&&distance<=manager.offline_distance()){allowed=false;break;}
                     }
                     if(!allowed)continue;
-                    if(h->online&&!group->m_bOnline&&near)manager.try_switch_online(group);
+                    if(h->online&&!group->m_bOnline&&member_in_online_range)manager.try_switch_online(group);
                     else if(!h->online&&group->m_bOnline)manager.try_switch_offline(group);
                     if(bool(group->m_bOnline)==bool(h->online))++report.switched;
                 }
