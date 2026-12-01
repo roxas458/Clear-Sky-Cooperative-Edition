@@ -282,6 +282,10 @@ jobs:
         run: |
           python ci/cst170.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.18.0 shared world inventory
+        run: |
+          python ci/cst180.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and test CST
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -315,6 +319,8 @@ jobs:
           python tests/party_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/alife_scale_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_stash_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/travel_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -364,10 +370,10 @@ jobs:
       - name: Verify packaged CST engine hook
         shell: pwsh
         run: |
-          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.17.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.18.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: CST-0.17.0-Windows-x64-EXPERIMENTAL
+          name: CST-0.18.0-Windows-x64-EXPERIMENTAL
           path: out/
           if-no-files-found: error
