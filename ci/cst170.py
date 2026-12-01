@@ -174,7 +174,7 @@ edit(mail,'    std::pair<std::string,unsigned> get(){',
         return authority_report;
     }
     std::pair<std::string,unsigned> get(){''')
-edit(hook,'if(zone_reconcile)zone_hud+=" | corrected "+std::to_string(zone_corrected);',
+edit(hook,'if(zone_reconcile)zone_hud+=" corrected "+std::to_string(zone_corrected);',
     '''if(zone_reconcile){
             zone_hud+=" | corrected "+std::to_string(zone_corrected);
             const auto report=cst_zone::mailbox.report();
