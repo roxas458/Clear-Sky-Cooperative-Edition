@@ -110,6 +110,7 @@ edit(engine / "cst_engine_hook.hpp", [
     ('inline void shutdown() { hook.shutdown(); }',
      'inline void shutdown() { hook.shutdown(); }\ninline void before_quick_load() { hook.before_quick_load(); }'),
     ('inline void shutdown() {}', 'inline void shutdown() {} inline void before_quick_load() {}'),
+    ('start CST_HOST.cmd or CST_GUEST.cmd', 'start multiplayer from CST_LAUNCHER.exe'),
     ('[CST 0.16.0] frame hook active:', '[CST 0.16.1] frame hook active:'),
 ])
 
@@ -143,4 +144,23 @@ restore the 0.16.0 archive and backed-up profiles.
 """
 Path("ci-runtime/CST_0.16.1_README.txt").write_text(notes, encoding="utf-8")
 readme.unlink()
+Path("ci-runtime/CST_README.txt").write_text(
+    """Clear Sky Together 0.16.1 — экспериментальная сборка для Чистого Неба 1.5.10.
+
+Сделайте резервную копию игры и сохранений. Распакуйте сборку в тестовую
+копию игры с ресурсами OpenXRay для Clear Sky. Откройте CST_LAUNCHER.exe,
+выберите Local two-player test и нажмите PLAY. Для обычной игры в лаунчере
+есть режим Single player. Для первого теста оставьте Offline A-Life graph
+movement выключенным.
+
+Для проверки 0.16.1 загрузите обоих игроков на одну карту. Выполните
+cst_zone list в игровой консоли гостя. Затем быстро загрузите сохранение
+на этой же карте у хоста. В журнале хоста найдите строку «cleared co-op
+state before quick load», а в окне сервера — новую запись [MAP] для хоста.
+Проверьте, что у гостя снова появляется свежая сводка cst_zone list.
+
+Настройки лаунчера, детали и откат описаны в CST_0.16.1_README.txt.
+""",
+    encoding="utf-8",
+)
 print("CST 0.16.1 quick-load and A-Life stability overlay applied")
