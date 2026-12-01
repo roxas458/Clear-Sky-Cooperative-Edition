@@ -28,4 +28,8 @@ int main(){
     assert(room.request(extra,"LABINFO",later)=="ERR lab_rate");
     assert(room.request(extra,"LABINFO",later+std::chrono::seconds(1)).rfind("LABINFO 1 ",0)==0);
     assert(room.request(extra,"JOIN Host",later+std::chrono::seconds(1))=="ERR lab_command");
+    Connection observer(room);
+    for(unsigned i=0;i<8;++i)assert(observer.request("LABINFO",later).rfind("LABINFO 1 ",0)==0);
+    assert(observer.request("LABINFO",later)=="ERR lab_rate");
+    assert(observer.request("LABINFO",later+std::chrono::seconds(1)).rfind("LABINFO 1 ",0)==0);
 }
