@@ -5,6 +5,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 from release_package import REQUIRED, MANIFEST, create, inventory, sha256
+from verify_beta_zip import verify, safe_name
 
 def pe(machine=0x8664):
     b = bytearray(256)
@@ -69,6 +70,14 @@ with tempfile.TemporaryDirectory() as td:
         assert manifest["openxray_commit"] == "a" * 40
         assert manifest["files"]["bin/xrGame.dll"]["sha256"] == sha256(exe)
     assert (out / (path.name + ".sha256")).read_text().split()[0] == sha256(path)
+    assert verify(path,sha256(path))["external_hash_checked"]
+    rejects(lambda: verify(path,"0"*64))
+    assert not safe_name("../evil") and not safe_name("cst_campaigns/test") and not safe_name(".")
+    tampered=Path(td)/"tampered.zip"
+    with zipfile.ZipFile(path) as src,zipfile.ZipFile(tampered,"w") as dst:
+        for name in src.namelist():
+            dst.writestr(name,b"tampered" if name=="bin/xrGame.dll" else src.read(name))
+    rejects(lambda: verify(tampered))
     rejects(lambda: create(root, out, "b" * 40))
     second = create(root, Path(td) / "second", "b" * 40)
     assert path.read_bytes() == second.read_bytes()
