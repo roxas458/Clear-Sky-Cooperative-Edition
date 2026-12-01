@@ -208,7 +208,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int show){
         close(mutex);close(parent);MessageBoxW(nullptr,L"Cooperative setup is already open.",L"CST",MB_OK);return 1;
     }
     WNDCLASSW c{};c.lpfnWndProc=wndproc;c.hInstance=inst;c.lpszClassName=L"CSTCooperativeMenu038";
-    c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_BTNFACE+1);
+    c.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_BTNFACE+1);
     if(!RegisterClassW(&c)){close(parent);close(mutex);return 1;}
     HWND h=CreateWindowW(c.lpszClassName,L"Clear Sky Together \u2014 \u041a\u043e\u043e\u043f\u0435\u0440\u0430\u0442\u0438\u0432",WS_OVERLAPPED|WS_CAPTION|
         WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,590,465,nullptr,nullptr,inst,nullptr);
