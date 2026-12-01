@@ -20,10 +20,11 @@ copyfile("ci/cst_native_stash_hook.inc",root/"cst_native_stash_hook.inc")
 # connection to the old virtual currency/cache. Existing commands unchanged.
 edit(server,'#include "cst_inventory.hpp"','#include "cst_inventory.hpp"\n#include "cst_native_stash.hpp"')
 edit(server,'    cst_inv::Ledger inventory;','    cst_inv::Ledger inventory;\n    cst_stash::Ledger stash;')
-edit(server,'if(p.level!=level) {world.coop.remove(id);',
-    'if(p.level!=level) {if(!p.level.empty())world.stash.scope_changed();world.coop.remove(id);')
+edit(server,'if(p.level!=level) {world.travel.changed(id);world.story',
+    'if(p.level!=level) {if(!p.level.empty())world.stash.scope_changed();world.travel.changed(id);world.story')
 edit(server,'if(op=="HIDE" && end(in)) {','if(op=="HIDE" && end(in)) { world.stash.scope_changed();')
-edit(server,'if(id)world.inventory.leave(id);','if(id){world.stash.leave(id);world.inventory.leave(id);}')
+edit(server,'if(id){world.travel.leave(id);world.inventory.leave(id);',
+    'if(id){world.stash.leave(id);world.travel.leave(id);world.inventory.leave(id);')
 edit(server,'    if(op=="INVREAD" && end(in))', '''    if(op=="NINVREAD" && end(in))return world.stash.view(id);
     if(op=="NINVACK"||op=="NINVFAIL")return world.stash.finish(id,op=="NINVACK",in);
     if(op=="NINVPUT"||op=="NINVTAKE"){
