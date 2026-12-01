@@ -1,4 +1,5 @@
 """Restart persistent server and download immutable revision through real DLL."""
+from release_package import VERSION
 import ctypes as C
 from contextlib import contextmanager
 import pathlib
@@ -45,7 +46,7 @@ with tempfile.TemporaryDirectory() as td:
             reserve.bind(("127.0.0.1",0));port=reserve.getsockname()[1]
         proc=subprocess.Popen([exe,"127.0.0.1",str(port),"Host","--persistent"],cwd=root,stdout=subprocess.PIPE,text=True)
         try:
-            assert "0.30.0" in proc.stdout.readline()
+            assert f"Clear Sky Together {VERSION} |" in proc.stdout.readline()
             yield port
         finally:
             dll.cst_stop()

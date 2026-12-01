@@ -1,4 +1,5 @@
 """Real server and DLL: stale UI epochs, map unload and fresh journal gates."""
+from release_package import VERSION
 import ctypes as C
 import pathlib
 import socket
@@ -52,7 +53,7 @@ def pose():
     return dll.cst_pose_profile(b"marsh",4,2,3,0,1,1,b"stalker",1)
 
 try:
-    assert "0.30.0" in proc.stdout.readline()
+    assert f"Clear Sky Together {VERSION} |" in proc.stdout.readline()
     with ExitStack() as stack:
         tmp=stack.enter_context(tempfile.TemporaryDirectory())
         target=str(pathlib.Path(tmp)).encode()
