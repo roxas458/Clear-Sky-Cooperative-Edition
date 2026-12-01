@@ -18,9 +18,9 @@ int main(){
     CHECK(reply=="ERR expired"&&client.decode(0,reply));
     reply="NETSAME";CHECK(!client.decode(0,reply));
     CHECK(server.encode(0,second)==second);
-    Cache another;
-    CHECK(another.encode(0,second)==second);
-    reply="NETSAME";CHECK(!another.decode(0,reply));
+    Cache another_server,another_client;
+    CHECK(another_server.encode(0,second)==second);
+    reply="NETSAME";CHECK(!another_client.decode(0,reply));
     for(unsigned i=1;i<reads.size();++i){
         static const std::array<const char*,6> tags{"WORLD ","ZONE ","STORY ","INTER ","PARTY ","COOP "};
         const auto text=std::string(tags[i])+"1";
