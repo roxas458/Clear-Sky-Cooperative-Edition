@@ -15,12 +15,9 @@ copyfile("ci/admin_test.cpp","tests/admin_test.cpp")
 edit(server,'static cst_scale::Metrics cst_transport_metrics;',
     '''static cst_scale::Metrics cst_transport_metrics;
 #include "cst_admin.hpp"
-static cst_admin::Gate cst_access;
-static cst_admin::SocketSlots cst_socket_slots;''')
+static cst_admin::Gate cst_access;''')
 edit(server,'    cst_scale::Connection measured_connection(cst_transport_metrics);',
-    '''    cst_admin::Lease socket_lease(cst_socket_slots);
-    if(!socket_lease.acquired)return;
-    cst_scale::Connection measured_connection(cst_transport_metrics);
+    '''    cst_scale::Connection measured_connection(cst_transport_metrics);
     std::string verified_name;unsigned auth_failures=0;''')
 edit(server,'            if(id&&line=="NETCAPS"){',
     '''            bool disconnect_after_reply=false;

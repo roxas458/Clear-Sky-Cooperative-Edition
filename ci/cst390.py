@@ -15,13 +15,15 @@ for name in ("cst_server_browser.hpp","cst_browser_win.hpp"):
 copyfile("ci/cst_browser_menu.inc","src/cst_browser_menu.inc")
 copyfile("ci/server_browser_test.cpp","tests/server_browser_test.cpp")
 edit(server,'#include "cst_shared_saves.hpp"','#include "cst_shared_saves.hpp"\n#include "cst_server_browser.hpp"')
-# Caller holds the world mutex. Read only; never JOIN or allocate a slot.
+# The original process() acquires world.mutex AFTER this inserted branch.
+# Lock only the status branch; its scope ends before normal dispatch.
 edit(server,'std::string process(unsigned& id, const std::string& line) {',
     '''std::string process(unsigned& id, const std::string& line) {
     {
         std::istringstream probe(line);std::string verb,protocol,extra;
         if(probe>>verb&&verb=="SERVERINFO"){
             if(!(probe>>protocol)||protocol!="1"||(probe>>extra))return "ERR serverinfo";
+            std::lock_guard<std::mutex> status_lock(world.mutex);
             const auto h=world.players.find(world.host);
             const auto* actor=world.actor_registry.current(world.host);
             const bool live=h!=world.players.end()&&actor&&actor->map==h->second.level&&!h->second.level.empty();

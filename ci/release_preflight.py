@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parent.parent
 workflow = (root / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
 overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
 expected = [103,104,110,120,130,140,150,151,155,160,161,162,163,164,165,166,167,168,
-            170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410]
+            170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420]
 assert overlays == [f"ci/cst{n}.py" for n in expected], "Unexpected overlay chain"
 for path in sorted((root / "ci").glob("*.py")):
     ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
@@ -17,14 +17,21 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.41.0",
-        "src/server.cpp": "Clear Sky Together 0.41.0",
-        "src/cst_gui.cpp": "0.41.0",
-        "src/cst_launcher.cpp": "0.41.0",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.41.0] frame hook active:",
-        "ci-runtime/CST_0.41.0_README.txt": "0.41.0",
+        "CMakeLists.txt": "VERSION 0.42.0",
+        "src/server.cpp": "Clear Sky Together 0.42.0",
+        "src/cst_gui.cpp": "0.42.0",
+        "src/cst_launcher.cpp": "0.42.0",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.42.0] frame hook active:",
+        "ci-runtime/CST_0.42.0_README.txt": "0.42.0",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
+    server = (root / "src/server.cpp").read_text(encoding="utf-8")
+    status = server[server.index('if(probe>>verb&&verb=="SERVERINFO")'):server.index("return cst_browser::encode(info);")]
+    assert status.index("status_lock(world.mutex)") < status.index("world.players.find"), "Unlocked SERVERINFO"
+    assert "connections.load()>=cst_admin::socket_limit" in server, "Missing accept-side cap"
+    assert "socket_lease" not in server, "Redundant worker lease"
+    assert "ERR campaign_host_reserved" in server, "Missing named host slot reservation"
+    assert 'version="0.42.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     for path in (root / "tests").glob("*.py"):
         ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
 print(f"PASS static preflight: {len(overlays)} ordered overlays; Python syntax and required sources")

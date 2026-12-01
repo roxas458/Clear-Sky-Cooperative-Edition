@@ -43,6 +43,10 @@ with tempfile.TemporaryDirectory() as td:
     campaign.mkdir()
     rejects(lambda: inventory(root))
     campaign.rmdir()
+    credentials = root / "cst_access.local"
+    credentials.write_text("synthetic credential fixture")
+    rejects(lambda: inventory(root))
+    credentials.unlink()
     for forbidden in ("fsgame.ltx", "patches/xpatch_openxray_plus.db"):
         bad = root / forbidden
         bad.parent.mkdir(parents=True, exist_ok=True)
