@@ -1,7 +1,7 @@
 // Called under data mutex only. Revalidate session identity and freshness
 // in the same critical section as queueing a UI action.
 static bool cst_ui_session_locked(unsigned long long epoch,bool require_map){
-    if(stop||!current_self||!current_host||hide_pending||epoch!=party_generation||
+    if(stop||!current_self||(require_map&&!current_host)||hide_pending||epoch!=party_generation||
        party_snapshot.empty()||Clock::now()-party_received>seconds(3))return false;
     cst_party::Snapshot roster;
     if(!cst_party::parse(party_snapshot,roster)||roster.self!=current_self||
