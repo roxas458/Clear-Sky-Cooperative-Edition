@@ -13,7 +13,7 @@ workflow=(root/".github/workflows/windows-build.yml").read_text(encoding="utf-8"
 overlays=re.findall(r"^\s+python (ci/cst\d+\.py)\s*$",workflow,re.M)
 required=["src/server.cpp","src/bridge.cpp","src/bridge.h","src/remote_players.hpp","src/cst_coop_menu.cpp",
           "src/cst_server_browser.hpp","src/cst_admin.hpp","src/cst_actor_registry.hpp",
-          "src/cst_unified_alife.hpp","tests/npc_lifecycle_test.cpp","src/cst_world_authority.hpp","src/cst_campaign_progress.hpp","src/cst_campaign_revision.hpp","src/cst_character_profiles.hpp","src/cst_replication_lab.hpp","ci/beta_audit.py","tests/replication_lab_test.cpp","tests/character_profiles_test.cpp","tests/campaign_revision_test.cpp","src/cst_shared_saves.hpp",
+          "src/cst_unified_alife.hpp","tests/npc_lifecycle_test.cpp","src/cst_world_authority.hpp","src/cst_campaign_progress.hpp","src/cst_campaign_revision.hpp","src/cst_character_profiles.hpp","src/cst_replication_lab.hpp","ci/beta_audit.py","src/cst_beta_menu.inc","ci/verify_beta_zip.py","tests/replication_lab_test.cpp","tests/character_profiles_test.cpp","tests/campaign_revision_test.cpp","src/cst_shared_saves.hpp",
           "upstream/src/xrGame/cst_engine_hook.hpp","upstream/src/xrGame/Actor_Network.cpp",
           "upstream/src/xrGame/ui/UIMMShniaga.cpp","CMakeLists.txt"]
 for name in required:
