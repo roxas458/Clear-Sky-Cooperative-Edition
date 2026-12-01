@@ -114,20 +114,5 @@ public:
         return "ERR admin_arguments";
     }
 };
-class SocketSlots {
-    std::atomic<unsigned> used{0};
-public:
-    bool acquire(){
-        auto n=used.load();
-        while(n<socket_limit){if(used.compare_exchange_weak(n,n+1))return true;}
-        return false;
-    }
-    void release(){used.fetch_sub(1);}
-};
-struct Lease{
-    SocketSlots& slots;bool acquired;
-    explicit Lease(SocketSlots& s):slots(s),acquired(s.acquire()){}
-    ~Lease(){if(acquired)slots.release();}
-    Lease(const Lease&)=delete;Lease& operator=(const Lease&)=delete;
-};
+
 }

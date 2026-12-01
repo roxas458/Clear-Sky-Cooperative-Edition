@@ -32,6 +32,9 @@ if "--generated" in sys.argv:
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
     assert 'version="0.42.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
+    assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
+    assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
     for path in (root / "tests").glob("*.py"):
         ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
 print(f"PASS static preflight: {len(overlays)} ordered overlays; Python syntax and required sources")

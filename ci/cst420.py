@@ -29,6 +29,17 @@ edit(server,'    Socket sock(fd); low_latency(fd); unsigned id=0;',
     setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&cst_idle_timeout,sizeof(cst_idle_timeout));
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&cst_idle_timeout,sizeof(cst_idle_timeout));
 #endif''')
+# Preserve normal page navigation; guard indices before dereferencing.
+menu=root/"ui/UIMMShniaga.cpp"
+edit(menu,'    delete_data(*lst);\n\n    CUIXml tmp_xml;',
+    '    if(!lst)return;\n    delete_data(*lst);\n\n    CUIXml tmp_xml;')
+for buttons in ("m_buttons","m_buttons_new","m_buttons_new_network"):
+    edit(menu,f"    SelectBtn({buttons}[0]);",
+        f"    m_selected=nullptr; m_selected_btn=-1;\n    if(!{buttons}.empty())SelectBtn({buttons}[0]);")
+edit(menu,'    R_ASSERT(btn >= 0);\n    if (epi_main == m_page)',
+    '    if(btn<0||btn>=BtnCount())return;\n    if (epi_main == m_page)')
+edit(menu,'void CUIMMShniaga::OnBtnClick()\n{',
+    'void CUIMMShniaga::OnBtnClick()\n{\n    if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;')
 edit("src/cst_server_browser.hpp",'version="0.41.0"','version="0.42.0"')
 edit("src/cst_coop_menu.cpp","0.41.0","0.42.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.41.0",','row("CLEAR SKY TOGETHER 0.42.0",')
@@ -46,7 +57,7 @@ new.write_text(old.read_text(encoding="utf-8").replace("0.41.0 - Server Administ
 Architecture Stabilization: serialize SERVERINFO with world state,
 unify connection admission at accept (48 TCP sockets, four gameplay
 players), reserve the final named-campaign slot for its absent host,
-add socket idle/send timeouts and generated-source invariants.
+add socket idle/send timeouts, safe native menu selection and generated-source invariants.
 Credential package regression and real TCP lifecycle regressions added.
 This is a targeted source review, not a successful build or proof of
 native gameplay. Last confirmed gameplay build remains 0.30.0.

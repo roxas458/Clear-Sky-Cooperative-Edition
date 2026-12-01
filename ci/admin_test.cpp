@@ -27,9 +27,6 @@ int main(){
     assert(gate.auth("Guest",b));gate.enter(3,"Guest");
     assert(cmd(1,"KICK Guest")=="OK ADMIN KICK"&&gate.denied(3));
     auto log=cmd(1,"EVENTS");assert(log.find("block Guest")!=std::string::npos&&log.find(b)==std::string::npos);
-    SocketSlots slots;
-    for(unsigned i=0;i<socket_limit;++i)assert(slots.acquire());
-    assert(!slots.acquire());slots.release();assert(slots.acquire());
-    for(unsigned i=0;i<socket_limit;++i)slots.release();
-    std::cout<<"PASS private access policy, roles, revocation and handler limit\n";
+    static_assert(socket_limit==48,"Admission contract changed");
+    std::cout<<"PASS private access policy, roles and revocation\n";
 }

@@ -8,7 +8,9 @@ The original listener admission cap was four/eight TCP sockets, inconsistent wit
 
 Named campaigns with fewer than four slots previously could fill their last slot with a guest while the fixed host was absent. The join path now reserves that slot before committing participant registration. This does not evict anyone. Existing campaign data formats are unchanged.
 
-The release package regression explicitly rejects a staged cst_access.local file. Generated-source preflight checks the status lock, admission cap, absence of the redundant lease and current browser version. The manually invoked workflow runs a concurrent loopback regression with two synthetic players and 32 observers, including changing host visibility, host reservation and status consistency. No public target is contacted. The scale benchmark and all component build IDs are updated together.
+Selected pinned OpenXRay menu code was also reviewed. ShowMain, ShowNewGame and ShowNetworkGame indexed element zero without checking the active list, integer selection lacked an upper bound and OnBtnClick dereferenced m_selected unconditionally. The overlay now resets selection on page changes, checks list emptiness and validates the selected index before dispatch. Invalid page selectors do not dereference a null vector. These are defensive changes; original resource loading errors still need diagnosis.
+
+The release package regression explicitly rejects a staged cst_access.local file. Generated-source preflight checks the status lock, admission cap, absence of the redundant lease, native menu guards and current browser version. The manually invoked workflow runs a concurrent loopback regression with two synthetic players and 32 observers, including changing host visibility, host reservation and status consistency. No public target is contacted. The scale benchmark and all component build IDs are updated together.
 
 ## Verification boundaries
 
