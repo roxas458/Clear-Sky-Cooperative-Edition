@@ -194,7 +194,8 @@ public:
 void cst_campaign_console(const char* args);''')
 edit(con,'    CMD1(CCC_CST_Campaign,"cst_campaign");','    CMD1(CCC_CST_Campaign,"cst_campaign");\n    CMD1(CCC_CST_Party,"cst_party");')
 
-for path in ("CMakeLists.txt",server,"src/cst_launcher.cpp","src/cst_gui.cpp",hook,*[
+edit(hook,"[CST 0.16.6] frame hook active:","[CST 0.16.7] frame hook active:")
+for path in ("CMakeLists.txt",server,"src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire")
 ]):
     edit(path,"0.16.6","0.16.7")
