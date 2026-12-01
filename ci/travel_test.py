@@ -26,7 +26,7 @@ def wait(check):
     raise AssertionError("timed out")
 
 try:
-    assert b"0.16.2" in server.stdout.readline()
+    assert b"Clear Sky Together" in server.stdout.readline()
     with ExitStack() as stack:
         def connect(name):
             sock = stack.enter_context(socket.create_connection(("127.0.0.1", port), timeout=4))
