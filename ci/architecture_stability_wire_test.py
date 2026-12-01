@@ -8,6 +8,7 @@ import time
 from contextlib import contextmanager, ExitStack
 from concurrent.futures import ThreadPoolExecutor
 from release_package import VERSION
+from server_ready import wait_ready
 
 exe=str(pathlib.Path(sys.argv[1]).resolve())
 with tempfile.TemporaryDirectory() as td:
@@ -18,7 +19,7 @@ with tempfile.TemporaryDirectory() as td:
         proc=subprocess.Popen([exe,"127.0.0.1",str(port),"Host","--campaign",campaign,str(slots)],
             cwd=td,stdout=subprocess.PIPE,text=True)
         try:
-            assert VERSION in proc.stdout.readline()
+            wait_ready(proc, port)
             yield port
         finally:
             if proc.poll() is None:proc.kill()

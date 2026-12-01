@@ -1,5 +1,6 @@
 """Manual CI regression for the real server, using synthetic checkpoints."""
 from release_package import VERSION
+from server_ready import wait_ready
 import pathlib
 import socket
 import struct
@@ -22,7 +23,7 @@ with tempfile.TemporaryDirectory() as td:
         if campaign is not None:args += ["--campaign",campaign,slots]
         proc=subprocess.Popen(args,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         try:
-            assert f"Clear Sky Together {VERSION} |" in proc.stdout.readline()
+            wait_ready(proc, p)
             yield p
         finally:
             if proc.poll() is None:proc.kill()

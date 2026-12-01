@@ -7,6 +7,7 @@ import sys
 import tempfile
 from contextlib import contextmanager, ExitStack
 from release_package import VERSION
+from server_ready import wait_ready
 exe=str(pathlib.Path(sys.argv[1]).resolve())
 data=struct.pack("<III",0xffffffff,7,128)+b"A"*8192
 second=struct.pack("<III",0xffffffff,7,128)+b"B"*8192
@@ -20,7 +21,7 @@ with tempfile.TemporaryDirectory() as td:
         if named:args+=["--campaign","story_test","4"]
         proc=subprocess.Popen(args,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         try:
-            assert VERSION in proc.stdout.readline()
+            wait_ready(proc, port)
             yield port
         finally:
             if proc.poll() is None:proc.kill()

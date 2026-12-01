@@ -1,0 +1,36 @@
+"""Create a source-only audit report. Never compiles or starts the game."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+from release_package import VERSION
+
+root=Path(__file__).resolve().parent.parent
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+workflow=(root/".github/workflows/windows-build.yml").read_text(encoding="utf-8")
+overlays=re.findall(r"^\s+python (ci/cst\d+\.py)\s*$",workflow,re.M)
+required=["src/server.cpp","src/bridge.cpp","src/bridge.h","src/cst_coop_menu.cpp",
+          "src/cst_server_browser.hpp","src/cst_admin.hpp","src/cst_actor_registry.hpp",
+          "src/cst_unified_alife.hpp","src/cst_campaign_progress.hpp","src/cst_shared_saves.hpp",
+          "upstream/src/xrGame/cst_engine_hook.hpp","upstream/src/xrGame/Actor_Network.cpp",
+          "upstream/src/xrGame/ui/UIMMShniaga.cpp","CMakeLists.txt"]
+for name in required:
+    p=root/name
+    if not p.is_file() or not p.stat().st_size:raise RuntimeError("Missing generated source: "+name)
+bridge=(root/"src/bridge.cpp").read_text(encoding="utf-8")
+for line in bridge.splitlines():
+    if "command.rfind" in line and "POSEPROFILE" in line:
+        if line.count('command.rfind("POSEACTOR ",0)==0')!=1:
+            raise RuntimeError("POSEACTOR classification missing or duplicated")
+        break
+else:raise RuntimeError("Missing pose classification")
+report={"version":VERSION,"compiled":False,"gameplay_validated":False,
+        "source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),
+        "openxray_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root/"upstream",text=True).strip(),
+        "overlays":[{"path":name,"sha256":digest(root/name)} for name in overlays],
+        "generated_files":{name:digest(root/name) for name in required}}
+out=root/"source-diagnostics";out.mkdir(exist_ok=True)
+(out/"source-manifest.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+print("PASS generated-source manifest; no binary build performed")

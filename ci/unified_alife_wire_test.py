@@ -6,12 +6,13 @@ import sys
 import time
 from contextlib import ExitStack
 from release_package import VERSION
+from server_ready import wait_ready
 with socket.socket() as reserve:
     reserve.bind(("127.0.0.1",0));port=reserve.getsockname()[1]
 proc=subprocess.Popen([str(pathlib.Path(sys.argv[1]).resolve()),"127.0.0.1",str(port),"Host"],
     stdout=subprocess.PIPE,text=True)
 try:
-    assert VERSION in proc.stdout.readline()
+    wait_ready(proc, port)
     with ExitStack() as stack:
         def peer(name):
             s=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=5))

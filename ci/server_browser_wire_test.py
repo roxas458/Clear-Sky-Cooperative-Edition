@@ -6,6 +6,7 @@ import sys
 import tempfile
 from contextlib import contextmanager
 from release_package import VERSION
+from server_ready import wait_ready
 with socket.socket() as reserve:
     reserve.bind(("127.0.0.1",0));port=reserve.getsockname()[1]
 with tempfile.TemporaryDirectory() as td:
@@ -18,7 +19,7 @@ with tempfile.TemporaryDirectory() as td:
                 f.write((line+"\n").encode());f.flush();return f.readline().decode().strip()
             yield cmd
     try:
-        assert VERSION in proc.stdout.readline()
+        wait_ready(proc, port)
         with peer() as q,peer() as h,peer() as g:
             def info():return q("SERVERINFO 1").split()
             assert info()==["SERVERINFO","1",VERSION,"browser_test","Host","-","awaiting_host","0","2","0","ok"]

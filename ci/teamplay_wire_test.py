@@ -1,5 +1,6 @@
 """Teamplay over the real TCP server and bridge DLL. No native item spawn."""
 from release_package import VERSION
+from server_ready import wait_ready
 import ctypes as C
 import pathlib
 import socket
@@ -44,7 +45,7 @@ def wait(fn,refresh=lambda:None):
     raise AssertionError("timed out")
 
 try:
-    assert f"Clear Sky Together {VERSION} |" in proc.stdout.readline()
+    wait_ready(proc, port)
     with ExitStack() as stack:
         sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))
         stream=stack.enter_context(sock.makefile("rwb"))

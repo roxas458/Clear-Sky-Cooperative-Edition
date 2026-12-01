@@ -33,9 +33,7 @@ edit(server,'    if(op=="ACTORREAD" && end(in))return world.actor_registry.snaps
             world.campaign.enabled()?world.campaign.meta().slots:cst_catalog::max_online);
     }
     if(op=="ACTORREAD" && end(in))return world.actor_registry.snapshot();''')
-# Correct the RTT classification: the active native pose verb was added in 0.34.
-edit("src/bridge.cpp",'if(command=="STATE2"||command=="STATE3"||command.rfind("POSEPROFILE ",0)==0||',
-    'if(command=="STATE2"||command=="STATE3"||command.rfind("POSEACTOR ",0)==0||command.rfind("POSEPROFILE ",0)==0||')
+# POSEACTOR is already classified by cst340; do not insert it twice.
 edit("src/cst_server_browser.hpp",'version="0.39.0"','version="0.40.0"')
 edit("src/cst_coop_menu.cpp","0.39.0","0.40.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.39.0",','row("CLEAR SKY TOGETHER 0.40.0",')

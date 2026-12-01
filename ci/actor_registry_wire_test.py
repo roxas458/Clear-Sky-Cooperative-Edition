@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from release_package import VERSION
+from server_ready import wait_ready
 with socket.socket() as reserve:
     reserve.bind(("127.0.0.1",0));port=reserve.getsockname()[1]
 proc=subprocess.Popen([str(pathlib.Path(sys.argv[1]).resolve()),"127.0.0.1",str(port),"Host"],
@@ -17,7 +18,7 @@ dll.cst_pose_actor.argtypes=[ctypes.c_char_p]+[ctypes.c_float]*4+[ctypes.c_uint]
     ctypes.c_char_p,ctypes.c_uint,ctypes.c_uint,ctypes.c_ulonglong]
 dll.cst_pose_actor.restype=ctypes.c_int
 try:
-    assert VERSION in proc.stdout.readline()
+    wait_ready(proc, port)
     with socket.create_connection(("127.0.0.1",port),timeout=5) as s,s.makefile("rwb") as stream:
         def cmd(line):
             stream.write((line+"\n").encode());stream.flush()

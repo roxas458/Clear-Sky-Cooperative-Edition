@@ -2,6 +2,10 @@ name: CST Windows alpha build
 on:
   workflow_dispatch:
     inputs:
+      source_only:
+        description: Generate and verify sources only (no compilation or packaging)
+        type: boolean
+        default: false
       openxray_ref:
         description: OpenXRay branch or exact commit
         default: e973013044fd9afcfa4eb214a811988d14b71a0d
@@ -366,9 +370,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/cst420.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst421.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/release_preflight.py --generated
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record generated-source manifest
+        run: python ci/source_manifest.py
+      - name: Upload source-only report
+        if: ${{ inputs.source_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: CST-0.42.1-source-diagnostics
+          path: source-diagnostics/
+          if-no-files-found: error
       - name: Build and test CST
+        if: ${{ !inputs.source_only }}
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -445,12 +461,15 @@ jobs:
           cmake --build build --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Restore engine dependencies
+        if: ${{ !inputs.source_only }}
         working-directory: upstream
         run: nuget restore src/engine.sln
       - name: Build patched OpenXRay
+        if: ${{ !inputs.source_only }}
         working-directory: upstream/src
         run: msbuild engine.sln /m /p:Configuration=Mixed /p:Platform=x64 /bl:../../engine-build.binlog
       - name: Stage network binaries with engine
+        if: ${{ !inputs.source_only }}
         shell: pwsh
         run: |
           $dest = 'upstream/bin/x64/Mixed'
@@ -459,10 +478,12 @@ jobs:
           Copy-Item build/Release/cst_server.exe $dest
           Copy-Item build/Release/cst_client.exe $dest
       - name: Package engine
+        if: ${{ !inputs.source_only }}
         working-directory: upstream
         shell: cmd
         run: misc\windows\xr_pack_build.cmd Mixed x64
       - name: Prepare test artifact
+        if: ${{ !inputs.source_only }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path out | Out-Null
@@ -488,25 +509,29 @@ jobs:
           if ($check.ExitCode -ne 0) { exit $check.ExitCode }
           git -C upstream rev-parse HEAD | Set-Content out/OPENXRAY_COMMIT.txt
       - name: Verify packaged CST engine hook
+        if: ${{ !inputs.source_only }}
         shell: pwsh
         run: |
-          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.42.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.42.1] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and verify installable experimental ZIP
+        if: ${{ !inputs.source_only }}
         run: |
           python ci/release_package.py out release $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.source_only }}
         with:
-          name: CST-0.42.0-Windows-x64-EXPERIMENTAL
+          name: CST-0.42.1-Windows-x64-EXPERIMENTAL
           path: release/
           if-no-files-found: error
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: CST-0.42.0-build-diagnostics
+          name: CST-0.42.1-build-diagnostics
           path: |
+            source-diagnostics/
             engine-build.binlog
             build/Testing/Temporary/LastTest.log
             build/Testing/Temporary/LastTestsFailed.log
