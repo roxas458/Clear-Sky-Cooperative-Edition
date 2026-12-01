@@ -1,0 +1,62 @@
+"""Synthetic PE fixtures exercise package gates; not a game binary test."""
+import json
+import struct
+import tempfile
+import zipfile
+from pathlib import Path
+from release_package import REQUIRED, MANIFEST, create, inventory, sha256
+
+def pe(machine=0x8664):
+    b = bytearray(256)
+    b[:2] = b"MZ"
+    struct.pack_into("<I", b, 60, 128)
+    b[128:132] = b"PE\0\0"
+    struct.pack_into("<H", b, 132, machine)
+    struct.pack_into("<H", b, 152, 0x20b)
+    return b
+
+def rejects(fn):
+    try:
+        fn()
+    except (ValueError, FileExistsError):
+        return
+    raise AssertionError("invalid input accepted")
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td) / "stage"
+    out = Path(td) / "out"
+    root.mkdir()
+    for name in REQUIRED:
+        p = root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(pe() if p.suffix in {".exe", ".dll"} else b"fixture")
+    (root / "OPENXRAY_COMMIT.txt").write_text("a" * 40)
+    exe = root / "bin/xrGame.dll"
+    exe.write_bytes(pe(0x14c))
+    rejects(lambda: inventory(root))
+    exe.write_bytes(pe())
+    private = root / "cst_profiles"
+    private.mkdir()
+    rejects(lambda: inventory(root))
+    private.rmdir()
+    save = root / "test.sav"
+    save.write_bytes(b"fixture")
+    rejects(lambda: inventory(root))
+    save.unlink()
+    rejects(lambda: create(root, root / "nested", "b" * 40))
+    rejects(lambda: create(root, out, "not-a-commit"))
+    path = create(root, out, "b" * 40)
+    with zipfile.ZipFile(path) as z:
+        manifest = json.loads(z.read(MANIFEST))
+        assert manifest["channel"] == "experimental"
+        assert not manifest["gameplay_validated"]
+        assert manifest["source_commit"] == "b" * 40
+        assert manifest["openxray_commit"] == "a" * 40
+        assert manifest["files"]["bin/xrGame.dll"]["sha256"] == sha256(exe)
+    assert (out / (path.name + ".sha256")).read_text().split()[0] == sha256(path)
+    rejects(lambda: create(root, out, "b" * 40))
+    second = create(root, Path(td) / "second", "b" * 40)
+    assert path.read_bytes() == second.read_bytes()
+    exe.unlink()
+    rejects(lambda: inventory(root))
+print("PASS: PE architecture, missing files, private data, exact manifest, ZIP and reproducibility")

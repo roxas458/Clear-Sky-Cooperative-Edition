@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as td:
             reserve.bind(("127.0.0.1",0));port=reserve.getsockname()[1]
         proc=subprocess.Popen([exe,"127.0.0.1",str(port),"Host","--persistent"],cwd=root,stdout=subprocess.PIPE,text=True)
         try:
-            assert "0.28.0" in proc.stdout.readline()
+            assert "0.29.0" in proc.stdout.readline()
             yield port
         finally:
             dll.cst_stop()

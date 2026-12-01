@@ -1,0 +1,139 @@
+"""Build a verified, experimental CST distribution from staged Windows binaries."""
+import argparse
+import hashlib
+import json
+import re
+import stat
+import struct
+import zipfile
+from pathlib import Path
+
+VERSION = "0.29.0"
+REQUIRED = (
+    "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll",
+    "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
+    "bin/cst_launcher.exe", "CST_README.txt",
+    "CST_0.29.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
+    "VERIFY_CST.ps1",
+)
+MANIFEST = "CST_MANIFEST.json"
+PRIVATE_DIRS = {"cst_profiles", "cst_persistent", "appdata", "_appdata_", "savedgames", "logs", "screenshots"}
+PRIVATE_SUFFIXES = {".sav", ".save", ".cst", ".log", ".dmp", ".tmp", ".pdb"}
+NAME = f"CST-{VERSION}-Windows-x64-EXPERIMENTAL.zip"
+
+
+def sha256(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def require_pe64(path):
+    with path.open("rb") as f:
+        header = f.read(64)
+        if len(header) != 64 or header[:2] != b"MZ":
+            raise ValueError(f"Not a PE binary: {path.name}")
+        offset = struct.unpack_from("<I", header, 60)[0]
+        if offset < 64 or offset > 1024 * 1024:
+            raise ValueError(f"Invalid PE offset: {path.name}")
+        f.seek(offset)
+        pe = f.read(26)
+        if (len(pe) != 26 or pe[:4] != b"PE\0\0"
+                or struct.unpack_from("<H", pe, 4)[0] != 0x8664
+                or struct.unpack_from("<H", pe, 24)[0] != 0x20b):
+            raise ValueError(f"Expected x64 PE32+: {path.name}")
+
+
+def inventory(root):
+    files = {}
+    seen = set()
+    for path in sorted(root.rglob("*")):
+        name = path.relative_to(root).as_posix()
+        parts = path.relative_to(root).parts
+        if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
+            raise ValueError(f"Link not allowed: {name}")
+        if (any(p.lower() in PRIVATE_DIRS for p in parts)
+                or path.suffix.lower() in PRIVATE_SUFFIXES):
+            raise ValueError(f"User data or debug residue in package: {name}")
+        if path.is_dir():
+            continue
+        if not path.is_file() or name.casefold() in seen:
+            raise ValueError(f"Invalid or duplicate file: {name}")
+        seen.add(name.casefold())
+        if name == MANIFEST:
+            continue
+        if name.upper().startswith("CST_") and name.lower().endswith(".cmd"):
+            raise ValueError(f"Legacy launcher: {name}")
+        size = path.stat().st_size
+        if not size:
+            raise ValueError(f"Empty packaged file: {name}")
+        if path.suffix.lower() in {".exe", ".dll"} and name in REQUIRED:
+            require_pe64(path)
+        files[name] = {"size": size, "sha256": sha256(path)}
+    missing = set(REQUIRED) - files.keys()
+    if missing:
+        raise ValueError(f"Missing package files: {sorted(missing)}")
+    return files
+
+
+def commit_id(value):
+    value = value.strip().lower()
+    if not re.fullmatch(r"[a-f0-9]{40}", value):
+        raise ValueError("Expected full Git commit SHA")
+    return value
+
+
+def create(root, dest, source_commit):
+    root, dest = root.resolve(), dest.resolve()
+    if dest == root or root in dest.parents:
+        raise ValueError("Output directory must be outside staging")
+    source_commit = commit_id(source_commit)
+    files = inventory(root)
+    upstream = commit_id((root / "OPENXRAY_COMMIT.txt").read_text(encoding="utf-8-sig"))
+    manifest = {
+        "version": VERSION, "channel": "experimental",
+        "source_commit": source_commit, "openxray_commit": upstream,
+        "gameplay_validated": False, "files": files,
+    }
+    encoded = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+    dest.mkdir(parents=True, exist_ok=True)
+    target = dest / NAME
+    if target.exists():
+        raise FileExistsError(target)
+    tmp = dest / (NAME + ".partial")
+    try:
+        with zipfile.ZipFile(tmp, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            for name in sorted(files):
+                info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = (stat.S_IFREG | 0o644) << 16
+                with (root / name).open("rb") as src, z.open(info, "w") as out:
+                    while chunk := src.read(1024 * 1024):
+                        out.write(chunk)
+            info = zipfile.ZipInfo(MANIFEST, (1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, encoded)
+        with zipfile.ZipFile(tmp) as z:
+            if len(z.namelist()) != len(files) + 1 or set(z.namelist()) != set(files) | {MANIFEST}:
+                raise ValueError("ZIP file list mismatch")
+            if z.read(MANIFEST) != encoded:
+                raise ValueError("ZIP manifest mismatch")
+            for name, row in files.items():
+                with z.open(name) as f:
+                    if z.getinfo(name).file_size != row["size"] or hashlib.file_digest(f, "sha256").hexdigest() != row["sha256"]:
+                        raise ValueError(f"ZIP verification failed: {name}")
+        tmp.rename(target)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    (dest / (NAME + ".sha256")).write_text(f"{sha256(target)}  {NAME}\n", encoding="ascii")
+    print(f"Verified package: {target.name}; {len(files)} payload files")
+    return target
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("stage", type=Path)
+    p.add_argument("dest", type=Path)
+    p.add_argument("source_commit")
+    a = p.parse_args()
+    create(a.stage, a.dest, a.source_commit)
