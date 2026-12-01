@@ -19,5 +19,8 @@ int main(){
     assert(a.revision==1);
     a.remove(1);a.sync(1,"marsh");assert(!a.matches(epoch,1));
     a.sync(2,"cordon");assert(a.owner==2&&a.revision==0);
+    a.sync(2,"-");assert(!a.owner&&a.map.empty()&&!a.matches(a.epoch,a.revision));
+    auto unloaded_epoch=a.epoch;a.sync(2,"");assert(a.epoch==unloaded_epoch);
+    p.map="-";assert(a.apply(s,2,2,cst_sync::update(p),"-",now)=="ERR invalid_coop");
     uint64_t n;assert(!number("-1",n)&&!number("18446744073709551616",n)&&number("42",n)&&n==42);
 }
