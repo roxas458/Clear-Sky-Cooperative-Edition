@@ -1,11 +1,11 @@
-# Clear Sky Together 0.45.0 — руководство для закрытого альфа-тестирования
+# Clear Sky Together 0.46.0 — руководство для закрытого альфа-тестирования
 
 **Экспериментальная версия, не стабильный релиз.** Требуется законно установленная S.T.A.L.K.E.R. Clear Sky с совместимыми игровыми ресурсами. Сборка не заменяет оригинальную игру. Сохраняйте оригинальные patches и fsgame.ltx; пакет не содержит их. Для Clear Sky требуется отдельный совместимый gamedata. См. SHARED_WORLD_GUIDE.md. До установки скопируйте всю чистую папку игры или создайте отдельную тестовую установку. Сохраните отдельно оригинальные сейвы, fsgame.ltx, bin, закрытые cst_profiles, cst_persistent и cst_campaigns. Именованные кампании описаны в ARCHITECTURE_032.md; запуск Windows-сборки только вручную. Не переносите активные профили между компьютерами и не меняйте файлы во время работы игры/сервера.
 
 ## Получение и установка
 
 1. В GitHub Actions выберите CST Windows alpha build, ветку cst/0.16.4-lan и оставьте закреплённый OpenXRay commit. Дождитесь успешного статуса самостоятельно. При ошибке не используйте частичный пакет.
-2. Скачайте артефакт 0.45.0, извлеките внутренний CST-0.45.0-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
+2. Скачайте артефакт 0.46.0, извлеките внутренний CST-0.46.0-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
 3. Только после проверки скопируйте файлы пакета в отдельную совместимую тестовую установку; сохраните оригинальную конфигурацию. CST_LAUNCHER.exe должен находиться рядом с fsgame.ltx, bin — в корне игры. Не смешивайте DLL разных сборок.
 4. На двух ПК используйте одинаковый архив и отдельные тестовые профили. Для LAN/Radmin VPN используйте адрес хоста и доверенную частную сеть. Не открывайте порт сервера в публичный интернет: аутентификации игроков пока нет. Сначала протестируйте локальный режим, затем сетевой. Загружайте тестовые сохранения вручную.
 
@@ -74,3 +74,10 @@
 - [ ] Check online/offline, observed death, cross-map observations and duplicate quarantine.
 - [ ] Verify missing entries survive incomplete scans, stale revisions are rejected, and history gaps require resnapshot.
 - [ ] Compare actual NPC behavior in two clients; this is a read-only server observation journal, not native NPC spawning or centralized AI.
+
+## Campaign Synchronization 0.46.0
+
+- [ ] Verify the canonical campaign revision is unchanged by guest-only journal updates and changes on host progression.
+- [ ] Verify duplicate ACKs are idempotent and stale or divergent ACKs are rejected; disconnect, HIDE and partial journals revoke acknowledgements.
+- [ ] Run cst_story sync and cst_story ack <epoch> <revision> on two clients and verify console results.
+- [ ] Confirm checkpoint anchor status is separate from the live journal. Quest execution, rewards, dialogue and native saves still require local progression or manual recovery.
