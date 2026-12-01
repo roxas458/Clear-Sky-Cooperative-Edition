@@ -20,6 +20,16 @@ struct Info {
     bool compatible()const{return build==version;}
     bool available()const{return compatible()&&players<slots&&disk=="ok";}
 };
+enum class JoinState { Ready, InvalidAddress, NoConnection, NoProtocol, Incompatible, DiskFault, Full };
+inline JoinState assess(bool address_valid,bool connected,bool decoded,const Info& v){
+    if(!address_valid)return JoinState::InvalidAddress;
+    if(!connected)return JoinState::NoConnection;
+    if(!decoded)return JoinState::NoProtocol;
+    if(!v.compatible())return JoinState::Incompatible;
+    if(v.disk!="ok")return JoinState::DiskFault;
+    if(v.players>=v.slots)return JoinState::Full;
+    return JoinState::Ready;
+}
 inline bool valid(const Info& v){
     return version_ok(v.build)&&
         (v.campaign=="-"||cst_catalog::campaign_ok(v.campaign))&&
