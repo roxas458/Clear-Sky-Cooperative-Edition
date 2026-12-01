@@ -19,8 +19,9 @@ def digest(name):
 def audit():
     workflow = read(".github/workflows/windows-build.yml")
     triggers = workflow.split("\npermissions:", 1)[0]
-    require("workflow_dispatch:" in triggers and not re.search(r"^  (push|pull_request|schedule|workflow_run):", triggers, re.M),
-            "Build trigger is not manual only")
+    require("workflow_dispatch:" in triggers and re.search(r"^  push:\n    branches:\n      - cst/0\.16\.4-lan$", triggers, re.M)
+            and not re.search(r"^  (pull_request|schedule|workflow_run):", triggers, re.M),
+            "Unexpected build trigger policy")
     overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
     require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst500.py", "Overlay order or version mismatch")
     sources = set()
@@ -67,7 +68,8 @@ def audit():
         "overlays": len(overlays),
         "literal_copy_inputs_checked": len(sources),
         "verified_generated_copies": {target: digest(target) for target in pairs.values()},
-        "manual_only": True,
+        "manual_only": False,
+        "automatic_push_branch": "cst/0.16.4-lan",
         "gameplay_player_cap": 4,
         "replication_lab_peer_cap": 32,
         "pending": ["Windows x64 compilation", "CTest and TCP/DLL regressions",
