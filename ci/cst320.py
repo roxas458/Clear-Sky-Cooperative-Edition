@@ -47,12 +47,12 @@ edit(server,'''        if(world.disk.enabled)std::cout<<"Persistent session: cst
         else if(world.disk.enabled)std::cout<<"Persistent session: cst_persistent/host_"<<designated_host''')
 # The join path holds world.mutex and has already checked protocol tokens
 # and the existing global online cap. A failed disk write must not admit.
-edit(server,'id=world.next++; world.players.emplace(id,Player{name}); world.inventory.join(id);',
+edit(server,'id=world.next++; world.players.emplace(id,Player{name});',
     '''if(world.campaign.enabled()){
             const auto result=world.campaign.join(world.next,name);
             if(!result.empty())return result;
         }
-        id=world.next++; world.players.emplace(id,Player{name}); world.inventory.join(id);''')
+        id=world.next++; world.players.emplace(id,Player{name});''')
 edit(server,'world.players.erase(id);','world.campaign.leave(id); world.players.erase(id);')
 edit(server,'    if(op=="PERSIST" && end(in)){',
     '''    if(op=="CAMPAIGNINFO" && end(in)){
