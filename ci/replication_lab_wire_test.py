@@ -44,6 +44,8 @@ def run(exe,slots):
                 with peer(port) as c:
                     assert c("LABJOIN Extra")=="ERR lab_full"
                     assert c("JOIN Host")=="ERR lab_join_required"
+                    for _ in range(6):assert c("LABINFO").startswith("LABINFO 1 ")
+                    assert c("LABINFO")=="ERR lab_rate"
                 first=peers[0]("LABREAD 2 10")
                 assert " | 2 P1 1 1 0 0 | 3 P2 1 2 0 0" in first
                 assert peers[1]("LABPOSE 2 cordon 1 0 0")=="OK LABPOSE 2"
