@@ -8,13 +8,13 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = "0.33.0"
+VERSION = "0.34.0"
 REQUIRED = (
     "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
     "bin/cst_launcher.exe", "CST_README.txt",
-    "CST_0.33.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
-    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md", "DEDICATED_WORLD_033.md", "cst_world_probe.py",
+    "CST_0.34.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
+    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md", "DEDICATED_WORLD_033.md", "cst_world_probe.py", "NATIVE_COOPERATIVE_034.md",
 )
 MANIFEST = "CST_MANIFEST.json"
 PRIVATE_DIRS = {"cst_profiles", "cst_persistent", "cst_campaigns", "cst_world_probes", "appdata", "_appdata_", "savedgames", "logs", "screenshots"}
