@@ -1,5 +1,8 @@
 name: CST Windows alpha build
 on:
+  push:
+    branches:
+      - cst/0.16.4-lan
   workflow_dispatch:
     inputs:
       source_only:
@@ -10,10 +13,13 @@ on:
         description: OpenXRay branch or exact commit
         default: e973013044fd9afcfa4eb214a811988d14b71a0d
         required: true
-  # Manual builds only (workflow_dispatch); never build automatically on push.
+  # Automatic full builds on the development branch; manual source-only builds remain available.
 
 permissions:
   contents: read
+concurrency:
+  group: cst-windows-${{ github.ref }}-${{ inputs.source_only || false }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-2022
