@@ -28,9 +28,10 @@ with tempfile.TemporaryDirectory() as td:
         proc=subprocess.Popen(args,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         try:
             assert "0.21.0" in proc.stdout.readline()
-            yield p
+            yield p,proc
         finally:
-            proc.kill();proc.wait(timeout=5)
+            if proc.poll() is None:proc.kill()
+            proc.wait(timeout=5)
     @contextmanager
     def peer(p,name):
         with socket.create_connection(("127.0.0.1",p),timeout=5) as s,s.makefile("rwb") as f:
@@ -47,7 +48,7 @@ with tempfile.TemporaryDirectory() as td:
         tag,rev,size=peer("CHECKPOINT META").split()
         assert tag=="SAVE"
         return rev,b"".join(bytes.fromhex(peer(f"CHECKPOINT GET {rev} {i}").split()[1]) for i in range(0,int(size),4096))
-    with server() as p:
+    with server() as (p,proc):
         with peer(p,"Host") as h:
             assert h("PERSIST").startswith("PERSIST ON")
             publish(h,data)
@@ -66,18 +67,19 @@ with tempfile.TemporaryDirectory() as td:
             other=subprocess.run([exe,"127.0.0.1",str(port()),"Host","--persistent"],
                 cwd=root,capture_output=True,text=True,timeout=5)
             assert other.returncode!=0 and "already open" in other.stderr
+            proc.kill();proc.wait(timeout=5)
     # Process termination discards staging but retains the last committed save.
-    with server() as p:
+    with server() as (p,proc):
         with peer(p,"Host") as h,peer(p,"Guest") as g:
             assert fetch(h)==(rev,data) and fetch(g)==(rev,data)
             assert h("CHECKPOINT COMMIT")=="ERR checkpoint"
             assert "stash=1 uncertain=1 frozen=1" in h("PERSIST")
             assert h("NINVPUT bread")=="ERR stash_frozen"
             assert h("NINVACK "+grant[1])=="ERR stash_frozen"
-            assert "FROZEN" in h("NINVREAD")
+            assert "FROZEN restart_verify_saves" in h("NINVREAD")
             assert h("POSEPROFILE marsh 0 0 0 0 0 0 csky 1").startswith("STATE ")
             assert "Guest marsh" not in h("STATE3")
-    with server(False) as p:
+    with server(False) as (p,proc):
         with peer(p,"Host") as h:
             assert h("PERSIST").startswith("PERSIST OFF")
             assert h("CHECKPOINT META")=="ERR no_checkpoint"
