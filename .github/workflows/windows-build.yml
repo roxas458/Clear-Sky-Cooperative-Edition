@@ -6,68 +6,8 @@ on:
         description: OpenXRay branch or exact commit
         default: e973013044fd9afcfa4eb214a811988d14b71a0d
         required: true
-  push:
-    paths:
-      - Clear_Sky_Together_0.10.0_Cloud_Build.zip
-      - .github/workflows/windows-build.yml
-      - ci/cst103.py
-      - ci/cst104.py
-      - ci/cst110.py
-      - ci/cst_session.hpp
-      - ci/session_test.py
-      - ci/cst120.py
-      - ci/cst_npc_detail.hpp
-      - ci/living_test.cpp
-      - ci/living_wire_test.py
-      - ci/cst130.py
-      - ci/cst_inventory.hpp
-      - ci/inventory_test.py
-      - ci/cst140.py
-      - ci/cst_gui.cpp
-      - ci/cst_interactions.hpp
-      - ci/interactions_test.py
-      - ci/cst150.py
-      - ci/cst_story.hpp
-      - ci/story_test.py
-      - ci/cst151.py
-      - ci/cst_native_npc.hpp
-      - ci/native_npc_test.cpp
-      - ci/cst155.py
-      - ci/cst_alife_expansion.hpp
-      - ci/expansion_test.cpp
-      - ci/cst160.py
-      - ci/cst163.py
-      - ci/cst164.py
-      - ci/cst165.py
-      - ci/cst166.py
-      - ci/cst167.py
-      - ci/cst168.py
-      - ci/alife_scale_test.cpp
-      - ci/alife_scale_wire_test.py
-      - ci/cst_party.hpp
-      - ci/party_test.cpp
-      - ci/party_wire_test.py
-      - ci/cst_player_presence.hpp
-      - ci/player_presence_test.cpp
-      - ci/presence_wire_test.py
-      - ci/cst_player_buffer.inc
-      - ci/player_buffer_test.cpp
-      - ci/pose_state_test.py
-      - ci/lan_profile_test.py
-      - ci/cst_checkpoint*
-      - ci/checkpoint_test.py
-      - ci/launcher_ru*
-      - ci/cst_npc_follow.inc
-      - ci/cst162.py
-      - ci/cst_travel*
-      - ci/travel_test.py
-      - ci/cst161.py
-      - ci/cst_zone_census.hpp
-      - ci/cst_zone_mailbox.hpp
-      - ci/cst_zone_engine.hpp
-      - ci/zone_test.cpp
-      - ci/zone_wire_test.py
-      - ci/cst_launcher.cpp
+  # Manual builds only during rapid development. Keep all build/test steps.
+
 permissions:
   contents: read
 jobs:
