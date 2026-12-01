@@ -36,10 +36,12 @@ inline std::string encode(const Info& v){
 }
 inline bool decode(const std::string& line,Info& out){
     if(line.empty()||line.size()>max_reply||line.find_first_of("\r\n")!=std::string::npos)return false;
-    std::istringstream in(line);std::string tag,extra,protocol;Info v;
+    std::istringstream in(line);std::string tag,extra,protocol,checkpoint;Info v;
     if(!(in>>tag>>protocol>>v.build>>v.campaign>>v.host>>v.map>>v.phase>>
-        v.players>>v.slots>>v.checkpoint>>v.disk)||tag!="SERVERINFO"||protocol!="1"||
+        v.players>>v.slots>>checkpoint>>v.disk)||tag!="SERVERINFO"||protocol!="1"||
         (in>>extra)||!valid(v))return false;
+    if(checkpoint.empty()||checkpoint.size()>20||checkpoint.find_first_not_of("0123456789")!=std::string::npos)return false;
+    try{v.checkpoint=std::stoull(checkpoint);}catch(...){return false;}
     out=std::move(v);return true;
 }
 }

@@ -51,9 +51,9 @@ edit(gui,'    EnableWindow(start,!parent&&!worker&&!server&&pending_worker.empty
     '    browser_tick();\n    EnableWindow(start,!parent&&!worker&&!server&&pending_worker.empty());')
 edit(gui,'            refresh();if(parent)message(',
     '''            browser_list=control(L"LISTBOX",L"",WS_BORDER|WS_VSCROLL|WS_TABSTOP|LBS_NOTIFY|WS_HSCROLL,20,425,525,110,BROWSER_LIST);
-            control(L"BUTTON",L"Add IP",WS_TABSTOP,20,542,165,32,BROWSER_ADD);
-            control(L"BUTTON",L"Remove",WS_TABSTOP,200,542,165,32,BROWSER_REMOVE);
-            control(L"BUTTON",L"Refresh servers",WS_TABSTOP,380,542,165,32,BROWSER_REFRESH);
+            control(L"BUTTON",L"\\u0414\\u043e\\u0431\\u0430\\u0432\\u0438\\u0442\\u044c IP",WS_TABSTOP,20,542,165,32,BROWSER_ADD);
+            control(L"BUTTON",L"\\u0423\\u0434\\u0430\\u043b\\u0438\\u0442\\u044c",WS_TABSTOP,200,542,165,32,BROWSER_REMOVE);
+            control(L"BUTTON",L"\\u041e\\u0431\\u043d\\u043e\\u0432\\u0438\\u0442\\u044c \\u0441\\u0435\\u0440\\u0432\\u0435\\u0440\\u044b",WS_TABSTOP,380,542,165,32,BROWSER_REFRESH);
             browser_load();browser_refresh();
             refresh();if(parent)message(''')
 edit(gui,'            if(LOWORD(wp)==MODE&&HIWORD(wp)==CBN_SELCHANGE)refresh();',

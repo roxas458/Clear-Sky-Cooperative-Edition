@@ -12,6 +12,7 @@ struct Result {
     Info info;
     bool reachable=false;
     unsigned ms=0;
+    std::chrono::steady_clock::time_point checked{};
 };
 struct Socket {
     SOCKET value=INVALID_SOCKET;
@@ -56,8 +57,10 @@ inline Result query(const std::string& ip){
                 if(i!=n-1)return r;
                 if(!reply.empty()&&reply.back()=='\r')reply.pop_back();
                 r.reachable=decode(reply,r.info);
-                if(r.reachable)r.ms=static_cast<unsigned>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now()-start).count());
+                if(r.reachable){
+                    r.checked=std::chrono::steady_clock::now();
+                    r.ms=static_cast<unsigned>(std::chrono::duration_cast<std::chrono::milliseconds>(r.checked-start).count());
+                }
                 return r;
             }
             if(reply.size()>=max_reply)return r;

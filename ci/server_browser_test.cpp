@@ -12,6 +12,8 @@ int main(){
     assert(!decode("SERVERINFO 1 0.39.0 - - - awaiting_host 5 4 0 ok",out));
     assert(!decode("SERVERINFO 1 0.39.0 - - marsh awaiting_host 0 4 0 ok",out));
     assert(!decode("SERVERINFO 1 0.39.0 ../bad Host - awaiting_world 0 4 0 ok",out));
+    assert(!decode("SERVERINFO 1 0.39.0 - - - awaiting_host 0 4 -1 ok",out));
+    assert(!decode("SERVERINFO 1 0.39.0 - - - awaiting_host 0 4 18446744073709551616 ok",out));
     assert(!decode(encode(v)+" trailing",out));
     assert(!decode(std::string(513,'a'),out));
     std::cout<<"PASS bounded server metadata, compatibility and capacity\n";
