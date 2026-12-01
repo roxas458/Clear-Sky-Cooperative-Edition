@@ -20,7 +20,7 @@ def require(ok, message):
         raise ValueError(message)
 def safe_name(name):
     p = PurePosixPath(name)
-    return (bool(name) and not p.is_absolute() and p.as_posix()==name and
+    return (bool(p.parts) and not p.is_absolute() and p.as_posix()==name and
             not any(c in name for c in ("\\",":","\x00")) and
             all(x not in (".","..") and x.rstrip(" .")==x and x.casefold() not in PRIVATE for x in p.parts)
             and p.parts[0].casefold() not in {"patches","fsgame.ltx"} and p.suffix.casefold() not in SUFFIXES)
@@ -39,6 +39,7 @@ def verify(path, expected=None):
         require(sum(i.file_size for i in entries)<=2*1024**3,"Archive exceeds verification size limit")
         require("CST_MANIFEST.json" in names and z.getinfo("CST_MANIFEST.json").file_size<=2*1024**2,"Missing or oversized manifest")
         m=json.loads(z.read("CST_MANIFEST.json"))
+        require(isinstance(m,dict),"Invalid manifest object")
         require(m.get("version")==VERSION and m.get("channel")=="experimental" and
                 m.get("milestone")=="cooperative_beta_candidate" and m.get("gameplay_validated") is False,
                 "Unexpected release identity")
