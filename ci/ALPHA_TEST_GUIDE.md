@@ -1,11 +1,11 @@
-# Clear Sky Together 0.47.0 — руководство для закрытого альфа-тестирования
+# Clear Sky Together 0.48.0 — руководство для закрытого альфа-тестирования
 
 **Экспериментальная версия, не стабильный релиз.** Требуется законно установленная S.T.A.L.K.E.R. Clear Sky с совместимыми игровыми ресурсами. Сборка не заменяет оригинальную игру. Сохраняйте оригинальные patches и fsgame.ltx; пакет не содержит их. Для Clear Sky требуется отдельный совместимый gamedata. См. SHARED_WORLD_GUIDE.md. До установки скопируйте всю чистую папку игры или создайте отдельную тестовую установку. Сохраните отдельно оригинальные сейвы, fsgame.ltx, bin, закрытые cst_profiles, cst_persistent и cst_campaigns. Именованные кампании описаны в ARCHITECTURE_032.md; запуск Windows-сборки только вручную. Не переносите активные профили между компьютерами и не меняйте файлы во время работы игры/сервера.
 
 ## Получение и установка
 
 1. В GitHub Actions выберите CST Windows alpha build, ветку cst/0.16.4-lan и оставьте закреплённый OpenXRay commit. Дождитесь успешного статуса самостоятельно. При ошибке не используйте частичный пакет.
-2. Скачайте артефакт 0.47.0, извлеките внутренний CST-0.47.0-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
+2. Скачайте артефакт 0.48.0, извлеките внутренний CST-0.48.0-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
 3. Только после проверки скопируйте файлы пакета в отдельную совместимую тестовую установку; сохраните оригинальную конфигурацию. CST_LAUNCHER.exe должен находиться рядом с fsgame.ltx, bin — в корне игры. Не смешивайте DLL разных сборок.
 4. На двух ПК используйте одинаковый архив и отдельные тестовые профили. Для LAN/Radmin VPN используйте адрес хоста и доверенную частную сеть. Не открывайте порт сервера в публичный интернет: аутентификации игроков пока нет. Сначала протестируйте локальный режим, затем сетевой. Загружайте тестовые сохранения вручную.
 
@@ -88,3 +88,10 @@
 - [ ] Verify revisions, stale observations, identity isolation, partial inventory rejection, and disk error handling.
 - [ ] Restart the server and reconnect in a different order; check that each participant reads only their own profile.
 - [ ] Check that no native items, money, actor state or quest data are automatically applied. Metadata alone does not prevent native item duplication.
+
+## Multiplayer Expansion 0.48.0
+
+- [ ] Run the isolated replication_lab_wire_test.py against the compiled server; verify all 8/16/32 peer workloads and record measured RTTs.
+- [ ] Verify map/radius filtering, nearest-peer caps, stale pose expiration, sequence rejection and slot cleanup.
+- [ ] Confirm ordinary gameplay and named campaign sessions remain capped at four players; do not label synthetic peers as engine players.
+- [ ] The replication lab must use 127.0.0.1 and a temporary directory, never a live campaign or public network.
