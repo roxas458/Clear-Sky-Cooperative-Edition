@@ -10,7 +10,8 @@ namespace cst_browser {
 struct Result {
     std::string ip;
     Info info;
-    bool reachable=false;
+    bool reachable=false,connected=false;
+    JoinState state()const{return assess(cst_coop_menu::ipv4(ip),connected,reachable,info);}
     unsigned ms=0;
     std::chrono::steady_clock::time_point checked{};
 };
@@ -41,6 +42,7 @@ inline Result query(const std::string& ip){
         int error=0,len=sizeof(error);
         if(getsockopt(sock.value,SOL_SOCKET,SO_ERROR,reinterpret_cast<char*>(&error),&len)||error)return r;
     }
+    r.connected=true;
     const std::string request="SERVERINFO 1\n";
     size_t sent=0;
     while(sent<request.size()){
