@@ -1,0 +1,82 @@
+#include "../engine/cst_alife_authority.hpp"
+#include "../engine/cst_npc_detail.hpp"
+#include <iostream>
+#define CHECK(x) do { if(!(x)) {std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<'\n';return 1;} } while(0)
+using namespace cst_authority;
+Row npc(const char* name,const char* squad="-"){
+    Row r;r.kind="npc";r.section="stalker";r.name=name;r.level="marsh";
+    r.graph=7;r.team=1;r.alive=1;r.squad=squad;return r;
+}
+Row group(){
+    Row r;r.kind="squad";r.section="online_offline_group";r.name="group1";
+    r.level="marsh";r.graph=7;r.team=1;r.alive=1;r.members=2;return r;
+}
+Census census(){
+    Census c;c.scope="marsh";c.guid0=123;c.guid1=456;c.vertices=100;
+    c.rows={npc("one","group1"),npc("two","group1"),group(),npc("free")};
+    c.total=static_cast<unsigned>(c.rows.size());c.complete=c.areas_complete=true;
+    c.areas={{"marsh",1,3,0,0,1}};
+    return c;
+}
+int main(){
+    auto a=census(),b=a;
+    History h;Snapshot s{1,1,a};
+    CHECK(cst_zone::valid(a));
+    CHECK(h.observe(s)&&h.confirmed.empty()&&h.events.empty());
+    ++s.revision;CHECK(h.observe(s)&&h.confirmed.size()==4);
+    CHECK(!h.observe(s));
+    b.rows[3].online=1;b.areas[0].online=1;
+    CHECK(switch_candidate(a.rows[3],b.rows[3],"marsh"));
+    auto protected_row=b.rows[3];protected_row.story=99;
+    CHECK(!switch_candidate(a.rows[3],protected_row,"marsh"));
+    CHECK(!switch_candidate(a.rows[3],b.rows[3],"cordon"));
+    auto report=compare(a,b,h);
+    CHECK(report.complete&&report.matched==4&&report.online_diff==1);
+    CHECK(report.groups==1&&report.groups_aligned==1);
+    s.census=b;++s.revision;CHECK(h.observe(s));
+    CHECK(h.events.back().type=="online"&&h.confirmed.size()==3);
+    ++s.revision;CHECK(h.observe(s)&&h.confirmed.size()==4);
+    auto changed=b;changed.rows[1].squad="-";
+    CHECK(compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows[1].site="base";
+    CHECK(compare(a,changed,h).site_diff==1&&compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows[1].story=2;
+    CHECK(compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows[1]=changed.rows[0];
+    CHECK(compare(a,changed,h).ambiguous==1&&compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows.pop_back();changed.total=3;changed.areas[0].live=2;changed.areas[0].online=0;
+    s.census=changed;++s.revision;CHECK(h.observe(s));
+    CHECK(h.events.back().type=="unregistered");
+    CHECK(compare(a,changed,h).extra==1);
+    s.census=b;++s.revision;CHECK(h.observe(s));
+    CHECK(h.events.back().type=="registered"&&compare(changed,b,h).missing==1);
+    s.census.complete=false;++s.revision;CHECK(!h.observe(s)&&h.events.empty());
+    CHECK(!compare(a,s.census,h).complete&&compare(a,s.census,h).missing==0);
+    s.census=a;++s.revision;CHECK(h.observe(s)&&h.confirmed.empty());
+    s.revision+=2;CHECK(h.observe(s)&&h.confirmed.empty()&&h.events.empty());
+    ++s.revision;CHECK(h.observe(s)&&h.confirmed.size()==4);
+    ++s.owner;++s.revision;CHECK(h.observe(s)&&h.confirmed.empty());
+    ++s.revision;s.census.guid1=999;CHECK(h.observe(s)&&h.confirmed.empty());
+    CHECK(!compare(a,s.census,h).complete);
+
+    std::map<unsigned,std::vector<unsigned>> graph{{0,{1,2}},{1,{0,3}},{2,{4}},{3,{5}},{4,{5}}};
+    auto neighbors=[&](unsigned v){return graph[v];};
+    auto allowed=[](unsigned v){return v!=1&&v<=5;};
+    CHECK(first_hop(0,5,neighbors,allowed)==2);
+    CHECK(first_hop(0,5,neighbors,allowed,256,2)==no_hop);
+    CHECK(first_hop(0,5,neighbors,allowed,2,8)==no_hop);
+    CHECK(first_hop(0,0,neighbors,allowed)==no_hop);
+    CHECK(first_hop(0,1,neighbors,allowed)==no_hop);
+
+    cst_detail::Detail d;
+    std::istringstream modern("D 0 stalker one actors\\stalker_nebo\\stalker_nebo_1.ogf 0.3 0.7 X 1 1 0 2 A 2 3");
+    CHECK(cst_detail::read(modern,d)&&d.extended&&d.locomotion&&d.stance==2&&d.gait==3);
+    std::ostringstream wire;cst_detail::write(wire,d);
+    cst_detail::Detail roundtrip;std::istringstream back(wire.str());
+    CHECK(cst_detail::read(back,roundtrip)&&cst_detail::equal(d,roundtrip));
+    std::istringstream legacy("D 0 stalker one actors\\stalker_nebo\\stalker_nebo_1.ogf 0.3 0.7 X 1 1 0 2");
+    CHECK(cst_detail::read(legacy,roundtrip)&&!roundtrip.locomotion);
+    std::istringstream invalid("D 0 stalker one actors\\stalker_nebo\\stalker_nebo_1.ogf 0.3 0.7 X 1 1 0 2 A 3 4");
+    CHECK(!cst_detail::read(invalid,roundtrip));
+    std::cout<<"PASS: lifecycle revisions, full snapshots, protected objects, exact groups, route bounds and native locomotion wire compatibility\n";
+}
