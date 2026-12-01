@@ -16,6 +16,12 @@ server=Path("src/server.cpp")
 edit(server,'if(connections.load()>=(designated_host.empty()?4u:8u)) { send_line(fd,"ERR full"); close_sock(fd); continue; }',
     'if(connections.load()>=cst_admin::socket_limit) { close_sock(fd); continue; }')
 edit(server,'listen(listener.fd,8)','listen(listener.fd,static_cast<int>(cst_admin::socket_limit))')
+# Legacy integration used socket admission as the four-player limit.
+# Status connections no longer count as joined players. Send an explicit
+# fifth JOIN and require the unchanged gameplay capacity rejection.
+edit("tests/integration.py",
+    "e,ef=connect(); assert ef.readline().decode().strip() == 'ERR full'",
+    "e,ef=connect(); e.sendall(b'JOIN Overflow\\n'); assert ef.readline().decode().strip() == 'ERR full'")
 # Do not leave an unlimited number of idle sockets holding all slots.
 # Existing large checkpoint transfer timeouts are unchanged in the bridge.
 edit(server,'    Socket sock(fd); low_latency(fd); unsigned id=0;',
