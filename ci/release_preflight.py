@@ -30,7 +30,7 @@ if "--generated" in sys.argv:
     assert status.index("status_lock(world.mutex)") < status.index("world.players.find"), "Unlocked SERVERINFO"
     assert "connections.load()>=cst_admin::socket_limit" in server, "Missing accept-side cap"
     assert "socket_lease" not in server, "Redundant worker lease"
-    assert "ERR campaign_host_reserved" in server, "Missing named host slot reservation"
+    assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
     assert 'version="0.42.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     for path in (root / "tests").glob("*.py"):
         ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))

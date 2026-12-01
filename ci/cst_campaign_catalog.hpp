@@ -92,8 +92,18 @@ public:
         const auto key=canonical(name);
         if(key==canonical(record.owner)&&name!=record.owner)return "ERR campaign_owner_case";
         auto found=record.players.find(key);
-        if(found!=record.players.end()){
+        if(found!=record.players.end())
             for(const auto& row:online)if(row.second==found->second)return "ERR campaign_name_in_use";
+        // Duplicate names are rejected first. Reserve the absent owner's
+        // place without registering a new participant or writing to disk.
+        if(name!=record.owner&&online.size()+1>=record.slots){
+            const auto owner=record.players.find(canonical(record.owner));
+            bool owner_online=false;
+            if(owner!=record.players.end())
+                for(const auto& row:online)if(row.second==owner->second)owner_online=true;
+            if(!owner_online)return "ERR campaign_host_reserved";
+        }
+        if(found!=record.players.end()){
             online.emplace(connection,found->second);return {};
         }
         if(record.players.size()>=max_registered)return "ERR campaign_roster_full";

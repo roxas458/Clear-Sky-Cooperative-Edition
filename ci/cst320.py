@@ -49,8 +49,6 @@ edit(server,'''        if(world.disk.enabled)std::cout<<"Persistent session: cst
 # and the existing global online cap. A failed disk write must not admit.
 edit(server,'id=world.next++; world.players.emplace(id,Player{name}); world.inventory.join(id);',
     '''if(world.campaign.enabled()){
-            if(!world.host&&name!=designated_host&&world.players.size()+1>=world.campaign.meta().slots)
-                return "ERR campaign_host_reserved";
             const auto result=world.campaign.join(world.next,name);
             if(!result.empty())return result;
         }
