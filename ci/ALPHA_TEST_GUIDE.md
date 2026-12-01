@@ -109,3 +109,10 @@
 - [ ] In Cooperative Beta, test Check connection with a compatible server, an unavailable address, mismatched version, full server and persistence fault.
 - [ ] Confirm direct-IP Join waits for a fresh compatible SERVERINFO result; it is not a reservation or authentication.
 - [ ] Complete actual two-PC gameplay and save checks. See COOPERATIVE_BETA_050.md. The candidate is experimental until verified.
+
+## 0.50.0 — Native cooperative menu revision
+
+- [ ] Cooperative Beta opens an in-game page; no desktop setup or engine quit on entry.
+- [ ] Change mode, edit fields, confirm/cancel, check server, Back/Esc, repeat navigation.
+- [ ] Start restarts only after a successful check; server console minimized, external launcher remains fallback.
+- [ ] Verify Create, Continue and Join on a real Windows game installation. Native saved server browser not yet ported.
