@@ -39,6 +39,10 @@ with tempfile.TemporaryDirectory() as td:
     private.mkdir()
     rejects(lambda: inventory(root))
     private.rmdir()
+    campaign = root / "cst_campaigns"
+    campaign.mkdir()
+    rejects(lambda: inventory(root))
+    campaign.rmdir()
     for forbidden in ("fsgame.ltx", "patches/xpatch_openxray_plus.db"):
         bad = root / forbidden
         bad.parent.mkdir(parents=True, exist_ok=True)
