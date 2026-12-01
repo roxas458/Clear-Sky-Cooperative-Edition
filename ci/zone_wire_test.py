@@ -8,6 +8,9 @@ server=subprocess.Popen([sys.argv[1],"127.0.0.1",str(port),"Host"],stdout=subpro
 bridge=C.CDLL(sys.argv[2])
 bridge.cst_start.argtypes=[C.c_char_p,C.c_uint,C.c_char_p]
 bridge.cst_tick.argtypes=[C.c_char_p,C.c_float,C.c_float,C.c_float]
+bridge.cst_clear_pose.argtypes=[]
+bridge.cst_world_enable.argtypes=[C.c_int]
+bridge.cst_world_read.argtypes=[C.c_char_p,C.c_uint]
 bridge.cst_zone_enable.argtypes=[]
 bridge.cst_zone_submit.argtypes=[C.c_char_p]
 bridge.cst_zone_read.argtypes=[C.c_char_p,C.c_uint]
@@ -20,8 +23,51 @@ def wait(fn):
         time.sleep(.05)
     raise AssertionError("timed out")
 def snapshot():return buf.value.decode() if bridge.cst_zone_read(buf,len(buf))>0 else ""
+
+def verify_reload_order():
+    # Hold the bridge's WORLD response while queuing a same-map unload and
+    # fresh position. Releasing it must not resurrect the old snapshot.
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1",0))
+        listener.listen()
+        listener.settimeout(4)
+        assert bridge.cst_start(b"127.0.0.1",listener.getsockname()[1],b"Host")
+        try:
+            sock,_=listener.accept()
+            with sock, sock.makefile("rwb") as stream:
+                sock.settimeout(4)
+
+                def expect(command):
+                    actual=stream.readline().decode().strip()
+                    assert actual==command, (command,actual)
+
+                def reply(response):
+                    stream.write((response+"\n").encode())
+                    stream.flush()
+
+                expect("JOIN Host")
+                assert bridge.cst_tick(b"marsh",1,0,0)
+                reply("OK JOIN 1 1")
+                expect("POS marsh 1 0 0")
+                reply("OK POS")
+                expect("STATE2")
+                assert bridge.cst_world_enable(1)
+                reply("STATE 1")
+                expect("WORLD")
+                assert bridge.cst_clear_pose()
+                assert bridge.cst_tick(b"marsh",2,0,0)
+                reply("WORLD 18 1")
+                expect("HIDE")
+                assert bridge.cst_world_read(buf,len(buf))==0
+                reply("OK HIDE")
+                expect("POS marsh 2 0 0")
+                reply("OK POS")
+        finally:
+            bridge.cst_stop()
+
 try:
     assert "Clear Sky Together 0.16.0" in server.stdout.readline()
+    verify_reload_order()
     with ExitStack() as stack:
         def conn(name):
             sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))
@@ -57,6 +103,6 @@ try:
         time.sleep(5.5)
         assert guest("ZONEREAD").endswith(" 0")
         bridge.cst_stop()
-    print("PASS: cross-map census, host authority, invalid records, map reset, expiry and bridge")
+    print("PASS: same-map unload ordering, stale world reply, cross-map census, authority, map reset and expiry")
 finally:
     bridge.cst_stop();server.terminate();server.wait(timeout=5)

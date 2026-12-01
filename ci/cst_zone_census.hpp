@@ -133,22 +133,25 @@ inline bool movable(const Row& local,const Row& remote,const Census& here,const 
 }
 struct Tracker {
     unsigned owner=0;uint64_t revision=0;
+    std::string scope;
     std::map<std::string,Row> last;
-    void clear(){owner=0;revision=0;last.clear();}
+    void clear(){owner=0;revision=0;scope.clear();last.clear();}
     // Apply only after consecutive host snapshots agree about destination.
     std::set<std::string> confirmed(const Snapshot& snapshot){
         std::set<std::string> result;
         if(!snapshot.owner){clear();return result;}
         if(snapshot.owner==owner&&snapshot.revision<=revision)return result;
+        // A gap can contain a server-side clear which the client never read.
+        const bool consecutive=snapshot.owner==owner&&snapshot.revision-revision==1&&snapshot.census.scope==scope;
         std::map<std::string,Row> next;
         std::set<std::string> duplicates;
         for(const auto& r:snapshot.census.rows){auto k=key(r);if(k.empty())continue;if(!next.emplace(k,r).second)duplicates.insert(k);}
         for(const auto& k:duplicates)next.erase(k);
-        if(snapshot.owner==owner)for(const auto& r:next){
+        if(consecutive)for(const auto& r:next){
             auto p=last.find(r.first);
-            if(p!=last.end()&&r.second.free_movement&&p->second.free_movement&&p->second.graph==r.second.graph&&p->second.level==r.second.level)result.insert(r.first);
+            if(p!=last.end()&&r.second.free_movement&&p->second.free_movement&&p->second.graph==r.second.graph&&p->second.level==r.second.level&&p->second.team==r.second.team)result.insert(r.first);
         }
-        owner=snapshot.owner;revision=snapshot.revision;last=std::move(next);return result;
+        owner=snapshot.owner;revision=snapshot.revision;scope=snapshot.census.scope;last=std::move(next);return result;
     }
 };
 }
