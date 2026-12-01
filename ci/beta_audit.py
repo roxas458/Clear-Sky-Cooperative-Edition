@@ -22,7 +22,7 @@ def audit():
     require("workflow_dispatch:" in triggers and not re.search(r"^  (push|pull_request|schedule|workflow_run):", triggers, re.M),
             "Build trigger is not manual only")
     overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
-    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst490.py", "Overlay order or version mismatch")
+    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst500.py", "Overlay order or version mismatch")
     sources = set()
     for name in overlays:
         tree = ast.parse(read(name), filename=name)
@@ -39,7 +39,10 @@ def audit():
     require('std::string(argv[1])!="127.0.0.1"||!slots' in server, "Lab loopback guard missing")
     require("player_limit=4" in read("src/cst_session.hpp"), "Gameplay capacity changed")
     require("max_online=4" in read("src/cst_campaign_catalog.hpp"), "Campaign capacity changed")
+    require("beta_join_ok(ip)" in read("src/cst_coop_menu.cpp"), "Missing beta join gate")
     pairs = {
+        "ci/cst_beta_menu.inc": "src/cst_beta_menu.inc",
+        "ci/verify_beta_zip.py": "ci-runtime/verify_beta_zip.py",
         "ci/cst_world_authority.hpp": "src/cst_world_authority.hpp",
         "ci/cst_character_profiles.hpp": "src/cst_character_profiles.hpp",
         "ci/cst_replication_lab.hpp": "src/cst_replication_lab.hpp",
