@@ -28,9 +28,11 @@ int main(){
     CHECK(ready(1)=="OK STORYREADY"&&ready(2)=="OK STORYREADY");
     CHECK(report().allowed()&&report().ready()==2);
     Report decoded;CHECK(parse(write(report()),decoded)&&decoded.allowed()&&decoded.guard);
-    CHECK(!parse("CAMPAIGN 1 1 1 2 1 0 1 0",decoded));
-    CHECK(!parse("CAMPAIGN 1 1 1 1 1 99",decoded));
-    CHECK(!parse("CAMPAIGN 1 1 1 1 2 0",decoded));
+    CHECK(decoded.map=="marsh"&&decoded.active=="intro"&&decoded.goal==2);
+    CHECK(!parse("CAMPAIGN 1 1 1 marsh intro 2 2 1 0 1 0",decoded));
+    CHECK(!parse("CAMPAIGN 1 1 1 marsh intro 2 1 1 99",decoded));
+    CHECK(!parse("CAMPAIGN 1 1 1 marsh intro 2 1 2 0",decoded));
+    CHECK(!parse("CAMPAIGN 1 1 1 marsh - 2 1 1 0",decoded));
     players[2].level="cordon";CHECK(report().rows.at(2)==Reason::Map);
     players[2].level="marsh";
     cst_travel::Council travel;

@@ -24,6 +24,8 @@ struct Report {
     uint64_t revision=0;
     unsigned host=0;
     bool guard=false;
+    std::string map="-",active="-";
+    unsigned goal=0; // 1-based for display, zero means unavailable
     std::map<unsigned,Reason> rows;
     unsigned ready() const {
         return static_cast<unsigned>(std::count_if(rows.begin(),rows.end(),
@@ -38,6 +40,13 @@ Report evaluate(cst_story::Store& story,unsigned host,const Players& players,boo
     Report out;out.revision=story.revision;out.host=host;out.guard=guard;
     const auto h=story.members.find(host);
     const auto hp=players.find(host);
+    if(hp!=players.end()&&!hp->second.level.empty()&&cst_story::token(hp->second.level))
+        out.map=hp->second.level;
+    if(h!=story.members.end()&&out.map!="-"&&h->second.journal.map==out.map){
+        const auto& j=h->second.journal;
+        auto t=j.tasks.find(j.active);
+        if(t!=j.tasks.end()){out.active=j.active;out.goal=t->second.active+1;}
+    }
     for(const auto& row:players){
         const auto m=story.members.find(row.first);
         Reason r=Reason::Ready;
@@ -54,7 +63,7 @@ Report evaluate(cst_story::Store& story,unsigned host,const Players& players,boo
 }
 inline std::string write(const Report& r){
     std::ostringstream s;
-    s<<"CAMPAIGN "<<r.revision<<' '<<r.host<<' '<<(r.guard?1:0)<<' '<<r.rows.size();
+    s<<"CAMPAIGN "<<r.revision<<' '<<r.host<<' '<<(r.guard?1:0)<<' '<<r.map<<' '<<r.active<<' '<<r.goal<<' '<<r.rows.size();
     for(const auto& row:r.rows)s<<' '<<row.first<<' '<<static_cast<unsigned>(row.second);
     return s.str();
 }
@@ -62,8 +71,10 @@ inline bool parse(const std::string& wire,Report& out){
     if(wire.empty()||wire.size()>512)return false;
     std::istringstream in(wire);std::string tag;
     Report r;unsigned enabled=0,n=0;
-    if(!(in>>tag>>r.revision>>r.host>>enabled>>n)||tag!="CAMPAIGN"||
-       !r.revision||enabled>1||n>4)return false;
+    if(!(in>>tag>>r.revision>>r.host>>enabled>>r.map>>r.active>>r.goal>>n)||tag!="CAMPAIGN"||
+       !r.revision||enabled>1||n>4||!cst_story::token(r.map)||!cst_story::token(r.active)||
+       r.goal>cst_story::objective_limit||(r.active=="-")!=(r.goal==0)||
+       (r.active!="-"&&r.map=="-"))return false;
     r.guard=enabled!=0;
     for(unsigned i=0;i<n;++i){
         unsigned id=0,reason=0;

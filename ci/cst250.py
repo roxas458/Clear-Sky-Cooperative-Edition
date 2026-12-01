@@ -106,6 +106,8 @@ edit(hook,'''            row("R: Ready   U: Not ready");
             if(c.connected&&campaign_report(r)){
                 row(std::string("Strict travel: ")+(r.guard?"ON":"OFF"));
                 row("Campaign ready: "+std::to_string(r.ready())+"/"+std::to_string(r.rows.size()));
+                row("Host map: "+r.map);
+                if(r.goal)row("Host task: "+r.active+" / goal "+std::to_string(r.goal));
                 for(const auto& member:roster.members){
                     auto it=r.rows.find(member.id);
                     if(it!=r.rows.end())row(cst_party::display(member,roster.host)+": "+cst_campaign_gate::label(it->second));
@@ -129,6 +131,9 @@ edit(hook,'        story_local=j;const auto scan=cst_story::scan(j);if(!scan.emp
     '''        story_local=j;const auto scan=cst_story::scan(j);if(!scan.empty())story_submit(scan.c_str());
         cst_campaign_gate::Report campaign;
         campaign_report(campaign);''')
+# Report history truncation instead of silently implying a complete event stream.
+edit(hook,'        for(const auto& e:v.events){\n            if(e.seq<=story_event_cursor)continue;',
+    '        if(!v.events.empty()&&v.events.front().seq>story_event_cursor&&v.events.front().seq-story_event_cursor>1)\n            Msg("[CST campaign] Event history gap; use current journal comparison, not old event replay.");\n        for(const auto& e:v.events){\n            if(e.seq<=story_event_cursor)continue;')
 edit(hook,'        story_view=std::move(v);',
     '''        if(campaign.guard)story_hud+=" | Campaign "+std::to_string(campaign.ready())+"/"+std::to_string(campaign.rows.size());
         story_view=std::move(v);''')
