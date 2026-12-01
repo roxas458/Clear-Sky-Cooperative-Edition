@@ -1,0 +1,79 @@
+"""Report generated-source evidence; never compile, launch or certify gameplay."""
+import ast
+import hashlib
+import json
+import re
+import subprocess
+from pathlib import Path
+from release_package import VERSION
+
+ROOT = Path(__file__).resolve().parent.parent
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8-sig")
+def digest(name):
+    return hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+
+def audit():
+    workflow = read(".github/workflows/windows-build.yml")
+    triggers = workflow.split("\npermissions:", 1)[0]
+    require("workflow_dispatch:" in triggers and not re.search(r"^  (push|pull_request|schedule|workflow_run):", triggers, re.M),
+            "Build trigger is not manual only")
+    overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
+    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst490.py", "Overlay order or version mismatch")
+    sources = set()
+    for name in overlays:
+        tree = ast.parse(read(name), filename=name)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+                func = node.func
+                method = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+                value = node.args[0].value
+                if method == "copyfile" and isinstance(value, str) and value.startswith("ci/"):
+                    require((ROOT / value).is_file(), "Missing overlay input: " + value)
+                    sources.add(value)
+    server = read("src/server.cpp")
+    require("reply=lab_connection.request(line);" in server, "Lab pre-join limiter missing")
+    require('std::string(argv[1])!="127.0.0.1"||!slots' in server, "Lab loopback guard missing")
+    require("player_limit=4" in read("src/cst_session.hpp"), "Gameplay capacity changed")
+    require("max_online=4" in read("src/cst_campaign_catalog.hpp"), "Campaign capacity changed")
+    pairs = {
+        "ci/cst_world_authority.hpp": "src/cst_world_authority.hpp",
+        "ci/cst_character_profiles.hpp": "src/cst_character_profiles.hpp",
+        "ci/cst_replication_lab.hpp": "src/cst_replication_lab.hpp",
+        "ci/world_authority_test.cpp": "tests/world_authority_test.cpp",
+        "ci/character_profiles_test.cpp": "tests/character_profiles_test.cpp",
+        "ci/replication_lab_test.cpp": "tests/replication_lab_test.cpp",
+    }
+    for source, target in pairs.items():
+        require(digest(source) == digest(target), "Stale generated file: " + target)
+    cmake = read("CMakeLists.txt")
+    for test in ("world_authority", "npc_lifecycle", "campaign_revision", "character_profiles", "replication_lab"):
+        require("add_test(NAME " + test + " " in cmake, "Missing CTest registration: " + test)
+        require("python ci/" + test + "_wire_test.py " in workflow, "Missing TCP regression: " + test)
+    report = {
+        "version": VERSION,
+        "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+        "generated_source_audit_passed": True,
+        "compiled": False,
+        "runtime_tests_passed": False,
+        "gameplay_validated": False,
+        "beta_certified": False,
+        "overlays": len(overlays),
+        "literal_copy_inputs_checked": len(sources),
+        "verified_generated_copies": {target: digest(target) for target in pairs.values()},
+        "manual_only": True,
+        "gameplay_player_cap": 4,
+        "replication_lab_peer_cap": 32,
+        "pending": ["Windows x64 compilation", "CTest and TCP/DLL regressions",
+                    "two-PC native gameplay", "one-hour session", "campaign/save integrity", "license review"],
+    }
+    dest = ROOT / "source-diagnostics"
+    dest.mkdir(exist_ok=True)
+    (dest / "beta-audit.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print("PASS generated-source beta audit; compilation and gameplay not validated")
+
+if __name__ == "__main__":
+    audit()
