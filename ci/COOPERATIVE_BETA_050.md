@@ -1,10 +1,10 @@
 # Clear Sky Together 0.50.0 — Cooperative Beta candidate
 
-This is an experimental beta candidate, not a certified playable beta. Build manually through the Windows workflow. The artifact remains EXPERIMENTAL, with gameplay_validated=false in its manifest. Do not mix builds or replace the original game resources. Use your own legitimate Clear Sky installation and a separate test copy. Back up profiles and closed campaign folders before updating.
+This is an experimental beta candidate, not a certified playable beta. The Windows workflow builds automatically on pushes to cst/0.16.4-lan; manual dispatch remains available, including source_only. The artifact remains EXPERIMENTAL, with gameplay_validated=false in its manifest. Do not mix builds or replace the original game resources. Use your own legitimate Clear Sky installation and a separate test copy. Back up profiles and closed campaign folders before updating.
 
 ## Start
 
-1. Download the artifact only after the manual Windows job succeeds. Check the ZIP with verify_beta_zip.py (Python 3.12; pass --sha256 with the expected trusted digest if available). VERIFY_CST.ps1 remains available for extracted-file checks. These are integrity checks, not signatures or malware scans.
+1. Download the artifact only after the Windows job succeeds. Check the ZIP with verify_beta_zip.py (Python 3.12; pass --sha256 with the expected trusted digest if available). VERIFY_CST.ps1 remains available for extracted-file checks. These are integrity checks, not signatures or malware scans.
 2. Extract into a separate compatible game copy, preserving original fsgame.ltx and game resources. Launch CST_LAUNCHER.exe or enter Cooperative Beta from the original main menu; the latter opens the cooperative setup window.
 3. Create a new named campaign or resume an existing test campaign; choose 1–4 slots. Guest chooses Join by IP, enters the known trusted LAN address and their own name. Use Check connection or Start: a fresh compatible SERVERINFO result is required before the guest launcher starts. Press Start again after a successful check. This does not reserve a slot or authenticate a player. The existing external launcher is still available.
 4. Load compatible local saves manually. Start with two real players. Verify F9 diagnostics, movement, map changes, disconnect/reconnect, checkpoint publication/fetch, character profile reads, and campaign consistency. Never open the server to the public internet; optional access tokens are unencrypted. Do not share token files or logs containing private information.
