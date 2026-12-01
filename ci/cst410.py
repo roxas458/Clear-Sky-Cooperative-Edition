@@ -36,7 +36,7 @@ edit(server,'            if(id&&line=="NETCAPS"){',
                     disconnect_after_reply=++auth_failures>=3||id!=0;
                 }else{verified_name=name;reply="OK AUTH";}
             }else if(access_verb=="ADMIN"){
-                reply=cst_access.command(id,access_request);
+                reply=cst_access.command(id,verified_name,access_request);
             }else if(access_verb=="JOIN"&&cst_access.enabled()){
                 std::string name,extra;
                 if(id||!(access_request>>name)||(access_request>>extra)||
@@ -98,7 +98,8 @@ per-name tokens, admin/player roles, in-memory block/unblock and kick
 revocation, bounded event history and 48 admitted socket handlers.
 Client AUTH uses CST_ACCESS_TOKEN inherited by the bridge. Credentials
 are unencrypted on the wire and stored locally in the policy file;
-do not expose publicly. Admin commands are raw TCP, no game UI yet.
+do not expose publicly. A separate loopback-only administrator console can manage the server without
+occupying a player slot. No game UI yet.
 Revoked clients disconnect on their next request. Blocks reset on
 restart; edit the local allowlist while the server is stopped for
 persistent exclusion. See SERVER_ADMIN_041.md. Manual builds only.
@@ -109,6 +110,7 @@ p.write_text(p.read_text(encoding="utf-8").replace("0.40.0","0.41.0")+
     "\n0.41.0: закрытая политика доступа, роли, блокировка и журнал событий, "
     "лимит обработчиков соединений. Только доверенная сеть; сборка вручную.\n",encoding="utf-8")
 copyfile("ci/cst_access_setup.py","ci-runtime/cst_access_setup.py")
+copyfile("ci/cst_admin_console.py","ci-runtime/cst_admin_console.py")
 copyfile("ci/SERVER_ADMIN_041.md","ci-runtime/SERVER_ADMIN_041.md")
 copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
 print("CST 0.41.0 Server Administration overlay applied")

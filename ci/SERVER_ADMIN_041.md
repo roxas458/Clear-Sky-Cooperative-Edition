@@ -9,13 +9,17 @@ The utility never overwrites an existing file. Each account has an independent r
 Set CST_ACCESS_TOKEN in the private environment from which the launcher/engine is started, to the participant's own generated token. The bridge sends AUTH <name> <token> before JOIN and fails the connection if AUTH fails. No GUI password field yet. Remove the environment variable when finished. Do not send tokens in command-line arguments, logs or chat. Server tokens are stored in the local policy file as plaintext and sent over unencrypted TCP. The mode is ONLY for trusted private LAN/VPN, not public Internet. No encryption, challenge-response, certificate verification, replay resistance or protection against a compromised client is provided. SERVERINFO remains readable without authentication.
 
 ## Administration
-After AUTH and JOIN, raw protocol ADMIN ROLE reports your role. Admin-only commands:
+After AUTH, raw protocol ADMIN ROLE reports your role. An authenticated admin can use the separate control connection without JOIN or a game slot. From the server's own machine, if the listener accepts loopback connections, run:
+
+    py -3 cst_admin_console.py --name Host
+
+Enter the generated admin token when prompted (input hidden). The console exposes events, kick NAME, block NAME, unblock NAME, quit. The raw protocol accepts ADMIN requests on authenticated connections; access is not limited to this helper. Admin-only commands:
 - ADMIN EVENTS: last 64 in-memory events (no tokens)
 - ADMIN KICK <name>: revoke a connected non-admin account's current connection
 - ADMIN BLOCK <name>: refuse subsequent authentication/join for that non-admin account and revoke existing connection
 - ADMIN UNBLOCK <name>: permit future logins again; existing revoked connections stay revoked
 
-Commands are raw protocol requests, not game console commands. No admin control panel yet. Revocation is checked before every subsequent request, including cached reads; the next request receives ERR access_revoked and the worker exits through existing cleanup. A request already in flight may finish; idle revoked sockets are not immediately closed. Blocks and events are process-local and reset at restart. Administrators cannot target other administrator accounts. The game still uses its existing host authority; admin role is separate from host authority.
+The helper uses raw protocol requests, not game console commands. No in-game admin control panel yet. Revocation is checked before every subsequent request, including cached reads; the next request receives ERR access_revoked and the worker exits through existing cleanup. A request already in flight may finish; idle revoked sockets are not immediately closed. Blocks and events are process-local and reset at restart. Administrators cannot target other administrator accounts. The game still uses its existing host authority; admin role is separate from host authority.
 
 ## Connection limits
 A scoped handler admission gate caps active admitted socket handlers at 48, including unjoined observers. This is not a full anti-DoS system or an OS-level accept/thread cap; existing socket timeouts still apply. Three failed auth/join checks on a protected socket trigger disconnect. Gameplay admission remains four. The existing loopback status benchmark remains below the handler cap.

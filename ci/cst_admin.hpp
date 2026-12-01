@@ -84,11 +84,13 @@ public:
     bool denied(unsigned id){
         std::lock_guard<std::mutex> l(lock);return revoked.count(id)!=0;
     }
-    std::string command(unsigned id,std::istream& in){
+    std::string command(unsigned id,const std::string& verified,std::istream& in){
         std::lock_guard<std::mutex> l(lock);
         auto caller=joined.find(id);
-        if(!enabled_||caller==joined.end()||revoked.count(id))return "ERR admin_denied";
-        auto account=accounts.find(caller->second);
+        if(!enabled_||revoked.count(id)||(id&&caller==joined.end()))return "ERR admin_denied";
+        const std::string name=id?caller->second:verified;
+        auto account=accounts.find(name);
+        if(account==accounts.end()||blocked.count(name))return "ERR admin_denied";
         std::string op,target,extra;
         if(!(in>>op))return "ERR admin_arguments";
         if(op=="ROLE"&&!(in>>extra))
@@ -98,7 +100,7 @@ public:
             std::string out="ADMINEVENTS 1 "+std::to_string(events.size());
             for(const auto& e:events)out+=" | "+e;return out;
         }
-        if(!(in>>target)||(in>>extra)||!accounts.count(target)||target==caller->second||
+        if(!(in>>target)||(in>>extra)||!accounts.count(target)||target==name||
             accounts.at(target).admin)return "ERR admin_target";
         if(op=="KICK"||op=="BLOCK"){
             if(op=="BLOCK")blocked.insert(target);

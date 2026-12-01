@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as td:
             if VERSION in line:break
             if not line:raise RuntimeError("Server exited")
         else:raise AssertionError("Missing version banner")
-        with peer() as h,peer() as g,peer() as unknown:
+        with peer() as h,peer() as g,peer() as unknown,peer() as control:
             assert unknown("SERVERINFO 1").startswith("SERVERINFO 1 ")
             assert unknown("JOIN Host")=="ERR access_denied"
             assert unknown("AUTH Host "+b)=="ERR access_denied"
@@ -38,7 +38,11 @@ with tempfile.TemporaryDirectory() as td:
             assert g("JOIN Guest").startswith("OK JOIN ")
             assert g("ADMIN ROLE")=="ADMINROLE player"
             assert g("ADMIN BLOCK Host")=="ERR admin_denied"
-            assert h("ADMIN BLOCK Guest")=="OK ADMIN BLOCK"
+            assert control("ADMIN EVENTS")=="ERR admin_denied"
+            assert control("AUTH Host "+a)=="OK AUTH"
+            assert control("ADMIN ROLE")=="ADMINROLE admin"
+            assert control("SERVERINFO 1").split()[7]=="2"
+            assert control("ADMIN BLOCK Guest")=="OK ADMIN BLOCK"
             assert g("NETCAPS")=="ERR access_revoked"
             assert h("ADMIN UNBLOCK Guest")=="OK ADMIN UNBLOCK"
             log=h("ADMIN EVENTS")
