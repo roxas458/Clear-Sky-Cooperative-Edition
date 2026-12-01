@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parent.parent
 workflow = (root / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
 overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
 expected = [103,104,110,120,130,140,150,151,155,160,161,162,163,164,165,166,167,168,
-            170,180,190,200,210,220,230,240,250,260,270,280,290,300]
+            170,180,190,200,210,220,230,240,250,260,270,280,290,300,310]
 assert overlays == [f"ci/cst{n}.py" for n in expected], "Unexpected overlay chain"
 for path in sorted((root / "ci").glob("*.py")):
     ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.30.0",
-        "src/server.cpp": "Clear Sky Together 0.30.0",
-        "src/cst_gui.cpp": "0.30.0",
-        "src/cst_launcher.cpp": "0.30.0",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.30.0] frame hook active:",
-        "ci-runtime/CST_0.30.0_README.txt": "0.30.0",
+        "CMakeLists.txt": "VERSION 0.31.0",
+        "src/server.cpp": "Clear Sky Together 0.31.0",
+        "src/cst_gui.cpp": "0.31.0",
+        "src/cst_launcher.cpp": "0.31.0",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.31.0] frame hook active:",
+        "ci-runtime/CST_0.31.0_README.txt": "0.31.0",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     for path in (root / "tests").glob("*.py"):

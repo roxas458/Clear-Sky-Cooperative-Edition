@@ -39,6 +39,13 @@ with tempfile.TemporaryDirectory() as td:
     private.mkdir()
     rejects(lambda: inventory(root))
     private.rmdir()
+    for forbidden in ("fsgame.ltx", "patches/xpatch_openxray_plus.db"):
+        bad = root / forbidden
+        bad.parent.mkdir(parents=True, exist_ok=True)
+        bad.write_bytes(b"fixture")
+        rejects(lambda: inventory(root))
+        bad.unlink()
+        if bad.parent != root: bad.parent.rmdir()
     save = root / "test.sav"
     save.write_bytes(b"fixture")
     rejects(lambda: inventory(root))

@@ -8,13 +8,13 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = "0.30.0"
+VERSION = "0.31.0"
 REQUIRED = (
     "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
     "bin/cst_launcher.exe", "CST_README.txt",
-    "CST_0.30.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
-    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md",
+    "CST_0.31.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
+    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md",
 )
 MANIFEST = "CST_MANIFEST.json"
 PRIVATE_DIRS = {"cst_profiles", "cst_persistent", "appdata", "_appdata_", "savedgames", "logs", "screenshots"}
@@ -54,6 +54,8 @@ def inventory(root):
         if (any(p.lower() in PRIVATE_DIRS for p in parts)
                 or path.suffix.lower() in PRIVATE_SUFFIXES):
             raise ValueError(f"User data or debug residue in package: {name}")
+        if parts[0].lower() in {"patches", "fsgame.ltx"}:
+            raise ValueError(f"Original game filesystem/resource replacement forbidden: {name}")
         if path.is_dir():
             continue
         if not path.is_file() or name.casefold() in seen:
