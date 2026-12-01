@@ -127,6 +127,16 @@ for path in ("CMakeLists.txt",server,worker,gui,hook,*[
 ]):
     edit(path,"0.16.4","0.16.5")
 edit("tests/checkpoint_test.py",'b"0.16.4"','b"0.16.5"')
+# The mock server must speak the same combined protocol as the real bridge.
+# Keep the delayed WORLD response and assert that HIDE precedes the new pose.
+edit("tests/zone_wire_test.py",'''                expect("POS marsh 1 0 0")
+                reply("OK POS")
+                expect("STATE2")''',
+    '''                expect("POSSTATE marsh 1 0 0")''')
+edit("tests/zone_wire_test.py",'''                expect("POS marsh 2 0 0")
+                reply("OK POS")''',
+    '''                expect("POSSTATE marsh 2 0 0")
+                reply("STATE 1")''')
 # Rework timing assertions only: the new presentation deliberately lags
 # received poses; retain parser, identity, removal, timeout, teleport tests.
 edit("tests/remote_test.cpp",'rp.visible("marsh",1.16)','rp.visible("marsh",1.26)')
