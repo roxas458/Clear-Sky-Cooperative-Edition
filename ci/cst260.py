@@ -23,8 +23,11 @@ edit(server,'if(op=="HIDE" && end(in)) { world.stash.scope_changed();','if(op=="
 edit(server,'if(id){world.stash.leave(id);world.travel.leave(id);','if(id){world.stash.leave(id);world.teamplay.remove(id);world.travel.leave(id);')
 edit(server,'    if(op=="PARTYREAD" && end(in))return party_line(id);','''    if(op=="TEAMSIGNAL")return world.teamplay.set(id,world.players,in);
     if(op=="TEAMPLAYREAD" && end(in)){
-        world.stash.view(id); // existing sweep/persistence path; no item transfer
-        return cst_teamplay::write(cst_teamplay::report(world.teamplay,id,world.host,world.players,world.stash));
+        const auto status=world.stash.view(id); // existing sweep/persistence path; no item transfer
+        auto team=cst_teamplay::report(world.teamplay,id,world.host,world.players,world.stash);
+        // Never present a writable stash if the persistent backing store is faulty.
+        if(status.rfind("ERR ",0)==0)team.frozen=true;
+        return cst_teamplay::write(team);
     }
     if(op=="PARTYREAD" && end(in))return party_line(id);''')
 edit(bridge,'#include "cst_party.hpp"','#include "cst_party.hpp"\n#include "cst_teamplay.hpp"')
@@ -98,7 +101,7 @@ edit(hook,'        case Page::Campaign:{','''        }
 edit(hook,'        case Page::Display:','''        case Page::Supplies:{
             cst_teamplay::Report team;
             if(!c.connected||!teamplay_report(team)||team.self!=c.self||team.host!=c.host){row("Supply overview unavailable");break;}
-            row(team.frozen?"Stash: FROZEN":"Stash: OPEN");
+            row(team.frozen?"Stash: FROZEN / unavailable":"Stash: OPEN");
             row("Bread: "+std::to_string(team.bread));
             row("Bandage: "+std::to_string(team.bandage));
             row("Medkit: "+std::to_string(team.medkit));

@@ -366,6 +366,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/campaign_gate_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/teamplay_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/travel_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ctest --test-dir build -C Debug --output-on-failure
