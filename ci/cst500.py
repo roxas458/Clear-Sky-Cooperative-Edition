@@ -44,7 +44,8 @@ Cooperative Beta candidate: connection diagnostics and fresh SERVERINFO
 compatibility check in the native cooperative setup window, offline
 ZIP verification and beta test instructions. This is still experimental:
 four gameplay slots, no dedicated world, no validated gameplay.
-See COOPERATIVE_BETA_050.md. Manual builds only.
+See COOPERATIVE_BETA_050.md. Automatic builds on pushes to the development
+branch; manual workflow dispatch remains available.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
