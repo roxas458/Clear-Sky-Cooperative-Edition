@@ -120,8 +120,20 @@ public:
 };
 struct Connection {
     Room& room;unsigned id=0;
+    Clock::time_point prejoin_at{};
+    unsigned prejoin_credit=8;
     explicit Connection(Room& r):room(r){}
-    ~Connection(){room.leave(id);}
+    ~Connection(){if(id)room.leave(id);}
+    std::string request(const std::string& line,Clock::time_point now=Clock::now()){
+        if(!id){
+            if(prejoin_at==Clock::time_point{}||now-prejoin_at>=std::chrono::seconds(1)){
+                prejoin_at=now;prejoin_credit=8;
+            }
+            if(!prejoin_credit)return "ERR lab_rate";
+            --prejoin_credit;
+        }
+        return room.request(id,line,now);
+    }
     Connection(const Connection&)=delete;
     Connection& operator=(const Connection&)=delete;
 };
