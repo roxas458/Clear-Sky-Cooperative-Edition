@@ -37,7 +37,8 @@ edit(transfer,'''        } else if (start) {
             bytes.reserve(size);''','''        } else if (start) {
             // Old servers understand only META. Never silently substitute
             // latest for a specifically requested historical revision.
-            if(!selected_revision&&reply=="ERR checkpoint"){
+            const bool legacy=!selected_revision&&reply=="ERR checkpoint";
+            if(legacy){
                 if(!exchange(fd,"CHECKPOINT META",reply))return false;
             }
             std::istringstream meta(reply); std::string tag,extra;
@@ -48,7 +49,7 @@ edit(transfer,'''        } else if (start) {
             if(tag=="SAVE2"){
                 if(!(meta>>expected_checksum)||meta>>extra){finish("ERR checkpoint_metadata");return true;}
                 verified=true;
-            }else if(tag!="SAVE"||selected_revision||meta>>extra){
+            }else if(tag!="SAVE"||!legacy||selected_revision||meta>>extra){
                 finish("ERR checkpoint_metadata");return true;
             }
             bytes.reserve(size);''')
