@@ -8,13 +8,13 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = "0.43.0"
+VERSION = "0.44.0"
 REQUIRED = (
     "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
     "bin/cst_launcher.exe", "bin/cst_coop_menu.exe", "CST_README.txt",
-    "CST_0.43.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
-    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md", "DEDICATED_WORLD_033.md", "cst_world_probe.py", "NATIVE_COOPERATIVE_034.md", "UNIFIED_ALIFE_035.md", "COOPERATIVE_CAMPAIGN_036.md", "SHARED_SAVES_037.md", "COOPERATIVE_MENU_038.md", "SERVER_BROWSER_039.md", "LARGE_SCALE_040.md", "cst_scale_benchmark.py", "SERVER_ADMIN_041.md", "cst_access_setup.py", "cst_admin_console.py", "ARCHITECTURE_STABILIZATION_042.md", "BUILD_STABILIZATION_0421.md", "NATIVE_REPLICATION_043.md",
+    "CST_0.44.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
+    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md", "DEDICATED_WORLD_033.md", "cst_world_probe.py", "NATIVE_COOPERATIVE_034.md", "UNIFIED_ALIFE_035.md", "COOPERATIVE_CAMPAIGN_036.md", "SHARED_SAVES_037.md", "COOPERATIVE_MENU_038.md", "SERVER_BROWSER_039.md", "LARGE_SCALE_040.md", "cst_scale_benchmark.py", "SERVER_ADMIN_041.md", "cst_access_setup.py", "cst_admin_console.py", "ARCHITECTURE_STABILIZATION_042.md", "BUILD_STABILIZATION_0421.md", "NATIVE_REPLICATION_043.md", "WORLD_AUTHORITY_044.md",
 )
 MANIFEST = "CST_MANIFEST.json"
 PRIVATE_DIRS = {"cst_profiles", "cst_persistent", "cst_campaigns", "cst_world_probes", "cst_access.local", "appdata", "_appdata_", "savedgames", "logs", "screenshots"}
