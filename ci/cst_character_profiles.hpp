@@ -24,7 +24,8 @@ inline bool decode(const std::string& raw,Profile& out){
 template<class Disk> class Store {
     Disk* disk=nullptr;
     std::map<unsigned,Profile> profiles;
-    std::map<unsigned,uint64_t> observed_binding;
+    struct Receipt {uint64_t binding;unsigned alive;};
+    std::map<unsigned,Receipt> observed_binding;
     static std::string filename(unsigned slot){return "character_"+std::to_string(slot)+".cst";}
 public:
     template<class Catalog> void attach(Disk& d,const Catalog& catalog){
@@ -42,7 +43,7 @@ public:
     void remove(unsigned id){observed_binding.erase(id);}
     void observe(unsigned id,const cst_actor_registry::Registry& actors){
         const auto* a=actors.current(id);
-        if(a)observed_binding[id]=a->binding;else remove(id);
+        if(a)observed_binding[id]={a->binding,a->alive};else remove(id);
     }
     std::string status(unsigned slot,uint64_t checkpoint)const{
         if(!disk||!slot)return "ERR no_campaign";
@@ -73,7 +74,7 @@ public:
         const auto time=coop.updated.find(id);const auto binding=observed_binding.find(id);
         const auto* actor=actors.current(id,now);
         if(player==players.end()||!actor||actor->participant!=slot||binding==observed_binding.end()||
-           binding->second!=actor->binding||tele==coop.players.end()||time==coop.updated.end()||
+           (binding->second.binding!=actor->binding||binding->second.alive!=actor->alive)||tele==coop.players.end()||time==coop.updated.end()||
            now-time->second>std::chrono::seconds(3)||now<time->second||
            actor->map!=player->second.level||tele->second.map!=actor->map||
            actor->alive!=player->second.alive||!tele->second.complete)return "ERR character_observation";
