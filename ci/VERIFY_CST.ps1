@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 try {
     $root = $PSScriptRoot
     $manifest = Get-Content -LiteralPath (Join-Path $root 'CST_MANIFEST.json') -Raw | ConvertFrom-Json
-    if ($manifest.version -ne '0.29.0' -or $manifest.channel -ne 'experimental') { throw 'Wrong package version' }
+    if ($manifest.version -ne '0.30.0' -or $manifest.channel -ne 'experimental') { throw 'Wrong package version' }
     $base = [IO.Path]::GetFullPath($root).TrimEnd('\') + '\'
     $count = 0
     foreach ($entry in $manifest.files.PSObject.Properties) {
