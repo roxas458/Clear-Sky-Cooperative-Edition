@@ -6,6 +6,7 @@ import sys
 import tempfile
 from contextlib import contextmanager
 from release_package import VERSION
+from server_ready import wait_ready
 exe=str(pathlib.Path(sys.argv[1]).resolve())
 with tempfile.TemporaryDirectory() as td:
     root=pathlib.Path(td)
@@ -21,12 +22,7 @@ with tempfile.TemporaryDirectory() as td:
                 f.write((line+"\n").encode());f.flush();return f.readline().decode().strip()
             yield cmd
     try:
-        # Policy message can precede the normal server banner.
-        for _ in range(10):
-            line=proc.stdout.readline()
-            if VERSION in line:break
-            if not line:raise RuntimeError("Server exited")
-        else:raise AssertionError("Missing version banner")
+        wait_ready(proc, port)
         with peer() as h,peer() as g,peer() as unknown,peer() as control:
             assert unknown("SERVERINFO 1").startswith("SERVERINFO 1 ")
             assert unknown("JOIN Host")=="ERR access_denied"
