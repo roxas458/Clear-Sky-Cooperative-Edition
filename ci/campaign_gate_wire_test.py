@@ -50,7 +50,7 @@ def wait(fn,refresh=lambda:None):
     raise AssertionError("timed out")
 
 try:
-    assert "0.25.0" in proc.stdout.readline()
+    assert "0.26.0" in proc.stdout.readline()
     with ExitStack() as stack:
         sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))
         stream=stack.enter_context(sock.makefile("rwb"))
