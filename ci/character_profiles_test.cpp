@@ -26,6 +26,10 @@ int main(){
     assert(s.capture(1,1,1,0,players,actors,coop,now)=="OK CHARSAVE 1");
     assert(s.capture(1,1,0,0,players,actors,coop,now)=="ERR character_revision");
     assert(s.read(2)=="ERR character_missing");
+    // Death can change without a new binding: do not persist pre-death telemetry.
+    assert(actors.observe(1,1,0,1,"marsh",0,now));players[1].alive=0;
+    assert(s.capture(1,1,1,0,players,actors,coop,now)=="ERR character_observation");
+    assert(actors.observe(1,1,0,1,"marsh",1,now));players[1].alive=1;
     assert(actors.observe(1,1,0,2,"marsh",1,now));
     assert(s.capture(1,1,1,0,players,actors,coop,now)=="ERR character_observation");
     s.observe(1,actors);coop.players[1].money=100;
