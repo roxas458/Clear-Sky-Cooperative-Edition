@@ -25,6 +25,14 @@ int main(){
     p.key(Key::Enter,new_host,a);CHECK(a==Action::None&&p.confirm);
     p.key(Key::Next,new_host,a);CHECK(!p.confirm&&p.page==Page::Network);
     p.key(Key::Back,on,a);CHECK(!p.open);
+    KeyLatch latch;int calls=0;
+    auto handle=[&](int k){++calls;return k==4;};
+    CHECK(latch.press(4,handle)&&calls==1);
+    CHECK(latch.press(4,handle)&&calls==1);
+    CHECK(latch.held(4)&&latch.release(4)&&!latch.held(4));
+    CHECK(latch.press(4,handle)&&calls==2);
+    CHECK(!latch.press(2,handle)&&calls==3&&!latch.release(2));
+    latch.reset();CHECK(!latch.held(4));
     CHECK(safe_text("a\nb")=="a?b");
     CHECK(tokens("NET cache=on hits=2").size()==3);
     std::cout<<"PASS native menu state, role gates, confirmation, navigation, display\n";

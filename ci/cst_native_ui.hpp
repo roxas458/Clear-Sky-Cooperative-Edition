@@ -8,6 +8,23 @@ enum class Page { Session, Team, Campaign, Checkpoint, Network, Display, Count }
 enum class Key { Toggle, Back, Previous, Next, Enter, Ready, Unready };
 enum class Action { None, Ready, Unready, Fetch };
 enum class Hud { Compact, Full, Hidden };
+// Consume the matching hold/release as well as a press. SDL key repeat
+// cannot turn one Enter press into a checkpoint confirmation.
+struct KeyLatch {
+    unsigned consumed=0;
+    bool held(int key) const {return key>=0&&key<7&&(consumed&(1u<<key));}
+    template<class Handler> bool press(int key,Handler handler){
+        if(key<0||key>=7)return false;
+        if(held(key))return true;
+        if(!handler(key))return false;
+        consumed|=1u<<key;return true;
+    }
+    bool release(int key){
+        if(!held(key))return false;
+        consumed&=~(1u<<key);return true;
+    }
+    void reset(){consumed=0;}
+};
 struct Context {
     bool configured=false, connected=false, loaded=false;
     unsigned self=0, host=0;

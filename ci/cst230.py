@@ -44,6 +44,7 @@ void cst_native_menu_draw(){
 #endif
 }
 ''')
+edit(menu,'#include "MainMenu.h"','#include "MainMenu.h"\n#include "cst_native_ui.hpp"')
 edit(menu,'void CMainMenu::IR_OnKeyboardPress(int dik)\n{\n    if (!IsActive())\n        return;',
     '''bool cst_native_menu_key(int key);
 void cst_native_menu_close();
@@ -52,22 +53,31 @@ void CMainMenu::IR_OnKeyboardPress(int dik)
 {
     if (!IsActive())
         return;
-    if (!Console->bVisible){
-        int key=-1;
-        switch(dik){
-        case SDL_SCANCODE_F9: key=0;break;
-        case SDL_SCANCODE_ESCAPE: key=1;break;
-        case SDL_SCANCODE_LEFT: key=2;break;
-        case SDL_SCANCODE_RIGHT: key=3;break;
-        case SDL_SCANCODE_RETURN: key=4;break;
-        case SDL_SCANCODE_R: key=5;break;
-        case SDL_SCANCODE_U: key=6;break;
-        }
-        if(key>=0&&cst_native_menu_key(key))return;
-    }''')
+    if (!Console->bVisible&&cst_menu_latch.press(cst_menu_index(dik),cst_native_menu_key))return;
+    ''')
 # Declaration before Activate is needed independently of the keyboard method.
-edit(menu,'void CMainMenu::Activate(bool bActivate)','void cst_native_menu_close();\nvoid CMainMenu::Activate(bool bActivate)')
-edit(menu,'        m_deactivated_frame = Device.dwFrame;','        cst_native_menu_close();\n        m_deactivated_frame = Device.dwFrame;')
+edit(menu,'void CMainMenu::Activate(bool bActivate)','''void cst_native_menu_close();
+namespace {
+cst_native_ui::KeyLatch cst_menu_latch;
+int cst_menu_index(int dik){
+    switch(dik){
+    case SDL_SCANCODE_F9:return 0;
+    case SDL_SCANCODE_ESCAPE:return 1;
+    case SDL_SCANCODE_LEFT:return 2;
+    case SDL_SCANCODE_RIGHT:return 3;
+    case SDL_SCANCODE_RETURN:return 4;
+    case SDL_SCANCODE_R:return 5;
+    case SDL_SCANCODE_U:return 6;
+    default:return -1;
+    }
+}
+}
+void CMainMenu::Activate(bool bActivate)''')
+edit(menu,'void CMainMenu::IR_OnKeyboardRelease(int dik)\n{\n    if (!IsActive())\n        return;',
+    'void CMainMenu::IR_OnKeyboardRelease(int dik)\n{\n    if (!IsActive())\n        return;\n    if(cst_menu_latch.release(cst_menu_index(dik)))return;')
+edit(menu,'void CMainMenu::IR_OnKeyboardHold(int dik)\n{\n    if (!IsActive())\n        return;',
+    'void CMainMenu::IR_OnKeyboardHold(int dik)\n{\n    if (!IsActive())\n        return;\n    if(cst_menu_latch.held(cst_menu_index(dik)))return;')
+edit(menu,'        m_deactivated_frame = Device.dwFrame;','        cst_menu_latch.reset();cst_native_menu_close();\n        m_deactivated_frame = Device.dwFrame;')
 # Draw in whichever pass owns the normal menu, never twice or in save screenshots.
 edit(menu,'        DoRenderDialogs();\n        UI().RenderFont();','        DoRenderDialogs();\n        UI().RenderFont();\n        cst_native_menu_draw();',2)
 # Existing ABI and protocol remain unchanged; only the build identity advances.
