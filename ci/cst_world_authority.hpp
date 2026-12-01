@@ -9,6 +9,8 @@ struct Scope {
     void reset(){++epoch;revision=0;owner=0;map.clear();}
     void remove(unsigned id){if(id&&id==owner)reset();}
     void sync(unsigned host,const std::string& location){
+        const bool loaded=host&&cst_sync::token(location)&&location!="-";
+        if(!loaded){if(owner||!map.empty())reset();return;}
         if(owner==host&&map==location)return;
         reset();owner=host;map=location;
     }
@@ -29,7 +31,7 @@ struct Scope {
                       const std::string& line,const std::string& location,
                       cst_sync::Clock::time_point now=cst_sync::Clock::now()){
         cst_sync::Player p;cst_sync::Environment e;bool has=false;
-        if(!cst_sync::parse_update(line,p,e,has))return "ERR invalid_coop";
+        if(!cst_sync::token(location)||location=="-"||!cst_sync::parse_update(line,p,e,has))return "ERR invalid_coop";
         auto response=session.apply(id,host,line,location,now);
         if(has&&response.rfind("COOP ",0)==0)++revision;
         return response;
