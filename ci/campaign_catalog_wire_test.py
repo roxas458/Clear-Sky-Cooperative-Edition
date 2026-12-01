@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory() as td:
     with server("story_a") as p:
         with peer(p) as h,peer(p) as g,peer(p) as duplicate,peer(p) as full:
             assert join(h,"Host")=="CAMPAIGNPLAYER 1 1"
+            assert h("WORLDBACKEND")=="WORLDBACKEND 1 host_relay native_probe_available remote_actor_backend_unavailable"
             assert h("CAMPAIGNINFO")=="CAMPAIGNINFO 1 story_a Host awaiting_world 1 2 1 0 ok"
             assert duplicate("JOIN host")=="ERR campaign_owner_case"
             assert join(g,"Guest")=="CAMPAIGNPLAYER 1 2"

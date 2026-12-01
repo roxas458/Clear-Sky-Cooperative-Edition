@@ -40,6 +40,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/release_package_test.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/world_probe_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: microsoft/setup-msbuild@v2
       - uses: NuGet/setup-nuget@v2
       - name: Check and apply CST source hook
@@ -344,6 +346,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/cst320.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst330.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/release_preflight.py --generated
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and test CST
@@ -451,7 +455,7 @@ jobs:
       - name: Verify packaged CST engine hook
         shell: pwsh
         run: |
-          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.32.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.33.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and verify installable experimental ZIP
         run: |
@@ -459,14 +463,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: CST-0.32.0-Windows-x64-EXPERIMENTAL
+          name: CST-0.33.0-Windows-x64-EXPERIMENTAL
           path: release/
           if-no-files-found: error
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: CST-0.32.0-build-diagnostics
+          name: CST-0.33.0-build-diagnostics
           path: |
             engine-build.binlog
             build/Testing/Temporary/LastTest.log

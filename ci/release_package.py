@@ -8,16 +8,16 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = "0.32.0"
+VERSION = "0.33.0"
 REQUIRED = (
     "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
     "bin/cst_launcher.exe", "CST_README.txt",
-    "CST_0.32.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
-    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md",
+    "CST_0.33.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
+    "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md", "DEDICATED_WORLD_033.md", "cst_world_probe.py",
 )
 MANIFEST = "CST_MANIFEST.json"
-PRIVATE_DIRS = {"cst_profiles", "cst_persistent", "cst_campaigns", "appdata", "_appdata_", "savedgames", "logs", "screenshots"}
+PRIVATE_DIRS = {"cst_profiles", "cst_persistent", "cst_campaigns", "cst_world_probes", "appdata", "_appdata_", "savedgames", "logs", "screenshots"}
 PRIVATE_SUFFIXES = {".sav", ".save", ".cst", ".log", ".dmp", ".tmp", ".pdb"}
 NAME = f"CST-{VERSION}-Windows-x64-EXPERIMENTAL.zip"
 
