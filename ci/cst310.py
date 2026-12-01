@@ -32,7 +32,7 @@ edit(hook,'expansion_gate.clear();roster.clear();expanded_matched=',
     'expansion_gate.clear();roster.clear();shared_report={};expanded_matched=')
 edit(hook,'            if(!cst_native::step(here,host,step)){',
     '''            // Do not repeatedly override an NPC's physics during protected AI.
-            if(!npc->cst_can_follow()||npc->bfScriptAnimation()){++native_skipped;continue;}
+            if(!npc->cst_can_follow()){++native_skipped;continue;}
             if(cst_native::follow_goal(here,host)||!cst_native::step(here,host,step)){''')
 edit(hook,'            if(roster.owner)npc_hud+=" | squads "+std::to_string(roster.squads.size());',
     '''            if(roster.owner)npc_hud+=" | "+shared_report.summary();
@@ -54,11 +54,10 @@ for path in (root/"CustomMonster.cpp",root/"ai/stalker/ai_stalker.cpp"):
             // Host idle lease: only suppress local decision making.
         }
         else if (GetScriptControl())''')
-# A new enemy, scripted animation, or protected NPC immediately cancels
-# the idle lease instead of waiting for the next network snapshot.
-edit(root/"CustomMonster.cpp",'''        !g_Alive() || GetScriptControl() || animation_movement_controlled()){
-        cst_idle_until=0;return false;''','''        !cst_can_follow() || bfScriptAnimation()){
-        cst_idle_until=0;return false;''')
+# Earlier 0.17 already guards idle leases with cst_can_follow and script
+# animation. Extend the central guard, used by path following as well.
+edit(root/"CustomMonster.cpp", "animation_movement_controlled() || memory().enemy().selected()) return false;",
+    "animation_movement_controlled() || bfScriptAnimation() || memory().enemy().selected()) return false;")
 edit(hook,'            row("Use original Load Game after receipt.");',
     '''            row("Use original Load Game after receipt.");
             row("Shared world: start from one host checkpoint.");''')
