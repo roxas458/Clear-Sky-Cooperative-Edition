@@ -23,7 +23,7 @@ def audit():
             and not re.search(r"^  (pull_request|schedule|workflow_run):", triggers, re.M),
             "Unexpected build trigger policy")
     overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
-    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst647.py", "Overlay order or version mismatch")
+    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst648.py", "Overlay order or version mismatch")
     sources = set()
     for name in overlays:
         tree = ast.parse(read(name), filename=name)
@@ -42,6 +42,8 @@ def audit():
     require("max_online=4" in read("src/cst_campaign_catalog.hpp"), "Campaign capacity changed")
     require("beta_join_ok(ip)" in read("src/cst_coop_menu.cpp"), "Missing beta join gate")
     pairs = {
+        "ci/cst_world_archive.hpp": "src/cst_world_archive.hpp",
+        "ci/world_archive_test.cpp": "tests/world_archive_test.cpp",
         "ci/cst_object_reservation.hpp": "src/cst_object_reservation.hpp",
         "ci/object_reservation_test.cpp": "tests/object_reservation_test.cpp",
         "ci/cst_environment_sync.hpp": "src/cst_environment_sync.hpp",
@@ -84,6 +86,7 @@ def audit():
         require(digest(source) == digest(target), "Stale generated file: " + target)
     cmake = read("CMakeLists.txt")
     require("add_test(NAME native_menu_ux " in cmake, "Missing native UX CTest")
+    require("add_test(NAME world_archive " in cmake and "python ci/world_archive_wire_test.py " in workflow, "Missing world archive regressions")
     require("add_test(NAME shared_objects " in cmake and "python ci/object_reservation_wire_test.py " in workflow, "Missing shared object regressions")
     require("add_test(NAME shared_environment " in cmake, "Missing environment regression")
     require("add_test(NAME shared_squads " in cmake and "python ci/shared_squads_wire_test.py " in workflow, "Missing shared squad regressions")
