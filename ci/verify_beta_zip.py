@@ -7,11 +7,11 @@ import stat
 import zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "0.60.1"
+VERSION = "0.61.0"
 REQUIRED = {"CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll", "bin/cst_bridge.dll",
             "bin/cst_server.exe", "bin/cst_client.exe", "bin/cst_launcher.exe",
-            "bin/cst_coop_menu.exe", "COOPERATIVE_BETA_050.md", "NATIVE_MENU_UX_051.md", "NATIVE_SERVER_BROWSER_052.md", "COOPERATIVE_LOBBY_053.md", "NEXT_GENERATION_060.md", "SESSION_STABILIZATION_061.md", "verify_beta_zip.py",
-            "CST_0.60.1_README.txt", "OPENXRAY_COMMIT.txt"}
+            "bin/cst_coop_menu.exe", "COOPERATIVE_BETA_050.md", "NATIVE_MENU_UX_051.md", "NATIVE_SERVER_BROWSER_052.md", "COOPERATIVE_LOBBY_053.md", "NEXT_GENERATION_060.md", "SESSION_STABILIZATION_061.md", "SEAMLESS_SESSION_0610.md", "verify_beta_zip.py",
+            "CST_0.61.0_README.txt", "OPENXRAY_COMMIT.txt"}
 PRIVATE = {"cst_profiles","cst_persistent","cst_campaigns","cst_world_probes","cst_access.local",
            "appdata","_appdata_","savedgames","logs","screenshots"}
 SUFFIXES = {".sav",".save",".cst",".log",".dmp",".tmp",".pdb"}

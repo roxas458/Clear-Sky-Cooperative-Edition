@@ -143,7 +143,12 @@ static int native_room(int argc,wchar_t** argv){
                            !view.member(self)||!view.member(self)->entered){
                             link.exchange("PREABORT",reply);pre_output("ERR handoff_changed_retry");return 5;
                         }
-                        if(!pre_output(reply)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
+                        const auto committed_view=reply;
+                        std::string ticket;
+                        if(!link.exchange("PRETICKET "+std::to_string(view.revision),reply)||!cst_pre::decode_ticket(reply,ticket)){
+                            link.exchange("PREABORT",reply);pre_output("ERR handoff_ticket");return 5;
+                        }
+                        if(!pre_output(committed_view)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
                         const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
                         bool closed=false;
                         while(std::chrono::steady_clock::now()<deadline){
@@ -158,9 +163,20 @@ static int native_room(int argc,wchar_t** argv){
                             if(closed)MessageBoxW(nullptr,L"Cooperative handoff expired. Reopen the game and retry.",L"CST",MB_OK|MB_ICONERROR);
                             return 1;
                         }
-                        closesocket(link.sock.value);link.sock.value=INVALID_SOCKET;
+                        // Transfer the ticket only through the child environment.
+                        // Never put it in command line, log, roster or IPC output.
+                        const auto secret=wide(ticket);
+                        if(!SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",secret.c_str())){
+                            link.exchange("PREABORT",reply);
+                            MessageBoxW(nullptr,L"Cooperative ticket setup failed.",L"CST",MB_OK|MB_ICONERROR);return 1;
+                        }
                         HANDLE game=pre_spawn(L"cst_launcher.exe",wide(p.worker));
-                        if(!game){MessageBoxW(nullptr,L"Cooperative launch failed. Check the game installation.",L"CST",MB_OK|MB_ICONERROR);return 1;}
+                        SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",nullptr);
+                        if(!game){
+                            link.exchange("PREABORT",reply);
+                            MessageBoxW(nullptr,L"Cooperative launch failed. Check the game installation.",L"CST",MB_OK|MB_ICONERROR);return 1;
+                        }
+                        closesocket(link.sock.value);link.sock.value=INVALID_SOCKET;
                         CloseHandle(game);return 0;
                     }
                     if(!pre_output("ACK"))return 1;

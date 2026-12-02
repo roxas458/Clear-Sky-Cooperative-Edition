@@ -6,6 +6,7 @@
 #include <mutex>
 #include <map>
 #include <utility>
+#include <random>
 #include <set>
 #include <sstream>
 #include <string>
@@ -16,6 +17,21 @@ using Clock=std::chrono::steady_clock;
 constexpr unsigned max_slots=4;
 constexpr std::size_t capacity=1024;
 constexpr auto lease_duration=std::chrono::seconds(12);
+constexpr auto ticket_duration=std::chrono::seconds(120);
+inline bool ticket_ok(const std::string& s){
+    return s.size()==64&&s.find_first_not_of("0123456789abcdef")==std::string::npos;
+}
+inline std::string new_ticket(){
+    std::random_device random;const char hex[]="0123456789abcdef";std::string result;
+    result.reserve(64);
+    for(unsigned i=0;i<32;++i){const unsigned n=random()&255u;result+=hex[n>>4];result+=hex[n&15];}
+    return result;
+}
+inline bool decode_ticket(const std::string& line,std::string& token){
+    if(line.size()!=72||line.rfind("TICKET1 ",0)!=0)return false;
+    auto v=line.substr(8);if(!ticket_ok(v))return false;
+    token=std::move(v);return true;
+}
 inline bool name_ok(const std::string& n){
     return !n.empty()&&n.size()<=48&&n.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")==std::string::npos;
 }
@@ -71,6 +87,8 @@ class Room {
     Clock::time_point released_at{};
     std::map<unsigned,Clock::time_point> seen;
     std::set<unsigned> committed;
+    struct Ticket {unsigned member;std::string name,token;Clock::time_point expires;};
+    std::map<std::string,Ticket> tickets;
     void advance(){if(++state.revision==0)state.revision=1;}
     void reset_ready(){state.released=false;released_at={};committed.clear();for(auto& m:state.members){m.ready=false;m.entered=false;}advance();}
     void remove_locked(unsigned id){
@@ -82,6 +100,7 @@ class Room {
         if(state.members.empty()||!state.released||!handed_off)reset_ready();else advance();
     }
     void expire(Clock::time_point now){
+        for(auto it=tickets.begin();it!=tickets.end();){if(now>=it->second.expires)it=tickets.erase(it);else ++it;}
         if(state.released&&now-released_at>std::chrono::seconds(60))reset_ready();
         std::vector<unsigned> stale;
         for(const auto& entry:seen)if(now-entry.second>lease_duration)stale.push_back(entry.first);
@@ -91,12 +110,12 @@ class Room {
 public:
     void configure(std::string host,unsigned slots){
         std::lock_guard<std::mutex> l(mutex);owner=std::move(host);state={};
-        state.slots=name_ok(owner)&&slots&&slots<=max_slots?slots:0;next=1;seen.clear();committed.clear();released_at={};advance();
+        state.slots=name_ok(owner)&&slots&&slots<=max_slots?slots:0;next=1;seen.clear();committed.clear();tickets.clear();released_at={};advance();
     }
     std::string join(unsigned& id,const std::string& name,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
         if(id||!state.slots||!name_ok(name))return "ERR pre_join";
-        if(state.released)return "ERR pre_released";
+        if(!tickets.empty()||state.released)return "ERR pre_released";
         if(state.members.size()>=state.slots||(!state.host&&name!=owner&&state.members.size()+1>=state.slots))return "ERR pre_full";
         for(const auto& m:state.members)if(canonical(m.name)==canonical(name))return "ERR pre_name";
         if(canonical(name)==canonical(owner)&&name!=owner)return "ERR pre_name";
@@ -108,6 +127,24 @@ public:
     void leave(unsigned id){
         if(!id)return;std::lock_guard<std::mutex> l(mutex);
         remove_locked(id);
+    }
+    // The gameplay server calls these under its existing world mutex.
+    // All PRE mutations that can issue a reservation also hold that mutex.
+    // A ticket is valid only for its exact name and this server instance.
+    std::string admission(const std::string& name,const std::string& token,Clock::time_point now=Clock::now()){
+        std::lock_guard<std::mutex> l(mutex);expire(now);
+        const auto it=tickets.find(canonical(name));
+        if(!token.empty()){
+            if(it==tickets.end()||it->second.name!=name||it->second.token!=token)return "ERR handoff_invalid";
+            return {};
+        }
+        if(!tickets.empty()||!state.members.empty())return "ERR handoff_reserved";
+        return {};
+    }
+    void consume(const std::string& name,const std::string& token){
+        std::lock_guard<std::mutex> l(mutex);
+        auto it=tickets.find(canonical(name));
+        if(it!=tickets.end()&&it->second.name==name&&it->second.token==token)tickets.erase(it);
     }
     std::string request(unsigned id,const std::string& line,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
@@ -122,6 +159,8 @@ public:
         }
         if(op=="PREABORT"){
             if(in>>extra)return "ERR pre_arguments";
+            const auto t=tickets.find(canonical(it->name));
+            if(t!=tickets.end()&&t->second.member==id)tickets.erase(t);
             if(it->entered)reset_ready();
             seen[id]=now;return encode(view(id));
         }
@@ -145,6 +184,20 @@ public:
             }else if(op=="PRECOMMIT"){
                 if(!state.released||!it->entered)return "ERR pre_not_prepared";
                 if(committed.insert(id).second)advance();
+            }else if(op=="PRETICKET"){
+                if(!state.released||!it->entered||!committed.count(id))return "ERR pre_not_committed";
+                const auto key=canonical(it->name);
+                auto t=tickets.find(key);
+                if(t!=tickets.end()){
+                    if(t->second.member!=id)return "ERR handoff_reserved";
+                    seen[id]=now;return "TICKET1 "+t->second.token;
+                }
+                if(tickets.size()>=state.slots)return "ERR handoff_reserved";
+                std::string token;
+                try{token=new_ticket();}catch(...){return "ERR handoff_unavailable";}
+                for(const auto& row:tickets)if(row.second.token==token)return "ERR handoff_unavailable";
+                tickets.emplace(key,Ticket{id,it->name,token,now+ticket_duration});
+                seen[id]=now;return "TICKET1 "+token;
             }else return "ERR pre_arguments";
         }
         seen[id]=now;return encode(view(id));

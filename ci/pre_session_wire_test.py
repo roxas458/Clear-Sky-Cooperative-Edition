@@ -34,6 +34,20 @@ with tempfile.TemporaryDirectory() as root:
             assert g("PREENTER "+rev(g)).startswith("PRELOBBY ")
             assert g("PRECOMMIT "+rev(g)).startswith("PRELOBBY ")
             assert h("JOIN Host")=="ERR pre_connection"
+            ht=h("PRETICKET "+rev(h)).split()
+            gt=g("PRETICKET "+rev(g)).split()
+            assert ht[0]==gt[0]=="TICKET1" and len(ht[1])==len(gt[1])==64 and ht[1]!=gt[1]
+            assert x("JOIN Host")=="ERR handoff_reserved"
+            assert x("HANDOFF Host "+gt[1])=="OK HANDOFF"
+            assert x("JOIN Host")=="ERR handoff_invalid"
+            assert x("HANDOFF Host "+ht[1])=="OK HANDOFF"
+            assert x("JOIN Host").startswith("OK JOIN ")
+            y=peer()
+            assert y("HANDOFF Guest "+gt[1])=="OK HANDOFF"
+            assert y("JOIN Guest").startswith("OK JOIN ")
+            assert peer()("SERVERINFO 1").split()[7:9]==["2","2"]
+            # Even after a real game JOIN, the control socket cannot become one.
+            assert g("JOIN Guest")=="ERR pre_connection"
     finally:
         if p.poll() is None:p.kill()
         p.wait(timeout=5)
