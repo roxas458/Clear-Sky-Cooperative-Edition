@@ -24,6 +24,10 @@ int main(){
     assert(decode(r.request(fresh,"PREREADY "+std::to_string(v.revision)+" 1",now),v));
     assert(decode(r.request(fresh,"PRESTART "+std::to_string(v.revision),now),v)&&v.released);
     assert(decode(r.request(fresh,"PREREAD",now+std::chrono::seconds(61)),v)&&!v.released);
+    assert(decode(r.request(fresh,"PREREADY "+std::to_string(v.revision)+" 1",now+std::chrono::seconds(62)),v));
+    assert(decode(r.request(fresh,"PRESTART "+std::to_string(v.revision),now+std::chrono::seconds(62)),v));
+    assert(decode(r.request(fresh,"PREENTER "+std::to_string(v.revision),now+std::chrono::seconds(62)),v));
+    assert(decode(r.request(fresh,"PREABORT",now+std::chrono::seconds(62)),v)&&!v.released&&!v.member(fresh)->entered);
     assert(!decode("PRELOBBY 1 1 1 1 0 4 1 1 Host 0 1",v));
     std::cout<<"PASS pre-session admission, revision, transfer cohort and expiry\n";
 }

@@ -106,6 +106,11 @@ public:
         std::istringstream in(line);std::string op,rev,extra;
         if(!(in>>op))return "ERR pre_arguments";
         if(op=="PREREAD")return in>>extra?"ERR pre_arguments":encode(view(id));
+        if(op=="PREABORT"){
+            if(in>>extra)return "ERR pre_arguments";
+            if(it->entered)reset_ready();
+            return encode(view(id));
+        }
         uint64_t expected=0;
         if(!(in>>rev)||!number(rev,expected))return "ERR pre_arguments";
         if(op=="PREREADY"){

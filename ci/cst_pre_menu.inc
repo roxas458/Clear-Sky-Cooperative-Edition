@@ -63,7 +63,11 @@ void CUIMMShniaga::CstRoomPoll(){
             }else if(line=="ENTER_OK"&&m_cst_room_pending&&m_cst_room_view.released&&
                      m_cst_room_view.member(m_cst_room_view.self)&&m_cst_room_view.member(m_cst_room_view.self)->entered){
                 m_cst_room_message="Restarting into game";CstLabels();
-                // Helper is waiting on this process, not on pipe input.
+                DWORD sent=0;
+                if(!m_cst_room_in||!WriteFile(m_cst_room_in,"GO\n",3,&sent,nullptr)||sent!=3){
+                    CstRoomStop();m_cst_room_message="Launch confirmation failed";CstLabels();return;
+                }
+                // The helper now has explicit permission to wait for this process.
                 CstRoomStop();Console->Execute("quit");return;
             }else if(line.rfind("ERR ",0)==0){
                 m_cst_room_pending=false;m_cst_room_message=line.substr(0,64);changed=true;

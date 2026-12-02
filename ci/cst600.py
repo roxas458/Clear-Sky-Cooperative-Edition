@@ -30,7 +30,7 @@ edit(server,'            if(named_campaign)world.campaign.attach(world.disk,camp
 edit(server,'    cst_lab::Connection lab_connection(cst_replication_lab);',
     '    cst_lab::Connection lab_connection(cst_replication_lab);\n    cst_pre::Connection pre(cst_pre_room);')
 edit(server,'            }else if(id&&cst_access.denied(id)){',
-    '''            }else if(access_verb.rfind("PRE",0)==0||pre.id){
+    '''            }else if(pre.id||access_verb=="PREJOIN"||access_verb=="PREREAD"||access_verb=="PREREADY"||access_verb=="PRESTART"||access_verb=="PREENTER"||access_verb=="PREABORT"){
                 if(id||!pre.allow()||line.size()>256){reply="ERR pre_connection";}
                 else if(access_verb=="PREJOIN"){
                     std::string name,extra;
@@ -45,12 +45,13 @@ edit(server,'            }else if(id&&cst_access.denied(id)){',
                             if(pre.id)pre.name=name;
                         }
                     }
-                }else if(pre.id&&(access_verb=="PREREAD"||access_verb=="PREREADY"||access_verb=="PRESTART"||access_verb=="PREENTER")){
+                }else if(pre.id&&(access_verb=="PREREAD"||access_verb=="PREREADY"||access_verb=="PRESTART"||access_verb=="PREENTER"||access_verb=="PREABORT")){
                     if(!cst_access.permits(verified_name,pre.name)){reply="ERR access_revoked";disconnect_after_reply=true;}
                     else reply=cst_pre_room.request(pre.id,line);
                 }else reply="ERR pre_connection";
             }else if(id&&cst_access.denied(id)){''')
-edit(gui,'#include "cst_native_probe.inc"','#include "cst_native_probe.inc"\n#include "cst_pre_session.hpp"\n#include <cstdlib>\n#include "cst_pre_helper.inc"')
+edit(gui,'#include "cst_browser_win.hpp"','#include "cst_browser_win.hpp"\n#include "cst_pre_session.hpp"\n#include <cstdlib>')
+edit(gui,'#include "cst_native_probe.inc"','#include "cst_native_probe.inc"\n#include "cst_pre_helper.inc"')
 edit(gui,'    if(argc>=2&&std::wstring(argv[1])==L"--native-probe"){',
     '''    if(argc>=2&&std::wstring(argv[1])==L"--native-room"){
         int result=1;try{result=native_room(argc,argv);}catch(...){pre_output("ERR room_failed");}

@@ -113,10 +113,25 @@ static int native_room(int argc,wchar_t** argv){
                     if(!pre_output(reply))return 1;
                     if(op=="E"){
                         if(!view.released||!view.member(view.self)||!view.member(view.self)->entered)return 1;
-                        if(!pre_output("ENTER_OK"))return 1;
-                        // Leave only after the parent has actually closed. A released
-                        // transfer is not a reservation of a gameplay JOIN slot.
-                        if(WaitForSingleObject(old,30000)!=WAIT_OBJECT_0)return 1;
+                        bool go=false;
+                        if(pre_output("ENTER_OK")){
+                            const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+                            std::string confirm;
+                            while(std::chrono::steady_clock::now()<deadline&&WaitForSingleObject(old,0)==WAIT_TIMEOUT){
+                                DWORD available=0,n=0;char buf[16];
+                                if(!PeekNamedPipe(input,nullptr,0,nullptr,&available,nullptr))break;
+                                if(available){
+                                    if(available>sizeof(buf)||!ReadFile(input,buf,available,&n,nullptr)||!n)break;
+                                    confirm.append(buf,n);
+                                    if(confirm=="GO\n"){go=true;break;}
+                                    if(confirm.size()>=3||std::string("GO\n").rfind(confirm,0)!=0)break;
+                                }
+                                Sleep(15);
+                            }
+                        }
+                        if(!go){link.exchange("PREABORT",reply);return 1;}
+                        // Leave only after the UI confirms and the parent closes.
+                        if(WaitForSingleObject(old,30000)!=WAIT_OBJECT_0){link.exchange("PREABORT",reply);return 1;}
                         closesocket(link.sock.value);link.sock.value=INVALID_SOCKET;
                         HANDLE game=pre_spawn(L"cst_launcher.exe",wide(p.worker));
                         if(!game){MessageBoxW(nullptr,L"Cooperative launch failed. Check the game installation.",L"CST",MB_OK|MB_ICONERROR);return 1;}
