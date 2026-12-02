@@ -67,7 +67,7 @@ static int native_room(int argc,wchar_t** argv){
        !fs::is_regular_file(root/L"bin"/L"cst_launcher.exe")||!fs::is_regular_file(root/L"bin"/L"cst_bridge.dll")||
        (m!=Mode::Join&&!fs::is_regular_file(root/L"bin"/L"cst_server.exe"))){pre_output("ERR missing_game_files");return 10;}
     cst_coop_menu::Plan p;if(!cst_coop_menu::plan(m,ip,name,id,count,p)){pre_output("ERR invalid_setup");return 2;}
-    if(native_npc)p.worker+=" --native-npc";
+    if(native_npc)p.worker+=" --native-npc --zone-reconcile";
     auto info=cst_browser::query(ip);
     if(m!=Mode::Join){
         auto matches=[&](){return info.reachable&&info.info.compatible()&&info.info.disk=="ok"&&info.info.campaign==id&&info.info.host==name&&info.info.players==0;};

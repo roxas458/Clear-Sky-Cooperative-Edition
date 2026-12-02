@@ -6,18 +6,25 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace cst_npc_binding {
 using Clock=std::chrono::steady_clock;
 using Entity=cst_native::Entity;
-inline bool eligible(const Entity& local,const Entity& host){
+inline bool state_eligible(const Entity& local,const Entity& host){
     return (host.kind=="npc"||host.kind=="mutant")&&
-        cst_native::identity(local,host)&&local.alive&&host.alive&&
+        cst_native::identity(local,host)&&local.alive&&
         local.detail.extended&&host.detail.extended&&
         !local.detail.story&&!host.detail.story&&!local.detail.flags&&!host.detail.flags&&
-        cst_adapter::valid(local)&&cst_adapter::valid(host);
+        cst_adapter::valid(local)&&cst_adapter::valid(host)&&
+        // Never infer death from absence. Only the existing native mutant
+        // life-end path is supported; human death and resurrection are not.
+        (host.alive||(host.kind=="mutant"&&host.detail.health<=.001f));
 }
-struct Binding {unsigned host_id=0,local_id=0;};
+inline bool eligible(const Entity& local,const Entity& host){
+    return state_eligible(local,host)&&host.alive;
+}
+struct Binding {unsigned host_id=0,local_id=0,host_alive=0;};
 struct Result {
     std::vector<cst_native::Match> confirmed;
     unsigned pending=0,unmatched=0,excluded=0;
@@ -37,6 +44,9 @@ public:
         if(!h||!rev||!cst_adapter::token(scope)){clear();return result;}
         if(h!=owner||scope!=map||now<sampled||now-sampled>std::chrono::seconds(3))clear();
         if(owner&&rev<=revision)return result;
+        // A missing revision could have contained an unload or ambiguity.
+        // Require two consecutive observations before applying a state.
+        if(owner&&rev-revision!=1)prior.clear();
         // Count ambiguity across all groups, including dead and excluded NPCs.
         // Never bind two local objects to one host ID or use proximity as identity.
         cst_native::IdentityIndex hosts,guests;
@@ -51,11 +61,11 @@ public:
             if(key.empty()||a.level!=scope||hosts.unique(key)!=&a||!b||!b->id||!item.first){
                 ++result.unmatched;continue;
             }
-            if(!eligible(*b,a)){++result.excluded;continue;}
-            const Binding binding{item.first,b->id};
+            if(!state_eligible(*b,a)){++result.excluded;continue;}
+            const Binding binding{item.first,b->id,a.alive};
             next.emplace(key,binding);
             const auto old=prior.find(key);
-            if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id)
+            if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive)
                 result.confirmed.push_back({binding.host_id,binding.local_id});
             else ++result.pending;
         }

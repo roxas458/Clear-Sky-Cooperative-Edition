@@ -29,5 +29,24 @@ int main(){
     assert(sample(14).pending==1);
     assert(sample(15).confirmed.size()==1);
     assert(b.update(2,1,"marsh",{{7,host}},{local},now).pending==1);
-    std::cout<<"PASS two-observation NPC binding, ambiguity, exclusion, rebind, expiry and host change\n";
+    b.clear();host.kind=local.kind="mutant";
+    host.alive=local.alive=1;host.detail.health=.75f;local.detail.health=.5f;
+    assert(sample(1).pending==1&&sample(2).confirmed.size()==1);
+    host.alive=0;host.detail.health=0.f;
+    assert(sample(3).pending==1); // life change must be independently confirmed
+    assert(sample(4).confirmed.size()==1);
+    assert(!eligible(local,host)&&state_eligible(local,host));
+    assert(sample(6).pending==1); // missed revision cannot authorize a change
+    assert(sample(7).confirmed.size()==1);
+    assert(b.update(1,8,"marsh",{},{local},now).confirmed.empty());
+    assert(sample(9).pending==1);
+    host.kind=local.kind="npc";
+    assert(sample(10).excluded==1);
+    host.kind=local.kind="mutant";host.detail.flags=4;
+    assert(sample(11).excluded==1);
+    host.detail.flags=0;host.detail.health=.5f;
+    assert(sample(12).excluded==1);
+    host.alive=1;local.alive=0;
+    assert(sample(13).excluded==1); // no resurrection
+    std::cout<<"PASS NPC state confirmation, missing rows, gaps, life transitions and exclusions\n";
 }
