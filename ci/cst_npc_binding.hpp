@@ -29,11 +29,11 @@ inline bool eligible(const Entity& local,const Entity& host){
 struct Binding {
     unsigned host_id=0,local_id=0,host_alive=0;
     bool stationary=false;
-    float x=0,y=0,z=0;
+    float x=0,y=0,z=0,health=0;
 };
 struct Result {
     std::vector<cst_native::Match> confirmed;
-    std::set<unsigned> stationary;
+    std::set<unsigned> stationary,health_confirmed;
     unsigned pending=0,unmatched=0,excluded=0;
 };
 class Confirmations {
@@ -69,12 +69,14 @@ public:
                 ++result.unmatched;continue;
             }
             if(!state_eligible(*b,a)){++result.excluded;continue;}
-            const Binding binding{item.first,b->id,a.alive,a.alive&&a.detail.speed<.1f,a.x,a.y,a.z};
+            const Binding binding{item.first,b->id,a.alive,a.alive&&a.detail.speed<.1f,a.x,a.y,a.z,a.detail.health};
             next.emplace(key,binding);
             const auto old=prior.find(key);
             if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive){
                 result.confirmed.push_back({binding.host_id,binding.local_id});
                 const auto& p=old->second;
+                if(binding.host_alive&&std::abs(p.health-binding.health)<=.025f)
+                    result.health_confirmed.insert(binding.host_id);
                 if(p.stationary&&binding.stationary&&cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z))
                     result.stationary.insert(binding.host_id);
             }else ++result.pending;

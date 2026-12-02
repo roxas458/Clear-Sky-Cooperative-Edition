@@ -23,7 +23,7 @@ def audit():
             and not re.search(r"^  (pull_request|schedule|workflow_run):", triggers, re.M),
             "Unexpected build trigger policy")
     overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
-    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst643.py", "Overlay order or version mismatch")
+    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst644.py", "Overlay order or version mismatch")
     sources = set()
     for name in overlays:
         tree = ast.parse(read(name), filename=name)
@@ -42,6 +42,8 @@ def audit():
     require("max_online=4" in read("src/cst_campaign_catalog.hpp"), "Campaign capacity changed")
     require("beta_join_ok(ip)" in read("src/cst_coop_menu.cpp"), "Missing beta join gate")
     pairs = {
+        "ci/cst_combat_journal.hpp": "src/cst_combat_journal.hpp",
+        "ci/combat_journal_test.cpp": "tests/combat_journal_test.cpp",
         "ci/cst_ai_authority.hpp": "engine/cst_ai_authority.hpp",
         "ci/ai_authority_test.cpp": "tests/ai_authority_test.cpp",
         "ci/cst_entity_replication.hpp": "engine/cst_entity_replication.hpp",
@@ -76,6 +78,7 @@ def audit():
         require(digest(source) == digest(target), "Stale generated file: " + target)
     cmake = read("CMakeLists.txt")
     require("add_test(NAME native_menu_ux " in cmake, "Missing native UX CTest")
+    require("add_test(NAME shared_combat_journal " in cmake and "python ci/combat_journal_wire_test.py " in workflow, "Missing combat journal regressions")
     require("add_test(NAME ai_authority " in cmake, "Missing AI authority regression")
     require("add_test(NAME entity_replication " in cmake, "Missing entity replication regression")
     require("add_test(NAME shared_alife " in cmake and "python ci/shared_alife_wire_test.py " in workflow, "Missing shared A-Life regressions")

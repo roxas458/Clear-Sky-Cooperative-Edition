@@ -58,5 +58,11 @@ int main(){
     assert(sample(7).stationary.count(7)==1);
     assert(sample(9).stationary.empty());
     assert(sample(10).stationary.count(7)==1);
-    std::cout<<"PASS NPC state confirmation, stationary authority, missing rows, gaps and exclusions\n";
+    b.clear();host.detail.health=.75f;
+    assert(sample(1).health_confirmed.empty());
+    assert(sample(2).health_confirmed.count(7)==1);
+    host.detail.health=.4f;assert(sample(3).health_confirmed.empty());
+    assert(sample(4).health_confirmed.count(7)==1);
+    assert(sample(6).health_confirmed.empty());
+    std::cout<<"PASS NPC state confirmation, stationary and health authority, gaps and exclusions\n";
 }

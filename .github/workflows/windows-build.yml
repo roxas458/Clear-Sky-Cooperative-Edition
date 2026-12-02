@@ -420,6 +420,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/cst643.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst644.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/release_preflight.py --generated
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Record generated-source manifest
@@ -432,7 +434,7 @@ jobs:
         if: ${{ inputs.source_only }}
         uses: actions/upload-artifact@v4
         with:
-          name: CST-0.64.3-source-diagnostics
+          name: CST-0.64.4-source-diagnostics
           path: source-diagnostics/
           if-no-files-found: error
       - name: Build and test CST
@@ -528,6 +530,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/shared_alife_wire_test.py build/Debug/cst_server.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/combat_journal_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ctest --test-dir build -C Debug --output-on-failure
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
@@ -584,26 +588,26 @@ jobs:
         if: ${{ !inputs.source_only }}
         shell: pwsh
         run: |
-          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.64.3] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.64.4] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and verify installable experimental ZIP
         if: ${{ !inputs.source_only }}
         run: |
           python ci/release_package.py out release $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python ci/verify_beta_zip.py release/CST-0.64.3-Windows-x64-EXPERIMENTAL.zip
+          python ci/verify_beta_zip.py release/CST-0.64.4-Windows-x64-EXPERIMENTAL.zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.source_only }}
         with:
-          name: CST-0.64.3-Windows-x64-EXPERIMENTAL
+          name: CST-0.64.4-Windows-x64-EXPERIMENTAL
           path: release/
           if-no-files-found: error
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: CST-0.64.3-build-diagnostics
+          name: CST-0.64.4-build-diagnostics
           path: |
             source-diagnostics/
             engine-build.binlog
