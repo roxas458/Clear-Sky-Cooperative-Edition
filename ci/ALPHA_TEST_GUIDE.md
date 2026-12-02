@@ -1,11 +1,11 @@
-# Clear Sky Together 0.64.4 — руководство для закрытого альфа-тестирования
+# Clear Sky Together 0.64.5 — руководство для закрытого альфа-тестирования
 
 **Экспериментальная версия, не стабильный релиз.** Требуется законно установленная S.T.A.L.K.E.R. Clear Sky с совместимыми игровыми ресурсами. Сборка не заменяет оригинальную игру. Сохраняйте оригинальные patches и fsgame.ltx; пакет не содержит их. Для Clear Sky требуется отдельный совместимый gamedata. См. SHARED_WORLD_GUIDE.md. До установки скопируйте всю чистую папку игры или создайте отдельную тестовую установку. Сохраните отдельно оригинальные сейвы, fsgame.ltx, bin, закрытые cst_profiles, cst_persistent и cst_campaigns. Именованные кампании описаны в ARCHITECTURE_032.md; Windows-сборка только по явному запросу: workflow_dispatch или изменение ci/BUILD_REQUEST.txt. Не переносите активные профили между компьютерами и не меняйте файлы во время работы игры/сервера.
 
 ## Получение и установка
 
 1. В GitHub Actions выберите CST Windows alpha build, ветку cst/0.16.4-lan и оставьте закреплённый OpenXRay commit. Дождитесь успешного статуса самостоятельно. При ошибке не используйте частичный пакет.
-2. Скачайте артефакт 0.64.4, извлеките внутренний CST-0.64.4-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
+2. Скачайте артефакт 0.64.5, извлеките внутренний CST-0.64.5-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
 3. Только после проверки скопируйте файлы пакета в отдельную совместимую тестовую установку; сохраните оригинальную конфигурацию. CST_LAUNCHER.exe должен находиться рядом с fsgame.ltx, bin — в корне игры. Не смешивайте DLL разных сборок.
 4. На двух ПК используйте одинаковый архив и отдельные тестовые профили. Для LAN/Radmin VPN используйте адрес хоста и доверенную частную сеть. Не открывайте порт сервера в публичный интернет: необязательная политика доступа не шифрует соединения. Сначала протестируйте локальный режим, затем сетевой. Загружайте тестовые сохранения вручную.
 
@@ -100,10 +100,10 @@
 
 - [ ] Verify the generated-source beta audit, source SHA and pinned OpenXRay SHA.
 - [ ] Execute extended regressions for unloaded authority, life-state changes and pre-JOIN lab limits.
-- [ ] Complete the full Windows build and actual two-PC gameplay checks before calling 0.64.4 a validated beta.
+- [ ] Complete the full Windows build and actual two-PC gameplay checks before calling 0.64.5 a validated beta.
 - [ ] Source-only reports do not certify runtime compatibility or gameplay.
 
-## Cooperative Beta candidate 0.64.4
+## Cooperative Beta candidate 0.64.5
 
 - [ ] Verify the archive using verify_beta_zip.py and trusted SHA-256 if available.
 - [ ] In Cooperative Beta, test Check connection with a compatible server, an unavailable address, mismatched version, full server and persistence fault.
@@ -171,3 +171,7 @@
 - [ ] Verify accepted host state transitions, duplicate and invalid snapshots, missing/ambiguous rows, same-map visibility, cursor gaps, unload and expiry; confirm guest health correction requires two consecutive observations. See SHARED_COMBAT_0644.md.
 
 - [ ] F9 / Combat: same-map latest-four observation view, no events at baseline, stale cache expiry, invalid reply rejection, new scope after map change, and no new polls after closing the tab. Read-only; no hit attribution.
+
+## 0.64.5 — Shared Squads
+
+- [ ] Verify declared and observed roster counts, duplicate names, partial census, map transitions, stale revisions, host unload and same A IDs after compatible census. Inspect zone HUD. See SHARED_SQUADS_0645.md.

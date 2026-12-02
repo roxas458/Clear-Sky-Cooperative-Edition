@@ -249,6 +249,103 @@ public:
         return "ALIFEPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
             std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(entries.size())+rows.str();
     }
+    // Same A IDs, one read-only projection of the current census. The
+    // declared native roster size and the observed links are separate.
+    struct Squad {
+        const Entry* group=nullptr;
+        std::vector<const Entry*> members;
+        bool ambiguous=false;
+        const char* status(bool full)const{
+            if(!group->visible)return "unobserved";
+            if(ambiguous)return "ambiguous";
+            if(!full||members.size()!=group->row.members)return "partial";
+            return "aligned";
+        }
+    };
+    std::map<uint64_t,Squad> squads()const{
+        std::map<uint64_t,Squad> result;
+        std::map<std::string,std::vector<uint64_t>> by_name;
+        for(const auto& item:entries){
+            const auto& e=item.second;
+            if(e.row.kind!="squad")continue;
+            result[e.id].group=&e;
+            if(e.visible)by_name[e.row.name].push_back(e.id);
+        }
+        for(const auto& n:by_name)if(n.second.size()!=1)
+            for(auto id:n.second)result.at(id).ambiguous=true;
+        for(const auto& item:entries){
+            const auto& e=item.second;
+            if(!e.visible||!npc(e)||e.row.squad=="-"||duplicates)continue;
+            const auto found=by_name.find(e.row.squad);
+            if(found==by_name.end()||found->second.size()!=1)continue;
+            auto& g=result.at(found->second.front());
+            // Different levels can be observed while a group is switching.
+            // Retain the uncertainty rather than guessing membership.
+            if(g.group->row.map!=e.row.map||
+               (g.group->row.team!=255&&g.group->row.team!=e.row.team)){
+                g.ambiguous=true;continue;
+            }
+            g.members.push_back(&e);
+        }
+        if(duplicates)for(auto& item:result)item.second.ambiguous=true;
+        return result;
+    }
+    std::string squad_info()const{
+        if(prefix!="A"||!available())return "ERR squad_unavailable";
+        const auto groups=squads();
+        unsigned visible=0,aligned=0,partial=0,ambiguous=0,linked=0;
+        for(const auto& item:groups){
+            const auto& g=item.second;
+            if(!g.group->visible)continue;
+            ++visible;linked+=static_cast<unsigned>(g.members.size());
+            const std::string status=g.status(complete&&!overflow);
+            if(status=="aligned")++aligned;
+            else if(status=="ambiguous")++ambiguous;
+            else ++partial;
+        }
+        std::ostringstream s;
+        s<<"SQUADINFO 1 "<<epoch<<' '<<revision<<' '<<owner<<' '<<scope<<' '<<(complete&&!overflow)
+         <<' '<<visible<<' '<<groups.size()<<' '<<aligned<<' '<<partial<<' '<<ambiguous<<' '<<linked;
+        return s.str();
+    }
+    std::string squad_page(uint64_t e,uint64_t r,unsigned offset,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR squad_unavailable";
+        if(e!=epoch||r!=revision)return "ERR squad_revision";
+        const auto groups=squads();
+        if(!count||count>32||offset>groups.size())return "ERR squad_page";
+        std::ostringstream rows;unsigned i=0,n=0;
+        for(const auto& item:groups){
+            if(i++<offset)continue;if(n>=count)break;
+            const auto& g=item.second;const auto& a=g.group->row;
+            unsigned live=0,online=0;
+            for(const auto* m:g.members)if(m->row.alive){++live;if(m->row.online)++online;}
+            rows<<" | A"<<item.first<<' '<<a.name<<' '<<a.section<<' '<<a.map<<' '<<a.graph<<' '<<a.team
+                <<' '<<a.online<<' '<<a.members<<' '<<g.members.size()<<' '<<live<<' '<<online
+                <<' '<<g.status(complete&&!overflow);
+            ++n;
+        }
+        return "SQUADPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(groups.size())+rows.str();
+    }
+    std::string squad_members(uint64_t e,uint64_t r,uint64_t id,unsigned offset,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR squad_unavailable";
+        if(e!=epoch||r!=revision)return "ERR squad_revision";
+        const auto groups=squads();const auto it=groups.find(id);
+        if(it==groups.end())return "ERR squad_unknown";
+        const auto& g=it->second;
+        if(!g.group->visible||g.ambiguous)return "ERR squad_uncertain";
+        if(!count||count>32||offset>g.members.size())return "ERR squad_page";
+        std::ostringstream rows;unsigned n=0;
+        for(std::size_t i=offset;i<g.members.size()&&n<count;++i){
+            const auto& m=*g.members[i];const auto& a=m.row;
+            rows<<" | A"<<m.id<<' '<<a.kind<<' '<<a.name<<' '<<a.map<<' '<<a.graph<<' '
+                <<a.team<<' '<<a.online<<' '<<a.alive;
+            ++n;
+        }
+        return "SQUADMEMBERS 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" A"+
+            std::to_string(id)+" "+std::to_string(offset)+" "+std::to_string(n)+" "+
+            std::to_string(g.members.size())+" "+g.status(complete&&!overflow)+rows.str();
+    }
     std::string info()const{
         if(!available())return "UAINFO 1 "+prefix+" "+std::to_string(epoch)+" "+std::to_string(revision)+" 0 - 0 0 0 0 0";
         unsigned visible=0;
