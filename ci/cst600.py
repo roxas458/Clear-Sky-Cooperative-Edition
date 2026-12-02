@@ -1,0 +1,105 @@
+"""CST 0.60.0: pre-level control plane and native lobby."""
+from pathlib import Path
+from shutil import copyfile
+
+def edit(path, old, new, count=1):
+    p=Path(path);s=p.read_text(encoding="utf-8")
+    if s.count(old)!=count:raise RuntimeError(f"{path}: expected {count} anchors {old[:110]!r}, got {s.count(old)}")
+    p.write_text(s.replace(old,new),encoding="utf-8")
+
+root=Path("upstream/src/xrGame")
+hook=root/"cst_engine_hook.hpp"
+server=Path("src/server.cpp")
+gui=Path("src/cst_coop_menu.cpp")
+menu=root/"ui/UIMMShniaga.cpp"
+header=root/"ui/UIMMShniaga.h"
+copyfile("ci/cst_pre_session.hpp","src/cst_pre_session.hpp")
+copyfile("ci/cst_pre_session.hpp",root/"ui/cst_pre_session.hpp")
+copyfile("ci/cst_pre_helper.inc","src/cst_pre_helper.inc")
+copyfile("ci/cst_pre_menu.inc",root/"ui/cst_pre_menu.inc")
+copyfile("ci/pre_session_test.cpp","tests/pre_session_test.cpp")
+edit(server,'static cst_admin::Gate cst_access;',
+    '''static cst_admin::Gate cst_access;
+#include "cst_pre_session.hpp"
+static cst_pre::Room cst_pre_room;''')
+edit(server,'            if(named_campaign)world.campaign.attach(world.disk,campaign_id,designated_host,campaign_slots);',
+    '''            if(named_campaign){
+                world.campaign.attach(world.disk,campaign_id,designated_host,campaign_slots);
+                cst_pre_room.configure(designated_host,campaign_slots);
+            }''')
+edit(server,'    cst_lab::Connection lab_connection(cst_replication_lab);',
+    '    cst_lab::Connection lab_connection(cst_replication_lab);\n    cst_pre::Connection pre(cst_pre_room);')
+edit(server,'            }else if(id&&cst_access.denied(id)){',
+    '''            }else if(access_verb.rfind("PRE",0)==0||pre.id){
+                if(id||!pre.allow()||line.size()>256){reply="ERR pre_connection";}
+                else if(access_verb=="PREJOIN"){
+                    std::string name,extra;
+                    if(pre.id||!(access_request>>name)||(access_request>>extra)||!cst_access.permits(verified_name,name))
+                        reply="ERR access_denied";
+                    else{
+                        std::lock_guard<std::mutex> lock(world.mutex);
+                        if(!world.campaign.enabled()||world.disk.fault||!world.players.empty())
+                            reply="ERR pre_unavailable";
+                        else{
+                            reply=cst_pre_room.join(pre.id,name);
+                            if(pre.id)pre.name=name;
+                        }
+                    }
+                }else if(pre.id&&(access_verb=="PREREAD"||access_verb=="PREREADY"||access_verb=="PRESTART"||access_verb=="PREENTER")){
+                    if(!cst_access.permits(verified_name,pre.name)){reply="ERR access_revoked";disconnect_after_reply=true;}
+                    else reply=cst_pre_room.request(pre.id,line);
+                }else reply="ERR pre_connection";
+            }else if(id&&cst_access.denied(id)){''')
+edit(gui,'#include "cst_native_probe.inc"','#include "cst_native_probe.inc"\n#include "cst_pre_session.hpp"\n#include <cstdlib>\n#include "cst_pre_helper.inc"')
+edit(gui,'    if(argc>=2&&std::wstring(argv[1])==L"--native-probe"){',
+    '''    if(argc>=2&&std::wstring(argv[1])==L"--native-room"){
+        int result=1;try{result=native_room(argc,argv);}catch(...){pre_output("ERR room_failed");}
+        LocalFree(argv);return result;
+    }
+    if(argc>=2&&std::wstring(argv[1])==L"--native-probe"){''')
+edit(header,'#include "cst_native_model.hpp"','#include "cst_native_model.hpp"\n#include "cst_pre_session.hpp"')
+edit(header,'    void CstPollProbe();',
+    '''    void CstPollProbe();
+    void* m_cst_room=nullptr;
+    void* m_cst_room_in=nullptr;
+    void* m_cst_room_out=nullptr;
+    unsigned long long m_cst_room_seen=0;
+    bool m_cst_room_pending=false;
+    std::string m_cst_room_buffer,m_cst_room_message;
+    cst_pre::View m_cst_room_view;
+    void CstRoomStop();
+    void CstRoomBegin(const std::string& args);
+    void CstRoomSend(const char* op);
+    void CstRoomPoll();''')
+edit(menu,'    CstStopProbe();','    CstRoomStop();\n    CstStopProbe();',2)
+edit(menu,'#include "cst_native_page.inc"','#include "cst_native_page.inc"\n#include "cst_pre_menu.inc"')
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_pre_session_test tests/pre_session_test.cpp)\nadd_test(NAME pre_session COMMAND cst_pre_session_test)\n")
+edit("src/cst_server_browser.hpp",'version="0.50.3"','version="0.60.0"')
+edit("src/cst_coop_menu.cpp","0.50.3","0.60.0",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.50.3",','row("CLEAR SKY TOGETHER 0.60.0",')
+edit(hook,"[CST 0.50.3] frame hook active:","[CST 0.60.0] frame hook active:")
+for path in ("CMakeLists.txt",server,"src/cst_launcher.cpp","src/cst_gui.cpp",*[
+    f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
+        "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
+        "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
+]):
+    edit(path,"0.50.3","0.60.0")
+old=Path("ci-runtime/CST_0.50.3_README.txt")
+new=old.with_name("CST_0.60.0_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.50.3 - Cooperative Lobby","0.60.0 - Next Generation Cooperative",1)+"""
+
+Next Generation Cooperative: separate named-campaign pre-level control
+room with explicit ready/start/enter, bounded private IPC and a native
+main-menu lobby. Existing joined gameplay transport stays independent.
+Restart into isolated profiles remains necessary. See NEXT_GENERATION_060.md.
+""",encoding="utf-8")
+old.unlink()
+p=Path("ci-runtime/CST_README.txt")
+p.write_text(p.read_text(encoding="utf-8").replace("0.50.3","0.60.0")+
+    "\n0.60.0: предстартовое лобби в главном меню; независимое управляющее соединение, готовность и переход к игре.\n",encoding="utf-8")
+copyfile("ci/NEXT_GENERATION_060.md","ci-runtime/NEXT_GENERATION_060.md")
+copyfile("ci/replication_lab_wire_test.py","ci-runtime/replication_lab_wire_test.py")
+copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
+copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
+print("CST 0.60.0 Next Generation Cooperative overlay applied")

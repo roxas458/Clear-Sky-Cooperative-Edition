@@ -23,7 +23,7 @@ def audit():
             and not re.search(r"^  (pull_request|schedule|workflow_run):", triggers, re.M),
             "Unexpected build trigger policy")
     overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
-    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst503.py", "Overlay order or version mismatch")
+    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst600.py", "Overlay order or version mismatch")
     sources = set()
     for name in overlays:
         tree = ast.parse(read(name), filename=name)
@@ -42,6 +42,10 @@ def audit():
     require("max_online=4" in read("src/cst_campaign_catalog.hpp"), "Campaign capacity changed")
     require("beta_join_ok(ip)" in read("src/cst_coop_menu.cpp"), "Missing beta join gate")
     pairs = {
+        "ci/cst_pre_session.hpp": "src/cst_pre_session.hpp",
+        "ci/cst_pre_helper.inc": "src/cst_pre_helper.inc",
+        "ci/cst_pre_menu.inc": "upstream/src/xrGame/ui/cst_pre_menu.inc",
+        "ci/pre_session_test.cpp": "tests/pre_session_test.cpp",
         "ci/cst_lobby.hpp": "src/cst_lobby.hpp",
         "ci/lobby_test.cpp": "tests/lobby_test.cpp",
         "ci/cst_native_probe.inc": "src/cst_native_probe.inc",
@@ -61,6 +65,7 @@ def audit():
         require(digest(source) == digest(target), "Stale generated file: " + target)
     cmake = read("CMakeLists.txt")
     require("add_test(NAME native_menu_ux " in cmake, "Missing native UX CTest")
+    require("add_test(NAME pre_session " in cmake and "python ci/pre_session_wire_test.py " in workflow, "Missing pre-session regressions")
     require("add_test(NAME cooperative_lobby " in cmake and "python ci/lobby_wire_test.py " in workflow, "Missing lobby regressions")
     for test in ("world_authority", "npc_lifecycle", "campaign_revision", "character_profiles", "replication_lab"):
         require("add_test(NAME " + test + " " in cmake, "Missing CTest registration: " + test)

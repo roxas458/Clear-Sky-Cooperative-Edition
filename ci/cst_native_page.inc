@@ -24,7 +24,21 @@ void CUIMMShniaga::CstLabels(){
             label=std::find(m_cst_saved.begin(),m_cst_saved.end(),m_cst_ip)!=m_cst_saved.end()?
                 (m_cst_ip=="127.0.0.1"?"Local server (saved)":"Remove saved IP"):"Save this IP";break;
         case CstAction::Check:label=m_cst_status.empty()?(m_cst_page==CstPageId::Join?"Check connection":"Check campaign"):m_cst_status;break;
-        case CstAction::Start:label=m_cst_check?"Checking...":m_cst_page==CstPageId::Join?"Join server":m_cst_page==CstPageId::Continue?"Continue":"Create & play";break;
+        case CstAction::Start:label=m_cst_check?"Checking...":"Open cooperative lobby";break;
+        case CstAction::RoomMember:{
+            const auto& v=m_cst_room_view;
+            if(r.index<v.members.size()){
+                const auto& m=v.members[r.index];label=m.name.substr(0,20)+(m.id==v.host?" [HOST]":"")+(m.id==v.self?" [YOU]":"")+(m.entered?" | Entering":m.ready?" | Ready":" | Not ready");
+            }else label=r.index<v.slots?"Empty slot":r.index==0&&!v.self?"Connecting...":"-";
+            break;}
+        case CstAction::RoomReady:{
+            const auto* me=m_cst_room_view.member(m_cst_room_view.self);
+            label=m_cst_room_pending?"Waiting for server...":m_cst_room_view.released?"Team released":me&&me->ready?"Mark not ready":"Mark ready";break;}
+        case CstAction::RoomStart:
+            label=m_cst_room_view.released?"Session released":m_cst_room_view.self&&m_cst_room_view.self==m_cst_room_view.host?
+                (m_cst_room_view.can_start()?"Start session":"Waiting for readiness"):"Waiting for host";break;
+        case CstAction::RoomEnter:
+            label=m_cst_room_message.empty()?(m_cst_room_view.released?"Enter game":"Enter after release"):m_cst_room_message;break;
         case CstAction::Entry:
             label=r.index<m_cst_entries.size()?m_cst_entries[r.index]:"Unavailable";
             if(m_cst_page==CstPageId::Servers){
@@ -74,6 +88,7 @@ void CUIMMShniaga::CstBack(){
     m_cst_start=false;m_cst_abandoned=true;
     switch(m_cst_page){
     case CstPageId::Home:ShowMain();break;
+    case CstPageId::PreLobby:CstRoomStop();CstPage(CstPageId::Home);break;
     case CstPageId::Campaigns:CstPage(CstPageId::Continue);break;
     case CstPageId::ServerDetails:CstPage(CstPageId::Servers);break;
     case CstPageId::Servers:CstStopProbe();CstPage(m_cst_browser_return);break;
@@ -96,6 +111,11 @@ void CUIMMShniaga::CstClick(){
     if(r.action==CstAction::Back){CstBack();return;}
     if(m_cst_check)return;
     switch(r.action){
+    case CstAction::RoomReady:{
+        const auto* me=m_cst_room_view.member(m_cst_room_view.self);
+        if(me&&!m_cst_room_view.released)CstRoomSend(me->ready?"U":"R");return;}
+    case CstAction::RoomStart:if(m_cst_room_view.self==m_cst_room_view.host&&m_cst_room_view.can_start())CstRoomSend("S");return;
+    case CstAction::RoomEnter:if(m_cst_room_view.released)CstRoomSend("E");return;
     case CstAction::Create:CstPage(CstPageId::Create);return;
     case CstAction::Continue:CstPage(CstPageId::Continue);return;
     case CstAction::Join:CstPage(CstPageId::Join);return;
@@ -175,15 +195,15 @@ bool CUIMMShniaga::CstKey(int dik,EUIMessages action){
 }
 void CUIMMShniaga::CstPoll(){
     CstPollProbe();
+    CstRoomPoll();
     if(!m_cst_check||WaitForSingleObject(m_cst_check,0)!=WAIT_OBJECT_0)return;
     DWORD code=1;GetExitCodeProcess(m_cst_check,&code);CloseHandle(m_cst_check);m_cst_check=nullptr;
     if(m_cst_abandoned||m_page!=epi_cst){m_cst_start=false;CstLabels();return;}
     m_cst_status=cst_native_error(code);
     if(!code&&m_cst_start){
         const auto args=CstArgs();
-        auto launch=args.empty()?nullptr:cst_native_process("--native-launch "+std::to_string(GetCurrentProcessId())+" "+args);
-        if(launch){CloseHandle(launch);m_cst_status="Restarting in cooperative mode";CstLabels();Console->Execute("quit");return;}
-        m_cst_status="Could not start cooperative mode";
+        if(!args.empty()){CstRoomBegin(args);return;}
+        m_cst_status="Could not open cooperative lobby";
     }
     m_cst_start=false;CstLabels();
 }

@@ -1,0 +1,138 @@
+// Hidden pre-game control client. The game owns the visible menu.
+// Pipes are inherited only by this helper, not its server/game children.
+static bool pre_output(const std::string& line){
+    const auto text=line+"\n";DWORD n=0;
+    HANDLE h=GetStdHandle(STD_OUTPUT_HANDLE);
+    return h&&h!=INVALID_HANDLE_VALUE&&WriteFile(h,text.data(),static_cast<DWORD>(text.size()),&n,nullptr)&&n==text.size();
+}
+struct PreLink {
+    cst_browser::Socket sock;
+    bool connect_to(const std::string& ip){
+        sock.value=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
+        if(sock.value==INVALID_SOCKET)return false;
+        sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(27040);
+        if(InetPtonA(AF_INET,ip.c_str(),&a.sin_addr)!=1)return false;
+        u_long mode=1;if(ioctlsocket(sock.value,FIONBIO,&mode))return false;
+        if(connect(sock.value,reinterpret_cast<sockaddr*>(&a),sizeof(a))==SOCKET_ERROR){
+            if(WSAGetLastError()!=WSAEWOULDBLOCK||!cst_browser::ready(sock.value,true,1500))return false;
+            int err=0,len=sizeof(err);
+            if(getsockopt(sock.value,SOL_SOCKET,SO_ERROR,reinterpret_cast<char*>(&err),&len)||err)return false;
+        }
+        return true;
+    }
+    bool exchange(const std::string& cmd,std::string& reply){
+        auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
+        auto remaining=[&](){auto n=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now()).count();return n>0?static_cast<int>(n):0;};
+        const auto text=cmd+"\n";std::size_t sent=0;reply.clear();
+        while(sent<text.size()){
+            if(!remaining()||!cst_browser::ready(sock.value,true,remaining()))return false;
+            const int n=send(sock.value,text.data()+sent,static_cast<int>(text.size()-sent),0);
+            if(n<=0)return false;sent+=static_cast<std::size_t>(n);
+        }
+        while(remaining()&&cst_browser::ready(sock.value,false,remaining())){
+            char buf[128];const int n=recv(sock.value,buf,sizeof(buf),0);if(n<=0)return false;
+            for(int i=0;i<n;++i){
+                if(buf[i]=='\n'){if(i!=n-1)return false;if(!reply.empty()&&reply.back()=='\r')reply.pop_back();return true;}
+                if(reply.size()>=cst_pre::capacity-1)return false;reply+=buf[i];
+            }
+        }
+        return false;
+    }
+};
+static HANDLE pre_spawn(const wchar_t* binary,const std::wstring& args){
+    const auto exe=root/L"bin"/binary;
+    if(!fs::is_regular_file(exe))return nullptr;
+    auto command=L"\""+exe.wstring()+L"\" "+args;
+    STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESHOWWINDOW;si.wShowWindow=SW_SHOWMINNOACTIVE;
+    PROCESS_INFORMATION pi{};
+    if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NEW_CONSOLE,nullptr,root.c_str(),&si,&pi))return nullptr;
+    CloseHandle(pi.hThread);return pi.hProcess;
+}
+static int native_room(int argc,wchar_t** argv){
+    if(argc!=8)return 2;
+    const auto pid=ascii(argv[2]),mode_text=ascii(argv[3]),ip=ascii(argv[4]);
+    auto name=ascii(argv[5]);const auto id=ascii(argv[6]);unsigned count=0;uint64_t parent_id=0;
+    if(!cst_pre::number(pid,parent_id)||!parent_id||parent_id>0xffffffffULL||
+       (mode_text!="0"&&mode_text!="1"&&mode_text!="2")||!cst_catalog::slot_count(ascii(argv[7]),count))return 2;
+    const auto m=static_cast<Mode>(mode_text[0]-'0');
+    HANDLE old=OpenProcess(SYNCHRONIZE,FALSE,static_cast<DWORD>(parent_id));if(!old)return 2;
+    struct Close{HANDLE h;~Close(){if(h)CloseHandle(h);}} parent_guard{old};
+    if(m==Mode::Resume){
+        scan();const auto it=campaigns.find(id);if(it==campaigns.end()){pre_output("ERR campaign_missing");return 4;}
+        name=it->second.owner;count=it->second.slots;
+    }
+    cst_coop_menu::Plan p;if(!cst_coop_menu::plan(m,ip,name,id,count,p)){pre_output("ERR invalid_setup");return 2;}
+    auto info=cst_browser::query(ip);
+    if(m!=Mode::Join){
+        auto matches=[&](){return info.reachable&&info.info.compatible()&&info.info.disk=="ok"&&info.info.campaign==id&&info.info.host==name&&info.info.players==0;};
+        if(!matches()){
+            if(info.connected){pre_output("ERR another_server_running");return 5;}
+            if(m==Mode::Create&&fs::exists(root/L"cst_campaigns"/(L"campaign_"+wide(id)))){pre_output("ERR campaign_exists");return 3;}
+            HANDLE server=pre_spawn(L"cst_server.exe",wide(p.server));
+            if(!server){pre_output("ERR server_start");return 5;}
+            Close server_guard{server};
+            for(int attempt=0;attempt<10&&running(server)&&WaitForSingleObject(old,0)==WAIT_TIMEOUT;++attempt){
+                info=cst_browser::query(ip);if(matches())break;Sleep(150);
+            }
+            if(!matches()||!running(server)){pre_output("ERR server_start");return 5;}
+        }
+    }
+    if(!info.reachable||!info.info.compatible()||info.info.disk!="ok"||info.info.campaign=="-"||info.info.players){
+        pre_output("ERR pre_requires_idle_named_campaign");return 5;
+    }
+    WSADATA wsa{};if(WSAStartup(MAKEWORD(2,2),&wsa))return 5;
+    struct Cleanup{~Cleanup(){WSACleanup();}} cleanup;
+    PreLink link;std::string reply;
+    if(!link.connect_to(ip)){pre_output("ERR pre_connect");return 5;}
+    if(const char* raw=std::getenv("CST_ACCESS_TOKEN");raw&&*raw){
+        const std::string token(raw);
+        if(token.size()!=64||token.find_first_not_of("0123456789abcdef")!=std::string::npos||
+           !link.exchange("AUTH "+name+" "+token,reply)||reply!="OK AUTH"){pre_output("ERR access_denied");return 5;}
+    }
+    cst_pre::View view;
+    if(!link.exchange("PREJOIN "+name,reply)){pre_output("ERR pre_connect");return 5;}
+    if(!cst_pre::decode(reply,view)){pre_output(reply.rfind("ERR ",0)==0?reply:"ERR pre_protocol");return 5;}
+    if(!pre_output(reply))return 1;
+    auto next=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+    HANDLE input=GetStdHandle(STD_INPUT_HANDLE);std::string pending;
+    while(WaitForSingleObject(old,0)==WAIT_TIMEOUT){
+        DWORD available=0,n=0;char buf[128];
+        if(!PeekNamedPipe(input,nullptr,0,nullptr,&available,nullptr))return 0;
+        if(available){
+            if(available>sizeof(buf)||!ReadFile(input,buf,available,&n,nullptr)||!n)return 1;
+            pending.append(buf,n);if(pending.size()>64)return 1;
+            const auto nl=pending.find('\n');
+            if(nl!=std::string::npos){
+                if(nl+1!=pending.size())return 1;
+                std::istringstream cmd(pending.substr(0,nl));pending.clear();
+                std::string op,rev,extra;uint64_t revision=0;
+                if(!(cmd>>op>>rev)||(cmd>>extra)||!cst_pre::number(rev,revision)||(op!="R"&&op!="U"&&op!="S"&&op!="E"))return 1;
+                const auto request=op=="S"?"PRESTART "+rev:op=="E"?"PREENTER "+rev:"PREREADY "+rev+(op=="R"?" 1":" 0");
+                if(!link.exchange(request,reply)){pre_output("ERR disconnected");return 5;}
+                if(cst_pre::decode(reply,view)){
+                    if(!pre_output(reply))return 1;
+                    if(op=="E"){
+                        if(!view.released||!view.member(view.self)||!view.member(view.self)->entered)return 1;
+                        if(!pre_output("ENTER_OK"))return 1;
+                        // Leave only after the parent has actually closed. A released
+                        // transfer is not a reservation of a gameplay JOIN slot.
+                        if(WaitForSingleObject(old,30000)!=WAIT_OBJECT_0)return 1;
+                        closesocket(link.sock.value);link.sock.value=INVALID_SOCKET;
+                        HANDLE game=pre_spawn(L"cst_launcher.exe",wide(p.worker));
+                        if(!game){MessageBoxW(nullptr,L"Cooperative launch failed. Check the game installation.",L"CST",MB_OK|MB_ICONERROR);return 1;}
+                        CloseHandle(game);return 0;
+                    }
+                    if(!pre_output("ACK"))return 1;
+                }else if(!pre_output(reply.rfind("ERR ",0)==0?reply:"ERR pre_protocol"))return 1;
+                next=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+            }
+        }
+        if(std::chrono::steady_clock::now()>=next){
+            if(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)){pre_output("ERR disconnected");return 5;}
+            if(!pre_output(reply))return 1;
+            next=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+        }
+        Sleep(25);
+    }
+    return 0;
+}
