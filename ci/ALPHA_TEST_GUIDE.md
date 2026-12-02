@@ -1,11 +1,11 @@
-# Clear Sky Together 0.64.1 — руководство для закрытого альфа-тестирования
+# Clear Sky Together 0.64.2 — руководство для закрытого альфа-тестирования
 
 **Экспериментальная версия, не стабильный релиз.** Требуется законно установленная S.T.A.L.K.E.R. Clear Sky с совместимыми игровыми ресурсами. Сборка не заменяет оригинальную игру. Сохраняйте оригинальные patches и fsgame.ltx; пакет не содержит их. Для Clear Sky требуется отдельный совместимый gamedata. См. SHARED_WORLD_GUIDE.md. До установки скопируйте всю чистую папку игры или создайте отдельную тестовую установку. Сохраните отдельно оригинальные сейвы, fsgame.ltx, bin, закрытые cst_profiles, cst_persistent и cst_campaigns. Именованные кампании описаны в ARCHITECTURE_032.md; Windows-сборка только по явному запросу: workflow_dispatch или изменение ci/BUILD_REQUEST.txt. Не переносите активные профили между компьютерами и не меняйте файлы во время работы игры/сервера.
 
 ## Получение и установка
 
 1. В GitHub Actions выберите CST Windows alpha build, ветку cst/0.16.4-lan и оставьте закреплённый OpenXRay commit. Дождитесь успешного статуса самостоятельно. При ошибке не используйте частичный пакет.
-2. Скачайте артефакт 0.64.1, извлеките внутренний CST-0.64.1-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
+2. Скачайте артефакт 0.64.2, извлеките внутренний CST-0.64.2-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
 3. Только после проверки скопируйте файлы пакета в отдельную совместимую тестовую установку; сохраните оригинальную конфигурацию. CST_LAUNCHER.exe должен находиться рядом с fsgame.ltx, bin — в корне игры. Не смешивайте DLL разных сборок.
 4. На двух ПК используйте одинаковый архив и отдельные тестовые профили. Для LAN/Radmin VPN используйте адрес хоста и доверенную частную сеть. Не открывайте порт сервера в публичный интернет: необязательная политика доступа не шифрует соединения. Сначала протестируйте локальный режим, затем сетевой. Загружайте тестовые сохранения вручную.
 
@@ -100,10 +100,10 @@
 
 - [ ] Verify the generated-source beta audit, source SHA and pinned OpenXRay SHA.
 - [ ] Execute extended regressions for unloaded authority, life-state changes and pre-JOIN lab limits.
-- [ ] Complete the full Windows build and actual two-PC gameplay checks before calling 0.64.1 a validated beta.
+- [ ] Complete the full Windows build and actual two-PC gameplay checks before calling 0.64.2 a validated beta.
 - [ ] Source-only reports do not certify runtime compatibility or gameplay.
 
-## Cooperative Beta candidate 0.64.1
+## Cooperative Beta candidate 0.64.2
 
 - [ ] Verify the archive using verify_beta_zip.py and trusted SHA-256 if available.
 - [ ] In Cooperative Beta, test Check connection with a compatible server, an unavailable address, mismatched version, full server and persistence fault.
@@ -157,3 +157,7 @@
 ## 0.64.1 — World Convergence
 
 - [ ] With disposable isolated profiles, test confirmed NPC health, idle, limited mutant life state and guarded adjacent offline graph correction. Check gaps, missing rows and excluded story NPCs. Confirm OFF disables the native menu experiments. See WORLD_CONVERGENCE_0641.md for the explicit pre-campaign gate.
+
+## 0.64.2 — Native Entity Replication
+
+- [ ] Use disposable isolated profiles; verify opt-in cycle, complete same-graph census, ordinary offline mutant creation, native switch online, no duplicate, and only tracked offline replica withdrawal. Confirm story/squad/online exclusions and OFF behavior. See NATIVE_ENTITY_REPLICATION_0642.md.
