@@ -61,6 +61,9 @@ static int native_room(int argc,wchar_t** argv){
         scan();const auto it=campaigns.find(id);if(it==campaigns.end()){pre_output("ERR campaign_missing");return 4;}
         name=it->second.owner;count=it->second.slots;
     }
+    if(!fs::is_regular_file(root/L"fsgame.ltx")||!fs::is_regular_file(root/L"bin"/L"xrEngine.exe")||
+       !fs::is_regular_file(root/L"bin"/L"cst_launcher.exe")||!fs::is_regular_file(root/L"bin"/L"cst_bridge.dll")||
+       (m!=Mode::Join&&!fs::is_regular_file(root/L"bin"/L"cst_server.exe"))){pre_output("ERR missing_game_files");return 10;}
     cst_coop_menu::Plan p;if(!cst_coop_menu::plan(m,ip,name,id,count,p)){pre_output("ERR invalid_setup");return 2;}
     auto info=cst_browser::query(ip);
     if(m!=Mode::Join){
@@ -93,6 +96,7 @@ static int native_room(int argc,wchar_t** argv){
     if(!link.exchange("PREJOIN "+name,reply)){pre_output("ERR pre_connect");return 5;}
     if(!cst_pre::decode(reply,view)){pre_output(reply.rfind("ERR ",0)==0?reply:"ERR pre_protocol");return 5;}
     if(!pre_output(reply))return 1;
+    const unsigned self=view.self;
     auto next=std::chrono::steady_clock::now()+std::chrono::seconds(1);
     HANDLE input=GetStdHandle(STD_INPUT_HANDLE);std::string pending;
     while(WaitForSingleObject(old,0)==WAIT_TIMEOUT){
@@ -109,7 +113,7 @@ static int native_room(int argc,wchar_t** argv){
                 if(!(cmd>>op>>rev)||(cmd>>extra)||!cst_pre::number(rev,revision)||(op!="R"&&op!="U"&&op!="S"&&op!="E"))return 1;
                 const auto request=op=="S"?"PRESTART "+rev:op=="E"?"PREENTER "+rev:"PREREADY "+rev+(op=="R"?" 1":" 0");
                 if(!link.exchange(request,reply)){pre_output("ERR disconnected");return 5;}
-                if(cst_pre::decode(reply,view)){
+                if(cst_pre::decode(reply,view)&&view.self==self){
                     if(!pre_output(reply))return 1;
                     if(op=="E"){
                         if(!view.released||!view.member(view.self)||!view.member(view.self)->entered)return 1;
@@ -130,8 +134,30 @@ static int native_room(int argc,wchar_t** argv){
                             }
                         }
                         if(!go){link.exchange("PREABORT",reply);return 1;}
-                        // Leave only after the UI confirms and the parent closes.
-                        if(WaitForSingleObject(old,30000)!=WAIT_OBJECT_0){link.exchange("PREABORT",reply);return 1;}
+                        // Prepare is not a committed handoff. Re-read after the UI
+                        // authorizes it, then require a fresh server commit.
+                        if(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||view.self!=self||
+                           !view.released||!view.member(self)||!view.member(self)->entered||
+                           !link.exchange("PRECOMMIT "+std::to_string(view.revision),reply)||
+                           !cst_pre::decode(reply,view)||view.self!=self||!view.released||
+                           !view.member(self)||!view.member(self)->entered){
+                            link.exchange("PREABORT",reply);pre_output("ERR handoff_changed_retry");return 5;
+                        }
+                        if(!pre_output(reply)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
+                        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+                        bool closed=false;
+                        while(std::chrono::steady_clock::now()<deadline){
+                            const auto w=WaitForSingleObject(old,1000);
+                            if(w==WAIT_OBJECT_0){closed=true;break;}
+                            if(w!=WAIT_TIMEOUT||!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
+                               view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered)break;
+                        }
+                        if(!closed||!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
+                           view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered){
+                            link.exchange("PREABORT",reply);
+                            if(closed)MessageBoxW(nullptr,L"Cooperative handoff expired. Reopen the game and retry.",L"CST",MB_OK|MB_ICONERROR);
+                            return 1;
+                        }
                         closesocket(link.sock.value);link.sock.value=INVALID_SOCKET;
                         HANDLE game=pre_spawn(L"cst_launcher.exe",wide(p.worker));
                         if(!game){MessageBoxW(nullptr,L"Cooperative launch failed. Check the game installation.",L"CST",MB_OK|MB_ICONERROR);return 1;}
@@ -143,7 +169,7 @@ static int native_room(int argc,wchar_t** argv){
             }
         }
         if(std::chrono::steady_clock::now()>=next){
-            if(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)){pre_output("ERR disconnected");return 5;}
+            if(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||view.self!=self){pre_output("ERR disconnected");return 5;}
             if(!pre_output(reply))return 1;
             next=std::chrono::steady_clock::now()+std::chrono::seconds(1);
         }

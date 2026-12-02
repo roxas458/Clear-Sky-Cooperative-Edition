@@ -23,12 +23,14 @@ void CUIMMShniaga::CstRoomStop(){
     if(m_cst_room_in){CloseHandle(m_cst_room_in);m_cst_room_in=nullptr;}
     if(m_cst_room_out){CloseHandle(m_cst_room_out);m_cst_room_out=nullptr;}
     if(m_cst_room){CloseHandle(m_cst_room);m_cst_room=nullptr;}
-    m_cst_room_view={};m_cst_room_pending=false;m_cst_room_buffer.clear();m_cst_room_seen=0;
+    m_cst_room_view={};m_cst_room_pending=false;m_cst_room_phase=0;m_cst_room_buffer.clear();m_cst_room_seen=0;m_cst_room_sent=0;
 }
 void CUIMMShniaga::CstRoomBegin(const std::string& args){
+    const auto setup=args;
     CstRoomStop();CstStopProbe();CstPage(CstPageId::PreLobby);
+    m_cst_room_args=setup;
     HANDLE in=nullptr,out=nullptr;
-    m_cst_room=cst_room_process(args,in,out);m_cst_room_in=in;m_cst_room_out=out;
+    m_cst_room=cst_room_process(setup,in,out);m_cst_room_in=in;m_cst_room_out=out;
     m_cst_room_seen=GetTickCount64();
     m_cst_room_message=m_cst_room?"Opening lobby...":"Cannot start lobby helper";
     CstLabels();
@@ -40,7 +42,7 @@ void CUIMMShniaga::CstRoomSend(const char* op){
     DWORD n=0;
     if(!WriteFile(m_cst_room_in,cmd.data(),static_cast<DWORD>(cmd.size()),&n,nullptr)||n!=cmd.size()){
         CstRoomStop();m_cst_room_message="Disconnected";
-    }else{m_cst_room_pending=true;m_cst_room_message="Waiting for server";}
+    }else{m_cst_room_pending=true;m_cst_room_sent=GetTickCount64();m_cst_room_phase=std::string(op)=="E"?1:0;m_cst_room_message="Waiting for server";}
     CstLabels();
 }
 void CUIMMShniaga::CstRoomPoll(){
@@ -56,27 +58,35 @@ void CUIMMShniaga::CstRoomPoll(){
             auto line=m_cst_room_buffer.substr(0,nl);m_cst_room_buffer.erase(0,nl+1);
             cst_pre::View view;
             if(cst_pre::decode(line,view)){
+                if(m_cst_room_view.self&&(view.self!=m_cst_room_view.self||view.revision<m_cst_room_view.revision)){
+                    CstRoomStop();m_cst_room_message="Session changed - Retry";CstLabels();return;
+                }
                 m_cst_room_view=std::move(view);m_cst_room_seen=GetTickCount64();
                 if(!m_cst_room_pending)m_cst_room_message.clear();changed=true;
-            }else if(line=="ACK"){
-                m_cst_room_pending=false;m_cst_room_message.clear();changed=true;
-            }else if(line=="ENTER_OK"&&m_cst_room_pending&&m_cst_room_view.released&&
+            }else if(line=="ACK"&&m_cst_room_pending&&m_cst_room_phase==0){
+                m_cst_room_pending=false;m_cst_room_sent=0;m_cst_room_message.clear();changed=true;
+            }else if(line=="ENTER_OK"&&m_cst_room_pending&&m_cst_room_phase==1&&m_cst_room_view.released&&
                      m_cst_room_view.member(m_cst_room_view.self)&&m_cst_room_view.member(m_cst_room_view.self)->entered){
-                m_cst_room_message="Restarting into game";CstLabels();
+                m_cst_room_message="Confirming session launch...";CstLabels();
                 DWORD sent=0;
                 if(!m_cst_room_in||!WriteFile(m_cst_room_in,"GO\n",3,&sent,nullptr)||sent!=3){
                     CstRoomStop();m_cst_room_message="Launch confirmation failed";CstLabels();return;
                 }
-                // The helper now has explicit permission to wait for this process.
+                m_cst_room_phase=2;m_cst_room_sent=GetTickCount64();
+            }else if(line=="COMMIT_OK"&&m_cst_room_pending&&m_cst_room_phase==2&&m_cst_room_view.released&&
+                     m_cst_room_view.member(m_cst_room_view.self)&&m_cst_room_view.member(m_cst_room_view.self)->entered){
+                m_cst_room_message="Restarting into game";CstLabels();
                 CstRoomStop();Console->Execute("quit");return;
             }else if(line.rfind("ERR ",0)==0){
-                m_cst_room_pending=false;m_cst_room_message=line.substr(0,64);changed=true;
+                m_cst_room_pending=false;m_cst_room_phase=0;m_cst_room_sent=0;m_cst_room_message=line.substr(0,64);changed=true;
             }else{CstRoomStop();m_cst_room_message="Invalid lobby response";CstLabels();return;}
         }
     }
-    if(WaitForSingleObject(m_cst_room,0)!=WAIT_TIMEOUT||GetTickCount64()-m_cst_room_seen>20000){
+    const auto now=GetTickCount64();
+    if(WaitForSingleObject(m_cst_room,0)!=WAIT_TIMEOUT||now-m_cst_room_seen>20000||
+       (m_cst_room_pending&&now-m_cst_room_sent>10000)){
         const auto reason=m_cst_room_message;
-        CstRoomStop();m_cst_room_message=reason.rfind("ERR ",0)==0?reason:"Lobby disconnected - Back";changed=true;
+        CstRoomStop();m_cst_room_message=reason.rfind("ERR ",0)==0?reason:"Lobby disconnected - Retry";changed=true;
     }
     if(changed)CstLabels();
 }

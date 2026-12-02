@@ -28,8 +28,11 @@ with tempfile.TemporaryDirectory() as root:
             assert h("PREREADY "+rev(h)+" 1").startswith("PRELOBBY ")
             assert g("PREREADY "+rev(g)+" 1").startswith("PRELOBBY ")
             assert h("PRESTART "+rev(h)).split()[5]=="1"
+            assert h("PRECOMMIT "+rev(h))=="ERR pre_not_prepared"
             assert h("PREENTER "+rev(h)).startswith("PRELOBBY ")
+            assert h("PRECOMMIT "+rev(h)).startswith("PRELOBBY ")
             assert g("PREENTER "+rev(g)).startswith("PRELOBBY ")
+            assert g("PRECOMMIT "+rev(g)).startswith("PRELOBBY ")
             assert h("JOIN Host")=="ERR pre_connection"
     finally:
         if p.poll() is None:p.kill()

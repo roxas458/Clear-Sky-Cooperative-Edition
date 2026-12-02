@@ -33,12 +33,12 @@ void CUIMMShniaga::CstLabels(){
             break;}
         case CstAction::RoomReady:{
             const auto* me=m_cst_room_view.member(m_cst_room_view.self);
-            label=m_cst_room_pending?"Waiting for server...":m_cst_room_view.released?"Team released":me&&me->ready?"Mark not ready":"Mark ready";break;}
+            label=!m_cst_room?m_cst_room_message.empty()?"Disconnected":m_cst_room_message:m_cst_room_pending?"Waiting for server...":m_cst_room_view.released?"Team released":me&&me->ready?"Mark not ready":"Mark ready";break;}
         case CstAction::RoomStart:
             label=m_cst_room_view.released?"Session released":m_cst_room_view.self&&m_cst_room_view.self==m_cst_room_view.host?
                 (m_cst_room_view.can_start()?"Start session":"Waiting for readiness"):"Waiting for host";break;
         case CstAction::RoomEnter:
-            label=m_cst_room_message.empty()?(m_cst_room_view.released?"Enter game":"Enter after release"):m_cst_room_message;break;
+            label=!m_cst_room&&!m_cst_room_args.empty()?"Retry connection":m_cst_room_message.empty()?(m_cst_room_view.released?"Enter game":"Enter after release"):m_cst_room_message;break;
         case CstAction::Entry:
             label=r.index<m_cst_entries.size()?m_cst_entries[r.index]:"Unavailable";
             if(m_cst_page==CstPageId::Servers){
@@ -88,7 +88,7 @@ void CUIMMShniaga::CstBack(){
     m_cst_start=false;m_cst_abandoned=true;
     switch(m_cst_page){
     case CstPageId::Home:ShowMain();break;
-    case CstPageId::PreLobby:CstRoomStop();CstPage(CstPageId::Home);break;
+    case CstPageId::PreLobby:CstRoomStop();m_cst_room_args.clear();CstPage(CstPageId::Home);break;
     case CstPageId::Campaigns:CstPage(CstPageId::Continue);break;
     case CstPageId::ServerDetails:CstPage(CstPageId::Servers);break;
     case CstPageId::Servers:CstStopProbe();CstPage(m_cst_browser_return);break;
@@ -115,7 +115,9 @@ void CUIMMShniaga::CstClick(){
         const auto* me=m_cst_room_view.member(m_cst_room_view.self);
         if(me&&!m_cst_room_view.released)CstRoomSend(me->ready?"U":"R");return;}
     case CstAction::RoomStart:if(m_cst_room_view.self==m_cst_room_view.host&&m_cst_room_view.can_start())CstRoomSend("S");return;
-    case CstAction::RoomEnter:if(m_cst_room_view.released)CstRoomSend("E");return;
+    case CstAction::RoomEnter:
+        if(!m_cst_room&&!m_cst_room_args.empty()){CstRoomBegin(m_cst_room_args);return;}
+        if(m_cst_room_view.released)CstRoomSend("E");return;
     case CstAction::Create:CstPage(CstPageId::Create);return;
     case CstAction::Continue:CstPage(CstPageId::Continue);return;
     case CstAction::Join:CstPage(CstPageId::Join);return;
