@@ -40,13 +40,12 @@ edit(hook,'                npc_hud+=" pending "+std::to_string(npc_pending)+" un
                 npc_hud+=" HP "+std::to_string(npc_health_applied)+" idle "+std::to_string(npc_idle_applied)+" life "+std::to_string(npc_life_applied);''')
 # The previous zone path already checks matching graph GUID, two consecutive
 # snapshots, adjacency, accessibility, registry membership and free movement.
-# Permit only this restricted offline experiment alongside the native mode
-# in isolated LAN guest profiles. Keep every other historical LAN restriction.
+# The 0.16.5 overlay already permits offline reconciliation in isolated LAN
+# profiles and removes the old combined LAN restriction. Do not patch
+# those obsolete anchors again. Verify the effective restriction instead.
 worker=Path("src/cst_launcher.cpp")
-edit(worker,'if(zone_reconcile&&!local)throw',
-    'if(zone_reconcile&&!local&&!(isolated_lan&&native_npc))throw')
-edit(worker,'if(isolated_lan&&(life_sync||health_sync||host_idle||busy_sync||zone_reconcile||doors||inventory_lab||living))',
-    'if(isolated_lan&&(life_sync||health_sync||host_idle||busy_sync||(zone_reconcile&&!native_npc)||doors||inventory_lab||living))')
+if "if(zone_reconcile&&!local&&!isolated_lan)throw" not in worker.read_text(encoding="utf-8"):
+    raise RuntimeError("Missing isolated-profile guard for offline reconciliation")
 # Do not run offline movement on the host. Existing worker sets the zone
 # env flag only for the guest; the menu helper requests it only with NPC sync.
 edit("src/cst_server_browser.hpp",'version="0.64.0"','version="0.64.1"')
