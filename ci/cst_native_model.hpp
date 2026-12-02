@@ -2,11 +2,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <sstream>
 #include <vector>
 namespace cst_native {
-enum class Page { Home, Create, Continue, Join, Campaigns, Servers };
+enum class Page { Home, Create, Continue, Join, Campaigns, Servers, ServerDetails };
 enum class Action { Create, Continue, Join, Campaign, Name, Address, Slots, BrowseCampaigns, BrowseServers,
-    SaveServer, Check, Start, Entry, Previous, Next, Back };
+    SaveServer, Check, Start, Entry, Previous, Next, Refresh, ServerAddress, ServerCampaign, ServerMap, ServerPlayers, ServerPing, ServerState, SelectServer, Back };
 struct Row { Action action; std::size_t index=0; };
 constexpr std::size_t page_size=5;
 inline bool name_ok(const std::string& s){
@@ -37,6 +38,16 @@ inline std::vector<Row> rows(Page page,std::size_t count=0,std::size_t offset=0)
     case P::Create:return {{A::Campaign},{A::Name},{A::Address},{A::Slots},{A::Check},{A::Start},{A::Back}};
     case P::Continue:return {{A::BrowseCampaigns},{A::Campaign},{A::Address},{A::Check},{A::Start},{A::Back}};
     case P::Join:return {{A::Address},{A::Name},{A::BrowseServers},{A::SaveServer},{A::Check},{A::Start},{A::Back}};
+    case P::ServerDetails:return {{A::ServerAddress},{A::ServerCampaign},{A::ServerMap},{A::ServerPlayers},{A::ServerPing},{A::ServerState},{A::SelectServer},{A::Back}};
+    case P::Servers:{
+        constexpr std::size_t n=4;
+        std::vector<Row> r;offset=(std::min)(offset,count?(count-1)/n:0);
+        const auto begin=offset*n;
+        for(std::size_t i=begin;i<count&&i<begin+n;++i)r.push_back({A::Entry,i});
+        if(offset)r.push_back({A::Previous});
+        if(count>begin+n)r.push_back({A::Next});
+        r.push_back({A::Refresh});r.push_back({A::Back});return r;
+    }
     default:{
         std::vector<Row> r;offset=(std::min)(offset,last_page(count));
         const auto begin=offset*page_size;
@@ -45,6 +56,31 @@ inline std::vector<Row> rows(Page page,std::size_t count=0,std::size_t offset=0)
         if(offset<last_page(count))r.push_back({A::Next});
         r.push_back({A::Back});return r;
     }}
+}
+struct ServerRow {
+    std::string ip,build,campaign,host,map,phase,disk;
+    unsigned code=5,ms=0,players=0,slots=0;
+};
+inline std::size_t server_last_page(std::size_t n){return n?(n-1)/4:0;}
+inline bool decode_probe(const std::string& line,ServerRow& out){
+    if(line.empty()||line.size()>512)return false;
+    std::istringstream in(line);ServerRow r;std::string tag,extra,protocol,checkpoint;
+    if(!(in>>tag>>r.ip>>r.code>>r.ms)||tag!="PROBE"||!ipv4(r.ip)||r.code>9||r.code==1||r.code==2||r.code==3||r.code==4||r.ms>2000)return false;
+    if(r.code==5||r.code==6){if(in>>extra)return false;out=r;return true;}
+    if(!(in>>tag>>protocol>>r.build>>r.campaign>>r.host>>r.map>>r.phase>>r.players>>r.slots>>checkpoint>>r.disk)||
+       tag!="SERVERINFO"||protocol!="1"||r.build.empty()||r.build.size()>20||
+       r.build.find_first_not_of("0123456789.")!=std::string::npos||
+       (r.campaign!="-"&&!campaign_ok(r.campaign))||!name_ok(r.host)||!name_ok(r.map)||
+       (r.phase!="awaiting_host"&&r.phase!="awaiting_world"&&r.phase!="host_relay")||
+       (r.disk!="ok"&&r.disk!="fault")||!r.slots||r.slots>4||r.players>r.slots||
+       checkpoint.empty()||checkpoint.size()>20||checkpoint.find_first_not_of("0123456789")!=std::string::npos||(in>>extra))return false;
+    if((r.code==0&&(r.disk!="ok"||r.players>=r.slots))||
+       (r.code==8&&(r.disk!="ok"||r.players!=r.slots))||(r.code==9&&r.disk!="fault"))return false;
+    out=r;return true;
+}
+inline const char* server_state(unsigned code){
+    switch(code){case 0:return "Online";case 5:return "Offline";case 6:return "Bad protocol";
+    case 7:return "Wrong version";case 8:return "Full";case 9:return "Storage error";default:return "Unknown";}
 }
 struct Editor {
     std::size_t cursor=0;bool all=false;

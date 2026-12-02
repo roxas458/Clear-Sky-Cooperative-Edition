@@ -19,11 +19,11 @@ def digest(name):
 def audit():
     workflow = read(".github/workflows/windows-build.yml")
     triggers = workflow.split("\npermissions:", 1)[0]
-    require("workflow_dispatch:" in triggers and re.search(r"^  push:\n    branches:\n      - cst/0\.16\.4-lan$", triggers, re.M)
+    require("workflow_dispatch:" in triggers and re.search(r"^  push:\n    branches:\n      - cst/0\.16\.4-lan\n    paths:\n      - ci/BUILD_REQUEST\.txt$", triggers, re.M)
             and not re.search(r"^  (pull_request|schedule|workflow_run):", triggers, re.M),
             "Unexpected build trigger policy")
     overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
-    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst501.py", "Overlay order or version mismatch")
+    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst502.py", "Overlay order or version mismatch")
     sources = set()
     for name in overlays:
         tree = ast.parse(read(name), filename=name)
@@ -42,6 +42,7 @@ def audit():
     require("max_online=4" in read("src/cst_campaign_catalog.hpp"), "Campaign capacity changed")
     require("beta_join_ok(ip)" in read("src/cst_coop_menu.cpp"), "Missing beta join gate")
     pairs = {
+        "ci/cst_native_probe.inc": "src/cst_native_probe.inc",
         "ci/cst_native_model.hpp": "src/cst_native_model.hpp",
         "ci/cst_native_page.inc": "upstream/src/xrGame/ui/cst_native_page.inc",
         "ci/cst_native_storage.inc": "upstream/src/xrGame/ui/cst_native_storage.inc",
@@ -73,7 +74,8 @@ def audit():
         "literal_copy_inputs_checked": len(sources),
         "verified_generated_copies": {target: digest(target) for target in pairs.values()},
         "manual_only": False,
-        "automatic_push_branch": "cst/0.16.4-lan",
+        "build_request_path": "ci/BUILD_REQUEST.txt",
+        "ordinary_source_push_builds": False,
         "gameplay_player_cap": 4,
         "replication_lab_peer_cap": 32,
         "pending": ["Windows x64 compilation", "CTest and TCP/DLL regressions",

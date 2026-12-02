@@ -23,6 +23,30 @@ static HANDLE cst_native_process(const std::string& args){
         CloseHandle(pi.hThread);return pi.hProcess;
     }catch(...){return nullptr;}
 }
+static HANDLE cst_native_probe_process(const std::vector<std::string>& ips,HANDLE& read_pipe){
+    read_pipe=nullptr;if(ips.empty()||ips.size()>8)return nullptr;
+    HANDLE read=nullptr,write=nullptr,nul=INVALID_HANDLE_VALUE;
+    auto cleanup=[&](){if(read)CloseHandle(read);if(write)CloseHandle(write);if(nul!=INVALID_HANDLE_VALUE)CloseHandle(nul);};
+    try{
+        std::vector<wchar_t> path(32768);
+        const auto n=GetModuleFileNameW(nullptr,path.data(),static_cast<DWORD>(path.size()));
+        if(!n||n>=path.size())return nullptr;
+        const auto exe=std::filesystem::path(std::wstring(path.data(),n)).parent_path()/L"cst_coop_menu.exe";
+        if(!std::filesystem::is_regular_file(exe))return nullptr;
+        auto cmd=L"\""+exe.wstring()+L"\" --native-probe";
+        for(const auto& ip:ips){if(!cst_native::ipv4(ip))return nullptr;cmd+=L" "+std::wstring(ip.begin(),ip.end());}
+        SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};
+        if(!CreatePipe(&read,&write,&sa,8192)||!SetHandleInformation(read,HANDLE_FLAG_INHERIT,0)){cleanup();return nullptr;}
+        nul=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(nul==INVALID_HANDLE_VALUE){cleanup();return nullptr;}
+        STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESHOWWINDOW|STARTF_USESTDHANDLES;
+        si.wShowWindow=SW_HIDE;si.hStdInput=nul;si.hStdOutput=write;si.hStdError=write;
+        PROCESS_INFORMATION pi{};
+        const auto root=exe.parent_path().parent_path();
+        if(!CreateProcessW(exe.c_str(),cmd.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,nullptr,root.c_str(),&si,&pi)){cleanup();return nullptr;}
+        CloseHandle(pi.hThread);read_pipe=read;read=nullptr;cleanup();return pi.hProcess;
+    }catch(...){cleanup();return nullptr;}
+}
 static const char* cst_native_error(DWORD code){
     switch(code){
     case 0:return "Ready - compatible";

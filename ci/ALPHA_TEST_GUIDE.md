@@ -1,11 +1,11 @@
-# Clear Sky Together 0.50.1 — руководство для закрытого альфа-тестирования
+# Clear Sky Together 0.50.2 — руководство для закрытого альфа-тестирования
 
-**Экспериментальная версия, не стабильный релиз.** Требуется законно установленная S.T.A.L.K.E.R. Clear Sky с совместимыми игровыми ресурсами. Сборка не заменяет оригинальную игру. Сохраняйте оригинальные patches и fsgame.ltx; пакет не содержит их. Для Clear Sky требуется отдельный совместимый gamedata. См. SHARED_WORLD_GUIDE.md. До установки скопируйте всю чистую папку игры или создайте отдельную тестовую установку. Сохраните отдельно оригинальные сейвы, fsgame.ltx, bin, закрытые cst_profiles, cst_persistent и cst_campaigns. Именованные кампании описаны в ARCHITECTURE_032.md; Windows-сборка запускается автоматически при push в cst/0.16.4-lan; ручной запуск также доступен. Не переносите активные профили между компьютерами и не меняйте файлы во время работы игры/сервера.
+**Экспериментальная версия, не стабильный релиз.** Требуется законно установленная S.T.A.L.K.E.R. Clear Sky с совместимыми игровыми ресурсами. Сборка не заменяет оригинальную игру. Сохраняйте оригинальные patches и fsgame.ltx; пакет не содержит их. Для Clear Sky требуется отдельный совместимый gamedata. См. SHARED_WORLD_GUIDE.md. До установки скопируйте всю чистую папку игры или создайте отдельную тестовую установку. Сохраните отдельно оригинальные сейвы, fsgame.ltx, bin, закрытые cst_profiles, cst_persistent и cst_campaigns. Именованные кампании описаны в ARCHITECTURE_032.md; Windows-сборка только по явному запросу: workflow_dispatch или изменение ci/BUILD_REQUEST.txt. Не переносите активные профили между компьютерами и не меняйте файлы во время работы игры/сервера.
 
 ## Получение и установка
 
 1. В GitHub Actions выберите CST Windows alpha build, ветку cst/0.16.4-lan и оставьте закреплённый OpenXRay commit. Дождитесь успешного статуса самостоятельно. При ошибке не используйте частичный пакет.
-2. Скачайте артефакт 0.50.1, извлеките внутренний CST-0.50.1-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
+2. Скачайте артефакт 0.50.2, извлеките внутренний CST-0.50.2-Windows-x64-EXPERIMENTAL.zip в отдельную папку. Сверьте SHA256 ZIP с файлом .sha256, затем проверьте содержимое по CST_MANIFEST.json (VERIFY_CST.ps1). Не отключайте защитные механизмы Windows.
 3. Только после проверки скопируйте файлы пакета в отдельную совместимую тестовую установку; сохраните оригинальную конфигурацию. CST_LAUNCHER.exe должен находиться рядом с fsgame.ltx, bin — в корне игры. Не смешивайте DLL разных сборок.
 4. На двух ПК используйте одинаковый архив и отдельные тестовые профили. Для LAN/Radmin VPN используйте адрес хоста и доверенную частную сеть. Не открывайте порт сервера в публичный интернет: необязательная политика доступа не шифрует соединения. Сначала протестируйте локальный режим, затем сетевой. Загружайте тестовые сохранения вручную.
 
@@ -42,10 +42,10 @@
 Метаданные совместных сохранений описаны в SHARED_SAVES_037.md. Не восстанавливают персонажей автоматически; храните резервную копию закрытой кампании.
 
 
-Пункт Cooperative и окно настройки описаны в COOPERATIVE_MENU_038.md. Продолжение кампании требует ручной загрузки нужного сохранения. Автоматические сборки включены в рабочей ветке начиная с 0.50.0.
+Пункт Cooperative и окно настройки описаны в COOPERATIVE_MENU_038.md. Продолжение кампании требует ручной загрузки нужного сохранения. Обычные коммиты исходников больше не запускают сборку.
 
 
-Список серверов описан в SERVER_BROWSER_039.md. Только явно заданные доверенные адреса; статус не гарантирует подключение. Автоматические сборки включены в рабочей ветке начиная с 0.50.0.
+Список серверов описан в SERVER_BROWSER_039.md. Только явно заданные доверенные адреса; статус не гарантирует подключение. Обычные коммиты исходников больше не запускают сборку.
 
 
 Нагрузочные метрики и локальный TCP-тест описаны в LARGE_SCALE_040.md. Четыре игровых соединения, остальные — запросы статуса; это не подтверждает вместимость 32 игроков.
@@ -100,10 +100,10 @@
 
 - [ ] Verify the generated-source beta audit, source SHA and pinned OpenXRay SHA.
 - [ ] Execute extended regressions for unloaded authority, life-state changes and pre-JOIN lab limits.
-- [ ] Complete the full Windows build and actual two-PC gameplay checks before calling 0.50.1 a validated beta.
+- [ ] Complete the full Windows build and actual two-PC gameplay checks before calling 0.50.2 a validated beta.
 - [ ] Source-only reports do not certify runtime compatibility or gameplay.
 
-## Cooperative Beta candidate 0.50.1
+## Cooperative Beta candidate 0.50.2
 
 - [ ] Verify the archive using verify_beta_zip.py and trusted SHA-256 if available.
 - [ ] In Cooperative Beta, test Check connection with a compatible server, an unavailable address, mismatched version, full server and persistence fault.
@@ -121,3 +121,7 @@
 
 - [ ] Verify mode selection, Back/Esc, campaign and server paging, address save/remove and explicit clipboard paste.
 - [ ] Check that leaving a pending check cannot start the game. Check profile restart on actual Windows gameplay. See NATIVE_MENU_UX_051.md.
+
+## 0.50.2 — Native Server Browser
+
+- [ ] Verify explicit saved endpoints, status, map, occupancy, ping, details, refresh, expiration and join recheck. Verify SDL clipboard on Windows. See NATIVE_SERVER_BROWSER_052.md.

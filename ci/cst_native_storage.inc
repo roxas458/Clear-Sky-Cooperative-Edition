@@ -48,18 +48,15 @@ static bool cst_native_save_servers(const std::vector<std::string>& entries){
     fs::remove(tmp,ec);return false;
 }
 static std::string cst_native_paste(){
+    if(!SDL_HasClipboardText())return {};
+    char* raw=SDL_GetClipboardText();if(!raw)return {};
+    struct Free{char* p;~Free(){SDL_free(p);}} free{raw};
     std::string value;
-    if(!OpenClipboard(nullptr))return value;
-    struct Close{~Close(){CloseClipboard();}} close;
-    auto data=GetClipboardData(CF_UNICODETEXT);if(!data)return value;
-    const auto bytes=GlobalSize(data);
-    auto* text=static_cast<const wchar_t*>(GlobalLock(data));if(!text)return value;
-    const auto limit=(std::min)(std::size_t(49),static_cast<std::size_t>(bytes/sizeof(wchar_t)));
-    bool ended=false;
-    for(std::size_t i=0;i<limit;++i){
-        if(!text[i]){ended=true;break;}
-        if(text[i]>127){value.clear();break;}
-        value+=static_cast<char>(text[i]);
+    for(std::size_t i=0;i<49;++i){
+        const unsigned char ch=static_cast<unsigned char>(raw[i]);
+        if(!ch)return value;
+        if(ch>127)return {};
+        value+=static_cast<char>(ch);
     }
-    GlobalUnlock(data);return ended?value:std::string{};
+    return {};
 }
