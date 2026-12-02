@@ -18,10 +18,12 @@ struct Observation {
     std::string key,kind,section,name,map;
     uint64_t story=0;
     unsigned graph=0,online=0,alive=0,members=0,state=0;
+    unsigned team=255;
+    std::string site="-",squad="-";
 };
 inline Observation from(const cst_zone::Row& r){
     return {cst_zone::key(r),r.kind,r.section,r.name,r.level,r.story,
-        r.graph,r.online,r.alive,r.members,0};
+        r.graph,r.online,r.alive,r.members,0,r.team,r.site,r.squad};
 }
 inline Observation from(const cst_dynamic::Row& r,const std::string& map){
     return {cst_dynamic::key(r),r.kind,r.section,r.name,map,r.story,
@@ -29,7 +31,8 @@ inline Observation from(const cst_dynamic::Row& r,const std::string& map){
 }
 inline bool changed(const Observation& a,const Observation& b){
     return a.map!=b.map||a.graph!=b.graph||a.online!=b.online||
-        a.alive!=b.alive||a.members!=b.members||a.state!=b.state;
+        a.alive!=b.alive||a.members!=b.members||a.state!=b.state||
+        a.team!=b.team||a.site!=b.site||a.squad!=b.squad;
 }
 struct Entry {
     uint64_t id=0;
@@ -49,7 +52,7 @@ class Stream {
     unsigned limit,ttl,owner=0;
     uint64_t guid0=0,guid1=0,epoch=0,revision=0,next_id=1,next_event=1;
     Clock::time_point at{};
-    bool complete=false,overflow=false;
+    bool complete=false,overflow=false,suspended=false;
     unsigned duplicates=0;
     std::map<std::string,Entry> entries;
     std::deque<Event> events;
@@ -71,19 +74,30 @@ public:
     Stream(std::string p,unsigned cap,unsigned age):prefix(std::move(p)),limit(cap),ttl(age){}
     void clear(){
         if(owner){++epoch;++revision;}
-        owner=0;scope.clear();guid0=guid1=0;at={};complete=false;overflow=false;
+        owner=0;scope.clear();guid0=guid1=0;at={};complete=false;overflow=false;suspended=false;
         duplicates=0;entries.clear();events.clear();npc_events.clear();npc_next=1;
     }
+    // A map unload suspends A-Life queries immediately. The next fresh
+    // census on a DIFFERENT map may reuse observed identity in the same graph.
+    // Same-map reload, host change and timeout start a new generation.
+    void suspend(){
+        if(prefix!="A"){clear();return;}
+        if(owner&&!suspended){suspended=true;++revision;}
+    }
+    bool available()const{return owner&&!suspended;}
     void expire(unsigned host,Clock::time_point now=Clock::now()){
-        if(owner&&(owner!=host||now-at>std::chrono::seconds(ttl)))clear();
+        if(owner&&(owner!=host||now<at||
+           now-at>std::chrono::seconds(suspended?30:ttl)))clear();
     }
     void ingest(unsigned host,const std::string& map,uint64_t g0,uint64_t g1,bool full,
                 const std::vector<Observation>& observations,Clock::time_point now=Clock::now()){
         if(!host||map.empty())return;
         expire(host,now);
-        if(owner&&(scope!=map||guid0!=g0||guid1!=g1))clear();
+        if(owner&&(guid0!=g0||guid1!=g1||(suspended&&scope==map)||
+                   (prefix!="A"&&scope!=map)))clear();
         const bool baseline=!owner;
-        if(baseline){++epoch;owner=host;scope=map;guid0=g0;guid1=g1;}
+        if(baseline){++epoch;owner=host;guid0=g0;guid1=g1;}
+        scope=map;suspended=false;
         at=now;++revision;duplicates=0;overflow=false;
         std::map<std::string,const Observation*> unique;
         std::set<std::string> ambiguous;
@@ -111,6 +125,9 @@ public:
                 if(!was_visible)life("reobserved",e);
                 if(old.alive!=e.row.alive)life(e.row.alive?"alive_observed":"death_observed",e);
                 if(old.online!=e.row.online)life(e.row.online?"online":"offline",e);
+                if(old.team!=e.row.team)life("team_changed",e);
+                if(old.squad!=e.row.squad)life("squad_changed",e);
+                if(old.site!=e.row.site)life("site_changed",e);
                 if(old.map!=e.row.map)life("map_changed",e);
                 else if(old.graph!=e.row.graph)life("graph_changed",e);
                 unique.erase(current);++it;continue;
@@ -138,6 +155,7 @@ public:
     // Read-only, epoch/revision checked lifecycle view. Includes retained
     // unobserved entries so incomplete scans cannot be mistaken for death.
     std::string npc_info()const{
+        if(!available())return "NPCINFO 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" 0 - 0 0 0 0 0 1 0";
         unsigned retained=0,visible=0;
         for(const auto& item:entries)if(npc(item.second)){++retained;if(item.second.visible)++visible;}
         std::ostringstream s;
@@ -147,7 +165,7 @@ public:
         return s.str();
     }
     std::string npc_page(uint64_t e,uint64_t r,unsigned offset,unsigned count)const{
-        if(!owner)return "ERR npc_unavailable";
+        if(!available())return "ERR npc_unavailable";
         if(e!=epoch||r!=revision)return "ERR npc_revision";
         if(!count||count>npc_page_limit)return "ERR npc_page";
         unsigned total=0,i=0,n=0;
@@ -166,7 +184,7 @@ public:
             std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(total)+rows.str();
     }
     std::string npc_history(uint64_t e,uint64_t after,unsigned count)const{
-        if(!owner)return "ERR npc_unavailable";
+        if(!available())return "ERR npc_unavailable";
         if(e!=epoch||after>=npc_next)return "ERR npc_revision";
         if(!count||count>npc_page_limit)return "ERR npc_page";
         if(!npc_events.empty()&&after<npc_events.front().seq-1)return "ERR npc_history_gap";
@@ -178,7 +196,61 @@ public:
         return "NPCEVENTS 1 "+std::to_string(epoch)+" "+std::to_string(cursor)+" "+
             std::to_string(npc_next-1)+" "+std::to_string(n)+rows.str();
     }
+    // Shared view reuses the A stream IDs and its existing epoch/revision.
+    // Counts describe the sampled catalogue, not unsampled population.
+    std::string shared_info()const{
+        if(prefix!="A"||!available())return "ERR alife_unavailable";
+        unsigned online=0,offline=0,dead=0,squads=0,missing=0;
+        for(const auto& item:entries){
+            const auto& e=item.second;
+            if(!e.visible){++missing;continue;}
+            if(e.row.kind=="squad"){++squads;continue;}
+            if(!npc(e))continue;
+            if(!e.row.alive)++dead;
+            else if(e.row.online)++online;
+            else ++offline;
+        }
+        std::ostringstream s;
+        s<<"ALIFESHARED 1 "<<epoch<<' '<<revision<<' '<<owner<<' '<<scope<<' '<<complete
+         <<' '<<online<<' '<<offline<<' '<<dead<<' '<<squads<<' '<<missing<<' '<<entries.size()
+         <<' '<<duplicates<<' '<<overflow;
+        return s.str();
+    }
+    std::string shared_page(uint64_t e,uint64_t r,unsigned offset,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR alife_unavailable";
+        if(e!=epoch||r!=revision)return "ERR alife_revision";
+        if(!count||count>npc_page_limit||offset>entries.size())return "ERR alife_page";
+        // Only report an observed squad link where the named squad is
+        // uniquely represented in the entire current visible sample.
+        // Partial coverage cannot establish actual authoritative membership.
+        std::map<std::string,std::pair<unsigned,const Entry*>> groups;
+        for(const auto& item:entries){
+            const auto& v=item.second;
+            if(v.visible&&v.row.kind=="squad"){auto& g=groups[v.row.name];++g.first;g.second=&v;}
+        }
+        std::ostringstream rows;unsigned i=0,n=0;
+        for(const auto& item:entries){
+            const auto& v=item.second;const auto& a=v.row;
+            if(i++<offset)continue;if(n>=count)break;
+            uint64_t squad_id=0;
+            if(v.visible&&npc(v)&&a.squad!="-"){
+                const auto found=groups.find(a.squad);
+                if(found!=groups.end()&&found->second.first==1){
+                    const auto* group=found->second.second;
+                    if(group->row.map==a.map&&(group->row.team==255||group->row.team==a.team))squad_id=group->id;
+                }
+            }
+            rows<<" | A"<<v.id<<' '<<a.kind<<' '<<a.section<<' '<<a.name<<' '<<a.map<<' '
+                <<a.story<<' '<<a.graph<<' '<<a.team<<' '<<a.online<<' '<<a.alive<<' '
+                <<a.members<<' '<<a.site<<' '<<a.squad<<' '<<(squad_id?"A"+std::to_string(squad_id):"-")
+                <<' '<<v.visible<<' '<<v.absent;
+            ++n;
+        }
+        return "ALIFEPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(entries.size())+rows.str();
+    }
     std::string info()const{
+        if(!available())return "UAINFO 1 "+prefix+" "+std::to_string(epoch)+" "+std::to_string(revision)+" 0 - 0 0 0 0 0";
         unsigned visible=0;
         for(const auto& item:entries)if(item.second.visible)++visible;
         std::ostringstream s;
@@ -188,7 +260,7 @@ public:
         return s.str();
     }
     std::string page(uint64_t expected_epoch,uint64_t expected_revision,unsigned offset,unsigned count)const{
-        if(!owner)return "ERR ua_unavailable";
+        if(!available())return "ERR ua_unavailable";
         if(expected_epoch!=epoch||expected_revision!=revision)return "ERR ua_revision";
         if(!count||count>page_limit)return "ERR ua_page";
         unsigned visible=0;
@@ -209,7 +281,7 @@ public:
             std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(visible)+rows.str();
     }
     std::string history(uint64_t expected_epoch,uint64_t after)const{
-        if(!owner)return "ERR ua_unavailable";
+        if(!available())return "ERR ua_unavailable";
         if(expected_epoch!=epoch||after>=next_event)return "ERR ua_revision";
         if(!events.empty()&&after<events.front().seq-1&&after!=0)return "ERR ua_history_gap";
         std::ostringstream rows;unsigned n=0;
@@ -225,7 +297,7 @@ public:
 class ZoneStore : public cst_zone::Store {
 public:
     Stream registry{"A",cst_zone::row_limit,5};
-    void clear(){registry.clear();cst_zone::Store::clear();}
+    void clear(){registry.suspend();cst_zone::Store::clear();}
     std::string submit(unsigned id,unsigned host,const std::string& scope,std::istream& in){
         const auto result=cst_zone::Store::submit(id,host,scope,in);
         if(result=="OK ZONEPUT"){
