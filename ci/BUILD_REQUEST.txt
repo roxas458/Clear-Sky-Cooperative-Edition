@@ -1,0 +1,3 @@
+Manual verification requested: CST 0.64.8
+Source revision: f7665307f7cdcddb2eb7c8855334a93759755637
+Purpose: validate accumulated world synchronization changes before 0.64.9 / 0.65.0.
