@@ -1,3 +1,3 @@
 Manual retry: CST 0.64.8
-Fix all three Shared Objects lifecycle anchors; preserve existing cleanup.
-Previous run: 46959959227
+Pace pre-session wire regression below 12 requests/s; add deterministic rate-gate test without changing server behavior.
+Previous run: 46960469879
