@@ -43,6 +43,7 @@ def audit():
     require("beta_join_ok(ip)" in read("src/cst_coop_menu.cpp"), "Missing beta join gate")
     pairs = {
         "ci/cst_combat_journal.hpp": "src/cst_combat_journal.hpp",
+        "ci/cst_combat_view.hpp": "src/cst_combat_view.hpp",
         "ci/combat_journal_test.cpp": "tests/combat_journal_test.cpp",
         "ci/cst_ai_authority.hpp": "engine/cst_ai_authority.hpp",
         "ci/ai_authority_test.cpp": "tests/ai_authority_test.cpp",

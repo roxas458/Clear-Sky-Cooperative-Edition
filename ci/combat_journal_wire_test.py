@@ -22,6 +22,7 @@ try:
             row=rf"WENTITY 10 mutant marsh team_1 1 2 3 {alive} D 0 dog dog0007 monsters\dog\dog.ogf 0 {hp} X 0 0 0 0"
             return "WPACK WBEGIN|WMETA 123 clear|"+row+"|WCOMMIT"
         assert g("COMBATINFO")=="ERR combat_unavailable"
+        assert g("COMBATRECENT")=="ERR combat_unavailable"
         assert h(pack(.75))=="OK WPACK"
         first=g("COMBATINFO").split()
         assert first[:2]==["COMBATINFO","1"] and first[-1]=="0",first
@@ -31,6 +32,9 @@ try:
         assert h(pack(.5))=="OK WPACK"
         second=g("COMBATINFO").split()
         assert second[-1]=="1"
+        recent=g("COMBATRECENT")
+        assert recent.startswith("COMBATRECENT 1 ") and "health_changed" in recent
+        assert g("COMBATRECENT extra")=="ERR combat_arguments"
         assert "health_changed 10 mutant dog dog0007 750 500 1 1" in g(f"COMBATPAGE {second[2]} {second[3]} 0 16")
         assert h(pack(.5))=="OK WPACK"
         assert g("COMBATINFO").split()[-1]=="1"
@@ -39,8 +43,11 @@ try:
         last=g("COMBATINFO").split()
         assert last[-1]=="2"
         assert "life_ended" in g(f"COMBATPAGE {last[2]} {last[3]} 1 16")
+        recent=g("COMBATRECENT")
+        assert "health_changed" in recent and "life_ended" in recent and len(recent.split("|"))==3
         assert g("POS cordon 0 0 0")=="OK POS"
         assert g("COMBATINFO")=="ERR combat_unavailable"
+        assert g("COMBATRECENT")=="ERR combat_unavailable"
         assert h("HIDE")=="OK HIDE"
         assert h("COMBATINFO")=="ERR combat_unavailable"
 finally:

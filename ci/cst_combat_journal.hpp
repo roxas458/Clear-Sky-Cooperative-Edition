@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 #include "cst_npc_detail.hpp"
+#include "cst_combat_view.hpp"
 namespace cst_combat {
 using Clock=std::chrono::steady_clock;
 constexpr unsigned max_rows=2048,max_events=64,max_page=16;
@@ -34,6 +35,12 @@ class Journal{
     void append(const Sample& old,const Sample& now,const char* type){
         history.push_back({++sequence,revision,now,old.hp,old.alive,type});
         if(history.size()>max_events)history.pop_front();
+    }
+    static void write_event(std::ostream& s,const Event& event){
+        const auto& a=event.sample;
+        s<<" | "<<event.seq<<' '<<event.revision<<' '<<event.type<<' '<<a.id<<' '
+         <<a.kind<<' '<<a.section<<' '<<a.name<<' '<<event.previous_hp<<' '<<a.hp<<' '
+         <<event.previous_alive<<' '<<a.alive;
     }
 public:
     void clear(){
@@ -81,6 +88,17 @@ public:
             std::to_string(owner)+" "+map+" "+std::to_string(first)+" "+
             std::to_string(sequence)+" "+std::to_string(history.size());
     }
+    // Atomic latest-window view avoids a read/revision race between INFO
+    // and PAGE when the host publishes more snapshots during a UI refresh.
+    std::string recent()const{
+        if(!owner)return "ERR combat_unavailable";
+        const auto count=history.size()<cst_combat_view::latest_limit?history.size():cst_combat_view::latest_limit;
+        std::ostringstream s;
+        s<<"COMBATRECENT 1 "<<epoch<<' '<<revision<<' '<<owner<<' '<<map<<' '<<sequence<<' '<<count;
+        for(std::size_t i=history.size()-count;i<history.size();++i)write_event(s,history[i]);
+        const auto result=s.str();
+        return result.size()<cst_combat_view::capacity?result:"ERR combat_capacity";
+    }
     std::string page(uint64_t e,uint64_t r,uint64_t after,unsigned count)const{
         if(!owner)return "ERR combat_unavailable";
         if(e!=epoch||r!=revision)return "ERR combat_revision";
@@ -90,11 +108,7 @@ public:
         for(const auto& event:history){
             if(event.seq<=after)continue;
             if(n>=count)break;
-            const auto& a=event.sample;
-            s<<" | "<<event.seq<<' '<<event.revision<<' '<<event.type<<' '<<a.id<<' '
-             <<a.kind<<' '<<a.section<<' '<<a.name<<' '<<event.previous_hp<<' '<<a.hp<<' '
-             <<event.previous_alive<<' '<<a.alive;
-            ++n;
+            write_event(s,event);++n;
         }
         return "COMBATPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
             std::to_string(after)+" "+std::to_string(n)+s.str();

@@ -39,7 +39,7 @@ if "--generated" in sys.argv:
     assert "npc_bindings.update(" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing NPC binding gate"
     assert "cst_npc_binding::state_eligible(here,host)" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing world convergence policy"
     assert "cst_ai_authority::revoke()" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing AI grant revocation"
-    assert 'op=="COMBATINFO"' in server and "cst_combat_journal.observe(" in server, "Missing host state journal"
+    assert 'op=="COMBATINFO"' in server and 'op=="COMBATRECENT"' in server and "cst_combat_journal.observe(" in server, "Missing host state journal"
     assert "cst_entity_update(manager,registry,request,census,rows)" in (root / "upstream/src/xrGame/cst_zone_engine.hpp").read_text(encoding="utf-8"), "Missing native entity integration"
     assert 'op=="ACTORLIFE"' in server and "world.actor_registry.hide(id)" in server, "Missing actor lifecycle"
     assert 'access_verb=="PRECOMMIT"' in server, "Missing pre-session commit handler"

@@ -169,3 +169,5 @@
 ## 0.64.4 — Shared Combat
 
 - [ ] Verify accepted host state transitions, duplicate and invalid snapshots, missing/ambiguous rows, same-map visibility, cursor gaps, unload and expiry; confirm guest health correction requires two consecutive observations. See SHARED_COMBAT_0644.md.
+
+- [ ] F9 / Combat: same-map latest-four observation view, no events at baseline, stale cache expiry, invalid reply rejection, new scope after map change, and no new polls after closing the tab. Read-only; no hit attribution.
