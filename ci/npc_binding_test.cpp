@@ -48,5 +48,15 @@ int main(){
     assert(sample(12).excluded==1);
     host.alive=1;local.alive=0;
     assert(sample(13).excluded==1); // no resurrection
-    std::cout<<"PASS NPC state confirmation, missing rows, gaps, life transitions and exclusions\n";
+    b.clear();local.alive=host.alive=1;host.detail.health=.75f;host.detail.speed=0;
+    assert(sample(1).stationary.empty());
+    assert(sample(2).stationary.count(7)==1);
+    host.detail.speed=1.f;assert(sample(3).stationary.empty());
+    host.detail.speed=0.f;assert(sample(4).stationary.empty());
+    assert(sample(5).stationary.count(7)==1);
+    host.x+=1.f;assert(sample(6).stationary.empty());
+    assert(sample(7).stationary.count(7)==1);
+    assert(sample(9).stationary.empty());
+    assert(sample(10).stationary.count(7)==1);
+    std::cout<<"PASS NPC state confirmation, stationary authority, missing rows, gaps and exclusions\n";
 }
