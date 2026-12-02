@@ -28,7 +28,8 @@ edit(bridge,'''        if(coop_snapshot.empty()||Clock::now()-coop_received>seco
         return copy_world(aged,output,capacity);''')
 edit(hook,'#include "cst_dynamic_world.hpp"','#include "cst_dynamic_world.hpp"\n#include "cst_environment_sync.hpp"')
 edit(hook,'    uint64_t coop_revision=0;','    uint64_t coop_revision=0;\n    cst_environment::ClockGate environment_gate;')
-edit(hook,'void reset_session() {reset_party_view();coop_hud.clear();','void reset_session() {environment_gate.clear();reset_party_view();coop_hud.clear();')
+# CST 0.18.0 added stash_reset(); preserve it when invalidating the environment gate.
+edit(hook,'void reset_session() {stash_reset();reset_party_view();coop_hud.clear();','void reset_session() {environment_gate.clear();stash_reset();reset_party_view();coop_hud.clear();')
 edit(hook,'if(!role){coop_hud=" | sync: waiting";return;}','if(!role){environment_gate.clear();coop_hud=" | sync: waiting";return;}')
 edit(hook,'            coop_hud=" | sync: waiting";return;','            environment_gate.clear();coop_hud=" | sync: waiting";return;')
 edit(hook,'        if(snapshot.has_env) {','''        const bool environment_confirmed=role==1&&!Device.Paused()&&environment_gate.accept(snapshot,map,now);
