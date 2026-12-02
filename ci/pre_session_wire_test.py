@@ -1,5 +1,5 @@
 """Named-campaign control plane: no native actor or gameplay JOIN."""
-import pathlib,socket,subprocess,sys,tempfile
+import pathlib,socket,subprocess,sys,tempfile,time
 from contextlib import ExitStack
 from server_ready import wait_ready
 exe=str(pathlib.Path(sys.argv[1]).resolve())
@@ -13,7 +13,13 @@ with tempfile.TemporaryDirectory() as root:
             def peer():
                 s=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=5))
                 f=stack.enter_context(s.makefile("rwb"))
+                last_send=0.0
                 def cmd(line):
+                    nonlocal last_send
+                    # Keep this functional test below the server's 12 requests/s
+                    # control-plane limit; the rate gate has its own unit test.
+                    time.sleep(max(0.0,last_send+0.11-time.monotonic()))
+                    last_send=time.monotonic()
                     f.write((line+"\n").encode("ascii"));f.flush()
                     return f.readline().decode().strip()
                 return cmd
