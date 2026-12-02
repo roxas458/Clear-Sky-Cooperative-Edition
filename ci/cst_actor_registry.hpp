@@ -6,6 +6,7 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <utility>
 namespace cst_actor_registry {
 using Clock=std::chrono::steady_clock;
 constexpr unsigned limit=4, invalid_native_id=65535;
@@ -19,7 +20,22 @@ struct Actor {
     std::string map;
     unsigned alive=0;
     Clock::time_point at{};
+    bool loaded=true;
 };
+enum class Life { Loaded, Dead, Hidden, Stale };
+inline const char* life_name(Life life){
+    switch(life){
+    case Life::Loaded:return "loaded";
+    case Life::Dead:return "dead";
+    case Life::Hidden:return "hidden";
+    default:return "stale";
+    }
+}
+inline Life life_of(const Actor& a,Clock::time_point now){
+    if(!a.loaded)return Life::Hidden;
+    if(now-a.at>std::chrono::seconds(3))return Life::Stale;
+    return a.alive?Life::Loaded:Life::Dead;
+}
 class Registry {
     std::map<unsigned,Actor> actors;
     uint64_t next=1;
@@ -28,19 +44,44 @@ public:
         const std::string& map,unsigned alive,Clock::time_point now=Clock::now()){
         if(!connection||!valid(native,incarnation)||map.empty()||alive>1)return false;
         auto it=actors.find(connection);
-        if(it!=actors.end()&&incarnation<it->second.incarnation)return false;
+        if(it!=actors.end()){
+            const auto& previous=it->second;
+            if(incarnation<previous.incarnation||now<previous.at||
+               participant!=previous.participant||
+               (incarnation==previous.incarnation&&native!=previous.native))return false;
+        }
         if(it==actors.end()&&actors.size()>=limit)return false;
-        const bool same=it!=actors.end()&&it->second.native==native&&
-            it->second.incarnation==incarnation&&it->second.map==map&&it->second.participant==participant;
-        if(!same&&next==UINT64_MAX)return false;
+        // An expired or hidden observation cannot resurrect an old binding.
+        // Changes to life, map or native incarnation are distinct generations.
+        const bool same=it!=actors.end()&&it->second.loaded&&
+            now-it->second.at<=std::chrono::seconds(3)&&it->second.native==native&&
+            it->second.incarnation==incarnation&&it->second.map==map&&
+            it->second.participant==participant&&it->second.alive==alive;
+        if(!same&&next>max_incarnation)return false;
         const auto binding=same?it->second.binding:next++;
-        actors[connection]={connection,participant,native,incarnation,binding,map,alive,now};
+        actors[connection]={connection,participant,native,incarnation,binding,map,alive,now,true};
         return true;
+    }
+    // Unloading keeps the last identity to reject out-of-order observations.
+    // Disconnect forgets it; a different connection gets a fresh binding.
+    void hide(unsigned connection){
+        auto it=actors.find(connection);if(it!=actors.end())it->second.loaded=false;
     }
     void remove(unsigned connection){actors.erase(connection);}
     const Actor* current(unsigned connection,Clock::time_point now=Clock::now())const{
         auto i=actors.find(connection);
-        return i==actors.end()||now-i->second.at>std::chrono::seconds(3)?nullptr:&i->second;
+        return i==actors.end()||!i->second.loaded||now-i->second.at>std::chrono::seconds(3)?nullptr:&i->second;
+    }
+    // Historical fields in hidden/stale rows are diagnostic only.
+    // No position or native control data is carried by this view.
+    std::string lifecycle(Clock::time_point now=Clock::now())const{
+        std::ostringstream s;s<<"ACTORLIFE 1 "<<actors.size();
+        for(const auto& item:actors){
+            const auto& a=item.second;
+            s<<" | "<<a.connection<<' '<<a.participant<<' '<<a.binding<<' '<<a.native<<' '
+                <<a.incarnation<<' '<<a.map<<' '<<life_name(life_of(a,now));
+        }
+        return s.str();
     }
     std::string snapshot(Clock::time_point now=Clock::now())const{
         std::ostringstream rows;unsigned n=0;

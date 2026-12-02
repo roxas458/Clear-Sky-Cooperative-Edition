@@ -47,8 +47,8 @@ edit(server,'        if(!end(in)) return "ERR invalid_position";',
         if(!end(in)) return "ERR invalid_position";
         if(native_actor&&!world.actor_registry.observe(id,world.campaign.player(id),native_id,incarnation,level,alive))
             return "ERR actor_binding";
-        if(!native_actor)world.actor_registry.remove(id);""")
-edit(server,'if(op=="HIDE" && end(in)) {','if(op=="HIDE" && end(in)) { world.actor_registry.remove(id);')
+        if(!native_actor)world.actor_registry.hide(id);""")
+edit(server,'if(op=="HIDE" && end(in)) {','if(op=="HIDE" && end(in)) { world.actor_registry.hide(id);')
 edit(server,'world.campaign.leave(id); world.players.erase(id);',
     'world.actor_registry.remove(id); world.campaign.leave(id); world.players.erase(id);')
 edit(server,'    if(op=="WORLDBACKEND" && end(in))',

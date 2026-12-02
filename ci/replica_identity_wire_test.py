@@ -53,13 +53,22 @@ try:
         wait(lambda n:n==1 and peers[0].binding==second and peers[0].incarnation==2 and peers[0].x==1,lambda:host(1,2))
         assert cmd("POSEACTOR2 marsh 0 0 0 0 1 0 csky 1 0 1")=="ERR actor_binding"
         wait(lambda n:n==0,lambda:host(1,2,0))
+        assert "marsh dead" in cmd("ACTORLIFE")
+        recovered=host(1,2)
+        assert recovered!=second
+        wait(lambda n:n==1 and peers[0].binding==recovered,lambda:host(1,2))
         third=host(2,3)
         wait(lambda n:n==1 and peers[0].binding==third,lambda:host(2,3))
         wait(lambda n:n==0,lambda:host(2,3,map="cordon"))
         fourth=host(3,4)
         wait(lambda n:n==1 and peers[0].binding==fourth,lambda:host(3,4))
         assert cmd("HIDE")=="OK HIDE"
+        assert "marsh hidden" in cmd("ACTORLIFE")
         wait(lambda n:n==0,lambda:None)
+        assert cmd("POSEACTOR2 marsh 0 0 0 0 1 0 csky 1 0 3")=="ERR actor_binding"
+        fifth=host(3,4)
+        assert fifth!=fourth
+        wait(lambda n:n==1 and peers[0].binding==fifth,lambda:host(3,4))
 finally:
     dll.cst_stop()
     if proc.poll() is None:proc.kill()
