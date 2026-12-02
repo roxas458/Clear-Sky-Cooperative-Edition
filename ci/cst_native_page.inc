@@ -1,74 +1,165 @@
 #ifdef _WIN32
+using CstPageId=cst_native::Page;
+using CstAction=cst_native::Action;
+
+std::string& CUIMMShniaga::CstField(){
+    if(m_cst_field==CstAction::Campaign)return m_cst_campaign;
+    if(m_cst_field==CstAction::Address)return m_cst_ip;
+    return m_cst_page==CstPageId::Join?m_cst_guest_name:m_cst_name;
+}
 void CUIMMShniaga::CstLabels(){
-    if(m_cst_buttons.size()!=8)return;
-    const char* modes[]={"Create campaign","Continue campaign","Join by IP"};
-    auto row=[&](size_t i,const std::string& value){m_cst_buttons[i]->SetText(value.c_str());};
-    row(0,std::string("Mode: ")+modes[m_cst_mode]);
-    row(1,m_cst_mode==2?"Campaign: server": "Campaign: "+m_cst_campaign);
-    row(2,m_cst_mode==1?"Player: campaign owner":"Player: "+m_cst_name);
-    row(3,"IPv4: "+m_cst_ip);
-    row(4,m_cst_mode==0?"Players: "+std::to_string(m_cst_slots):"Players: server");
-    if(m_cst_edit>=1&&m_cst_edit<=3){
-        std::string* value=m_cst_edit==1?&m_cst_campaign:m_cst_edit==2?&m_cst_name:&m_cst_ip;
-        row(static_cast<size_t>(m_cst_edit),std::string("Edit: ")+*value+"_");
+    for(std::size_t i=0;i<m_cst_rows.size()&&i<m_cst_buttons.size();++i){
+        const auto r=m_cst_rows[i];std::string label;
+        switch(r.action){
+        case CstAction::Create:label="Create campaign";break;
+        case CstAction::Continue:label="Continue campaign";break;
+        case CstAction::Join:label="Join by IP";break;
+        case CstAction::Campaign:label="Campaign: "+m_cst_campaign;break;
+        case CstAction::Name:label="Player: "+(m_cst_page==CstPageId::Join?m_cst_guest_name:m_cst_name);break;
+        case CstAction::Address:label="IPv4: "+m_cst_ip;break;
+        case CstAction::Slots:label="Players: "+std::to_string(m_cst_slots)+"  [- / +]";break;
+        case CstAction::BrowseCampaigns:label="Choose saved campaign";break;
+        case CstAction::BrowseServers:label="Saved servers";break;
+        case CstAction::SaveServer:
+            label=std::find(m_cst_saved.begin(),m_cst_saved.end(),m_cst_ip)!=m_cst_saved.end()?
+                (m_cst_ip=="127.0.0.1"?"Local server (saved)":"Remove saved IP"):"Save this IP";break;
+        case CstAction::Check:label=m_cst_status.empty()?(m_cst_page==CstPageId::Join?"Check connection":"Check campaign"):m_cst_status;break;
+        case CstAction::Start:label=m_cst_check?"Checking...":m_cst_page==CstPageId::Join?"Join server":m_cst_page==CstPageId::Continue?"Continue":"Create & play";break;
+        case CstAction::Entry:label=r.index<m_cst_entries.size()?m_cst_entries[r.index]:"Unavailable";break;
+        case CstAction::Previous:label="Previous page";break;
+        case CstAction::Next:label="Next page";break;
+        case CstAction::Back:
+            label=m_cst_entries.empty()&&(m_cst_page==CstPageId::Campaigns||m_cst_page==CstPageId::Servers)?
+                "No entries - Back":"Back";break;
+        }
+        if(m_cst_edit>=0&&static_cast<std::size_t>(m_cst_edit)==i){
+            auto value=CstField();
+            if(m_cst_editor.all)label="["+value+"]";
+            else{value.insert((std::min)(m_cst_editor.cursor,value.size()),"|");label=value;}
+        }
+        m_cst_buttons[i]->SetText(label.c_str());
     }
-    row(5,m_cst_status.empty()?"Check connection / campaign":m_cst_status);
-    row(6,m_cst_check?"Checking...":"Start");
-    row(7,"Back");
+}
+void CUIMMShniaga::CstPage(CstPageId page){
+    m_cst_page=page;m_cst_edit=-1;m_cst_status.clear();m_cst_start=false;
+    if(page!=CstPageId::Campaigns&&page!=CstPageId::Servers){m_cst_entries.clear();m_cst_offset=0;}
+    m_cst_rows=cst_native::rows(page,m_cst_entries.size(),m_cst_offset);
+    m_page=epi_cst;m_view->Clear();
+    for(std::size_t i=0;i<m_cst_rows.size();++i)m_view->AddWindow(m_cst_buttons[i],false);
+    CstLabels();m_selected=nullptr;m_selected_btn=-1;
+    if(!m_cst_rows.empty())SelectBtn(0);
 }
 void CUIMMShniaga::CstShow(){
-    if(g_pGameLevel||GEnv.isDedicatedServer||m_cst_buttons.empty())return;
-    m_cst_edit=-1;m_cst_status.clear();
-    m_page=epi_cst;
-    m_view->Clear();
-    for(auto* row:m_cst_buttons)m_view->AddWindow(row,false);
-    CstLabels();m_selected=nullptr;m_selected_btn=-1;
-    SelectBtn(0);
+    if(g_pGameLevel||GEnv.isDedicatedServer||m_cst_buttons.size()!=8)return;
+    try{cst_native_servers(m_cst_saved);}catch(...){m_cst_saved={"127.0.0.1"};}
+    CstPage(CstPageId::Home);
+}
+void CUIMMShniaga::CstBack(){
+    m_cst_start=false;m_cst_abandoned=true;
+    switch(m_cst_page){
+    case CstPageId::Home:ShowMain();break;
+    case CstPageId::Campaigns:CstPage(CstPageId::Continue);break;
+    case CstPageId::Servers:CstPage(m_cst_browser_return);break;
+    default:CstPage(CstPageId::Home);break;
+    }
 }
 std::string CUIMMShniaga::CstArgs() const{
-    auto token=[](const std::string& s){return !s.empty()&&s.size()<=48&&s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")==std::string::npos;};
-    if(!token(m_cst_ip)||!token(m_cst_campaign)||!token(m_cst_name))return {};
-    return std::to_string(m_cst_mode)+" "+m_cst_ip+" "+m_cst_name+" "+m_cst_campaign+" "+std::to_string(m_cst_slots);
+    const bool join=m_cst_page==CstPageId::Join,resume=m_cst_page==CstPageId::Continue;
+    if(!join&&!resume&&m_cst_page!=CstPageId::Create)return {};
+    const auto& name=join?m_cst_guest_name:m_cst_name;
+    if(!cst_native::ipv4(m_cst_ip)||(!resume&&!cst_native::name_ok(name))||
+       (!join&&!cst_native::campaign_ok(m_cst_campaign)))return {};
+    return std::string(join?"2":resume?"1":"0")+" "+m_cst_ip+" "+(resume?"Host":name)+" "+
+        (join?"story_01":m_cst_campaign)+" "+std::to_string(m_cst_slots);
 }
 void CUIMMShniaga::CstClick(){
+    if(m_cst_edit>=0){m_cst_edit=-1;m_cst_status.clear();CstLabels();return;}
+    if(m_selected_btn<0||static_cast<std::size_t>(m_selected_btn)>=m_cst_rows.size())return;
+    const auto r=m_cst_rows[m_selected_btn];
+    if(r.action==CstAction::Back){CstBack();return;}
     if(m_cst_check)return;
-    if(m_cst_edit>=0){m_cst_edit=-1;CstLabels();return;}
-    const int row=m_selected_btn;
-    if(row==7){ShowMain();return;}
-    if(row==0){m_cst_mode=(m_cst_mode+1)%3;m_cst_name=m_cst_mode==2?"Guest":"Host";m_cst_status.clear();}
-    else if((row==1&&m_cst_mode!=2)||(row==2&&m_cst_mode!=1)||row==3){
-        m_cst_edit=row;m_cst_backup=row==1?m_cst_campaign:row==2?m_cst_name:m_cst_ip;
-        m_cst_status="Type ASCII - Enter / Esc";
-    }else if(row==4&&m_cst_mode==0){m_cst_slots=m_cst_slots%4+1;m_cst_status.clear();}
-    else if(row==5||row==6){
+    switch(r.action){
+    case CstAction::Create:CstPage(CstPageId::Create);return;
+    case CstAction::Continue:CstPage(CstPageId::Continue);return;
+    case CstAction::Join:CstPage(CstPageId::Join);return;
+    case CstAction::Campaign:case CstAction::Name:case CstAction::Address:
+        m_cst_edit=m_selected_btn;m_cst_field=r.action;m_cst_backup=CstField();m_cst_editor.begin(CstField());
+        m_cst_status="Type / paste; Enter or Esc";break;
+    case CstAction::Slots:m_cst_slots=m_cst_slots%4+1;m_cst_status.clear();break;
+    case CstAction::BrowseCampaigns:
+        try{m_cst_entries=cst_native_campaigns();}catch(...){m_cst_entries.clear();}
+        m_cst_offset=0;CstPage(CstPageId::Campaigns);return;
+    case CstAction::BrowseServers:
+        m_cst_browser_return=m_cst_page;
+        try{cst_native_servers(m_cst_saved);}catch(...){m_cst_saved={"127.0.0.1"};}
+        m_cst_entries=m_cst_saved;m_cst_offset=0;CstPage(CstPageId::Servers);return;
+    case CstAction::SaveServer:{
+        if(!cst_native::ipv4(m_cst_ip)){m_cst_status="Invalid IPv4 address";break;}
+        if(m_cst_ip=="127.0.0.1"){m_cst_status="Local server is always saved";break;}
+        try{
+            std::vector<std::string> saved;
+            if(!cst_native_servers(saved)){m_cst_status="Cannot read server list";break;}
+            const auto it=std::find(saved.begin(),saved.end(),m_cst_ip);const bool remove=it!=saved.end();
+            if(remove)saved.erase(it);
+            else{if(saved.size()>=8){m_cst_status="Saved server list full (8)";break;}saved.push_back(m_cst_ip);}
+            if(!cst_native_save_servers(saved)){m_cst_status="Cannot save server list";break;}
+            m_cst_saved=std::move(saved);m_cst_status=remove?"Address removed":"Address saved";
+        }catch(...){m_cst_status="Cannot save server list";}
+        break;}
+    case CstAction::Entry:
+        if(r.index>=m_cst_entries.size())return;
+        if(m_cst_page==CstPageId::Campaigns){m_cst_campaign=m_cst_entries[r.index];CstPage(CstPageId::Continue);}
+        else{m_cst_ip=m_cst_entries[r.index];CstPage(CstPageId::Join);}
+        return;
+    case CstAction::Previous:if(m_cst_offset)--m_cst_offset;CstPage(m_cst_page);return;
+    case CstAction::Next:if(m_cst_offset<cst_native::last_page(m_cst_entries.size()))++m_cst_offset;CstPage(m_cst_page);return;
+    case CstAction::Check:case CstAction::Start:{
         const auto args=CstArgs();
-        if(args.empty()){m_cst_status="Invalid input";CstLabels();return;}
-        m_cst_start=row==6;
+        if(args.empty()){m_cst_status="Check campaign, name and IPv4";break;}
+        m_cst_start=r.action==CstAction::Start;m_cst_abandoned=false;
         m_cst_check=cst_native_process("--native-check "+args);
-        m_cst_status=m_cst_check?"Checking...":"Missing or failed CST helper";
+        m_cst_status=m_cst_check?"Checking...":"Missing or failed CST helper";break;}
+    default:break;
     }
     CstLabels();
 }
 bool CUIMMShniaga::CstKey(int dik,EUIMessages action){
-    if(m_page!=epi_cst||m_cst_edit<0)return false;
+    if(m_page!=epi_cst)return false;
+    if(m_cst_edit<0){
+        if(action==WINDOW_KEY_PRESSED&&dik==SDL_SCANCODE_ESCAPE){CstBack();return true;}
+        if(action==WINDOW_KEY_PRESSED&&(dik==SDL_SCANCODE_LEFT||dik==SDL_SCANCODE_RIGHT)&&!m_cst_check&&
+           m_selected_btn>=0&&static_cast<std::size_t>(m_selected_btn)<m_cst_rows.size()&&m_cst_rows[m_selected_btn].action==CstAction::Slots){
+            m_cst_slots=dik==SDL_SCANCODE_RIGHT?m_cst_slots%4+1:(m_cst_slots==1?4:m_cst_slots-1);
+            m_cst_status.clear();CstLabels();return true;
+        }
+        return false;
+    }
     if(action!=WINDOW_KEY_PRESSED)return true;
-    auto& value=m_cst_edit==1?m_cst_campaign:m_cst_edit==2?m_cst_name:m_cst_ip;
+    auto& value=CstField();auto& e=m_cst_editor;
+    const bool ctrl=pInput&&(pInput->iGetAsyncKeyState(SDL_SCANCODE_LCTRL)||pInput->iGetAsyncKeyState(SDL_SCANCODE_RCTRL));
     if(dik==SDL_SCANCODE_ESCAPE){value=m_cst_backup;m_cst_edit=-1;m_cst_status.clear();}
     else if(dik==SDL_SCANCODE_RETURN||dik==SDL_SCANCODE_KP_ENTER){m_cst_edit=-1;m_cst_status.clear();}
-    else if(dik==SDL_SCANCODE_BACKSPACE){if(!value.empty())value.pop_back();}
-    else if(dik==SDL_SCANCODE_DELETE)value.clear();
-    else{
-        const char c=cst_native_key(dik);
-        const size_t limit=m_cst_edit==3?15:m_cst_edit==1?32:48;
-        if(c&&value.size()<limit&&(m_cst_edit==3?(c=='.'||(c>='0'&&c<='9')):c!='.'))value+=c;
+    else if(ctrl&&dik==SDL_SCANCODE_A)e.begin(value);
+    else if(ctrl&&dik==SDL_SCANCODE_V)e.insert(value,cst_native_paste(),m_cst_field);
+    else if(dik==SDL_SCANCODE_BACKSPACE)e.backspace(value);
+    else if(dik==SDL_SCANCODE_DELETE)e.remove(value);
+    else if(dik==SDL_SCANCODE_LEFT)e.left();
+    else if(dik==SDL_SCANCODE_RIGHT)e.right(value);
+    else if(dik==SDL_SCANCODE_HOME){e.cursor=0;e.all=false;}
+    else if(dik==SDL_SCANCODE_END){e.cursor=value.size();e.all=false;}
+    else if(!ctrl){
+        char c=cst_native_key(dik);
+        if(c>='a'&&c<='z'&&pInput&&(pInput->iGetAsyncKeyState(SDL_SCANCODE_LSHIFT)||pInput->iGetAsyncKeyState(SDL_SCANCODE_RSHIFT)))c=static_cast<char>(c-'a'+'A');
+        if(c)e.insert(value,std::string(1,c),m_cst_field);
     }
     CstLabels();return true;
 }
 void CUIMMShniaga::CstPoll(){
     if(!m_cst_check||WaitForSingleObject(m_cst_check,0)!=WAIT_OBJECT_0)return;
     DWORD code=1;GetExitCodeProcess(m_cst_check,&code);CloseHandle(m_cst_check);m_cst_check=nullptr;
+    if(m_cst_abandoned||m_page!=epi_cst){m_cst_start=false;CstLabels();return;}
     m_cst_status=cst_native_error(code);
-    if(!code&&m_cst_start&&m_page==epi_cst){
+    if(!code&&m_cst_start){
         const auto args=CstArgs();
         auto launch=args.empty()?nullptr:cst_native_process("--native-launch "+std::to_string(GetCurrentProcessId())+" "+args);
         if(launch){CloseHandle(launch);m_cst_status="Restarting in cooperative mode";CstLabels();Console->Execute("quit");return;}
