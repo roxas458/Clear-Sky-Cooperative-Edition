@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parent.parent
 workflow = (root / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
 overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
 expected = [103,104,110,120,130,140,150,151,155,160,161,162,163,164,165,166,167,168,
-            170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420,421,430,440,450,460,470,480,490,500,501,502,503,600,601,610,620,630,640,641,642,643,644,645,646]
+            170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420,421,430,440,450,460,470,480,490,500,501,502,503,600,601,610,620,630,640,641,642,643,644,645,646,647]
 assert overlays == [f"ci/cst{n}.py" for n in expected], "Unexpected overlay chain"
 for path in sorted((root / "ci").glob("*.py")):
     ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.64.6",
-        "src/server.cpp": "Clear Sky Together 0.64.6",
-        "src/cst_gui.cpp": "0.64.6",
-        "src/cst_launcher.cpp": "0.64.6",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.64.6] frame hook active:",
-        "ci-runtime/CST_0.64.6_README.txt": "0.64.6",
+        "CMakeLists.txt": "VERSION 0.64.7",
+        "src/server.cpp": "Clear Sky Together 0.64.7",
+        "src/cst_gui.cpp": "0.64.7",
+        "src/cst_launcher.cpp": "0.64.7",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.64.7] frame hook active:",
+        "ci-runtime/CST_0.64.7_README.txt": "0.64.7",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -36,6 +36,8 @@ if "--generated" in sys.argv:
     assert "lab_connection.request(line)" in server, "Missing replication lab handler"
     assert 'op=="ALIFESHARED"' in server and 'op=="ALIFEPAGE"' in server, "Missing shared A-Life view"
     assert 'op=="SQUADINFO"' in server and 'op=="SQUADMEMBERS"' in server, "Missing shared squad view"
+    assert 'op=="OBJECTRESERVE"' in server and 'op=="OBJECTCANCEL"' in server, "Missing object reservation protocol"
+    assert "effect_gate.accept(snapshot)" in (root / "upstream/src/xrGame/cst_dynamic_world_hook.inc").read_text(encoding="utf-8"), "Missing effective weather FX guard"
     assert "environment_gate.accept(" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing environment confirmation"
     assert "m_cst_native_npc=true" in (root / "upstream/src/xrGame/ui/UIMMShniaga.h").read_text(encoding="utf-8"), "Missing default NPC sync"
     assert "npc_bindings.update(" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing NPC binding gate"
@@ -51,7 +53,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.64.6"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.64.7"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"

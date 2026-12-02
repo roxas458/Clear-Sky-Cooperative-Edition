@@ -3,6 +3,7 @@
 // No remote spawn, deletion, teleport or script mutations are authorized here.
 #include "cst_zone_census.hpp"
 #include "cst_dynamic_world.hpp"
+#include "cst_object_reservation.hpp"
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -411,13 +412,15 @@ public:
 class DynamicStore : public cst_dynamic::Store {
 public:
     Stream registry{"D",cst_dynamic::limit,4};
-    void clear(){registry.clear();cst_dynamic::Store::clear();}
+    cst_objects::Reservations reservations;
+    void clear(){reservations.clear();registry.clear();cst_dynamic::Store::clear();}
     std::string submit(unsigned id,unsigned host,const std::string& map,std::istream& in){
         const auto result=cst_dynamic::Store::submit(id,host,map,in);
         if(result=="OK DYNPUT"){
             std::vector<Observation> rows;rows.reserve(current.rows.size());
             for(const auto& r:current.rows)rows.push_back(from(r,current.map));
             registry.ingest(owner,current.map,0,0,current.complete,rows,at);
+            reservations.observe(owner,revision,current,at);
         }
         return result;
     }

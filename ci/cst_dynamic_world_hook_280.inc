@@ -4,6 +4,7 @@ WorldSubmit dynamic_submit=nullptr;
 Status dynamic_read=nullptr;
 cst_dynamic::Snapshot dynamic_view;
 cst_dynamic::Report dynamic_report;
+cst_environment::EffectGate effect_gate;
 std::chrono::steady_clock::time_point next_dynamic{};
 std::string dynamic_hud;
 bool dynamic_fx=false; // visual WFX is opt-in until campaign scripts are tested
@@ -11,7 +12,7 @@ uint64_t dynamic_seen_fx=0;
 unsigned dynamic_fx_host=0;
 void reset_dynamic_view(){
     dynamic_view={};dynamic_report={};dynamic_hud.clear();next_dynamic={};
-    dynamic_seen_fx=0;dynamic_fx_host=0;
+    dynamic_seen_fx=0;dynamic_fx_host=0;effect_gate.clear();
 }
 bool dynamic_row(CLevel& level,IGameObject* object,cst_dynamic::Row& row){
     auto* game=smart_cast<CGameObject*>(object);
@@ -165,11 +166,11 @@ void dynamic_frame(CLevel& level,CActor& actor,const char* map,std::chrono::stea
     cst_dynamic::Snapshot snapshot;
     if(dynamic_read(buffer.data(),static_cast<unsigned>(buffer.size()))<=0||
        !cst_dynamic::parse(buffer.data(),snapshot)||!snapshot.host||snapshot.world.map!=map){
-        dynamic_view={};dynamic_report={};dynamic_hud=" | Dynamic: waiting";return;
+        dynamic_view={};dynamic_report={};effect_gate.clear();dynamic_hud=" | Dynamic: waiting";return;
     }
     dynamic_report=cst_dynamic::compare(local,snapshot.world);
     if(role==1&&snapshot.revision!=dynamic_view.revision){
-        dynamic_apply_fx(snapshot,local);
+        if(effect_gate.accept(snapshot))dynamic_apply_fx(snapshot,local);
         const auto corrected=dynamic_apply_doors(level,actor,local,snapshot);
         if(corrected)Msg("[CST Dynamic] Applied %u confirmed paused door poses",corrected);
     }
@@ -177,6 +178,11 @@ void dynamic_frame(CLevel& level,CActor& actor,const char* map,std::chrono::stea
     dynamic_hud=" | World "+std::to_string(snapshot.world.rows.size())+" objects / "+
         std::to_string(r.different)+" differ";
     if(!r.complete)dynamic_hud+=" partial";
+    const auto zones=cst_environment::compare_zones(local,snapshot.world);
+    dynamic_hud+=" | zones "+std::to_string(zones.matched)+"/"+std::to_string(zones.observed)+
+        " differ "+std::to_string(zones.different)+" uncertain "+std::to_string(zones.ambiguous+zones.unmatched);
+    dynamic_hud+=" | items "+std::to_string(r.ground)+" artefacts "+std::to_string(r.artefacts)+
+        " boxes "+std::to_string(r.boxes)+" unknown contents "+std::to_string(r.unknown_boxes);
     if(snapshot.world.effect!="-")dynamic_hud+=" | Weather FX: "+snapshot.world.effect;
     dynamic_view=std::move(snapshot);
 }
