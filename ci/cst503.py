@@ -21,7 +21,7 @@ edit(server,'#include "cst_party.hpp"','#include "cst_party.hpp"\n#include "cst_
 edit(server,'    cst_revision::Campaign campaign_revision;','    cst_revision::Campaign campaign_revision;\n    cst_lobby::Room lobby;')
 edit(server,'        return "OK JOIN "+std::to_string(id)+" "+std::to_string(world.host);',
     '        world.lobby.invalidate();\n        return "OK JOIN "+std::to_string(id)+" "+std::to_string(world.host);')
-edit(server,'world.players.erase(id);','world.lobby.invalidate(); world.players.erase(id);')
+edit(server,'world.players.erase(id);','if(id)world.lobby.invalidate(); world.players.erase(id);')
 edit(server,'if(op=="HIDE" && end(in)) {','if(op=="HIDE" && end(in)) { world.lobby.invalidate();')
 edit(server,'    if(op=="PARTYREAD" && end(in))return party_line(id);',
     '''    if(op=="LOBBYREAD"||op=="LOBBYREADY"||op=="LOBBYSTART"||op=="LOBBYREOPEN"){
@@ -82,8 +82,8 @@ with bridge.open("a",encoding="utf-8") as f:f.write("\n"+Path("ci/cst_lobby_api.
 # Keep existing F9 tabs and key bindings. Add Lobby before Display.
 for dst in (Path("src"),root):
     ui=dst/"cst_native_ui.hpp"
-    edit(ui,"Network, Display, Count","Network, Lobby, Display, Count")
-    edit(ui,"None, Ready, Unready, Fetch, CampaignGuard","None, Ready, Unready, Fetch, CampaignGuard, LobbyReady, LobbyUnready, LobbyStart, LobbyReopen")
+    edit(ui,"Network, Supplies, Display, Count","Network, Supplies, Lobby, Display, Count")
+    edit(ui,"None, Ready, Unready, Fetch, CampaignGuard, TeamSignal","None, Ready, Unready, Fetch, CampaignGuard, TeamSignal, LobbyReady, LobbyUnready, LobbyStart, LobbyReopen")
     edit(ui,"if(page==Page::Campaign&&usable(c)&&c.self==c.host)action=Action::CampaignGuard;",
         '''if(page==Page::Campaign&&usable(c)&&c.self==c.host)action=Action::CampaignGuard;
             else if(page==Page::Lobby&&usable(c)&&c.self==c.host)action=Action::LobbyReopen;''')

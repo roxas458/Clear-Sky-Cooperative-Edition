@@ -1,0 +1,37 @@
+"""Named-campaign control plane: no native actor or gameplay JOIN."""
+import pathlib,socket,subprocess,sys,tempfile
+from contextlib import ExitStack
+from server_ready import wait_ready
+exe=str(pathlib.Path(sys.argv[1]).resolve())
+with tempfile.TemporaryDirectory() as root:
+    with socket.socket() as reserve:
+        reserve.bind(("127.0.0.1",0));port=reserve.getsockname()[1]
+    p=subprocess.Popen([exe,"127.0.0.1",str(port),"Host","--campaign","pre_test","2"],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        wait_ready(p,port)
+        with ExitStack() as stack:
+            def peer():
+                s=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=5))
+                f=stack.enter_context(s.makefile("rwb"))
+                def cmd(line):
+                    f.write((line+"\n").encode("ascii"));f.flush()
+                    return f.readline().decode().strip()
+                return cmd
+            h,g,x=peer(),peer(),peer()
+            assert g("PREJOIN Guest").startswith("PRELOBBY 1 ")
+            assert x("PREJOIN Other")=="ERR pre_full"
+            assert h("PREJOIN Host").startswith("PRELOBBY 1 ")
+            assert x("SERVERINFO 1").split()[7:9]==["0","2"]
+            def rev(c):return c("PREREAD").split()[2]
+            assert g("PRESTART "+rev(g))=="ERR host_only"
+            assert h("PRESTART "+rev(h))=="ERR pre_not_ready"
+            assert h("PREREADY "+rev(h)+" 1").startswith("PRELOBBY ")
+            assert g("PREREADY "+rev(g)+" 1").startswith("PRELOBBY ")
+            assert h("PRESTART "+rev(h)).split()[5]=="1"
+            assert h("PREENTER "+rev(h)).split()[-1]=="1"
+            assert g("PREENTER "+rev(g)).startswith("PRELOBBY ")
+            assert h("JOIN Host")=="ERR pre_connection"
+    finally:
+        if p.poll() is None:p.kill()
+        p.wait(timeout=5)
+print("PASS named pre-session without gameplay JOIN")
