@@ -3,6 +3,19 @@
 #include <iostream>
 using namespace cst_pre;
 int main(){
+    // Exercise the real control-plane rate gate with a deterministic clock.
+    // The wire scenario is paced separately, so the protection stays enabled.
+    {
+        Room rate_room;
+        Connection connection(rate_room);
+        const auto start=connection.window;
+        for(unsigned i=0;i<12;++i)assert(connection.allow(start));
+        assert(!connection.allow(start));
+        assert(!connection.allow(start+std::chrono::milliseconds(999)));
+        assert(connection.allow(start+std::chrono::seconds(1)));
+        for(unsigned i=1;i<12;++i)assert(connection.allow(start+std::chrono::seconds(1)));
+        assert(!connection.allow(start+std::chrono::seconds(1)));
+    }
     Room r;r.configure("Host",2);unsigned h=0,g=0,x=0;View v;
     const auto now=Clock::now();
     assert(decode(r.join(g,"Guest",now),v)&&v.host==0);
