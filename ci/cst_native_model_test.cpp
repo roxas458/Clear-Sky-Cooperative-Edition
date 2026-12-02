@@ -4,18 +4,19 @@
 using namespace cst_native;
 int main(){
     assert(rows(Page::Home).size()==5);
-    assert(rows(Page::Create).size()==7&&rows(Page::Join).size()==7);
+    assert(rows(Page::Create).size()==7&&rows(Page::Join).size()==8);
     assert(rows(Page::Continue)[0].action==Action::BrowseCampaigns);
+    assert(rows(Page::Join)[4].action==Action::NpcSync);
     assert(rows(Page::Campaigns,0).size()==1);
     auto r=rows(Page::Servers,16,2);assert(r.size()==8&&r[0].index==8&&r[3].index==11);
     r=rows(Page::Servers,16,100);assert(r.size()==7&&r[0].index==12&&r[4].action==Action::Previous);
     assert(rows(Page::ServerDetails).size()==8);
-    ServerRow v;
-    assert(decode_probe("PROBE 127.0.0.1 0 42 SERVERINFO 1 0.50.2 story_01 Host marsh host_relay 1 4 0 ok",v)&&v.ms==42&&v.map=="marsh"&&v.players==1);
-    assert(decode_probe("PROBE 127.0.0.1 5 0",v)&&v.code==5&&v.slots==0);
-    assert(!decode_probe("PROBE 127.0.0.1 0 42 SERVERINFO 1 0.50.2 story_01 Host marsh host_relay 4 4 0 ok",v));
-    assert(!decode_probe("PROBE 127.0.0.1 5 0 extra",v));
-    assert(!decode_probe("PROBE 999.0.0.1 5 0",v));
+    ServerRow probe;
+    assert(decode_probe("PROBE 127.0.0.1 0 42 SERVERINFO 1 0.50.2 story_01 Host marsh host_relay 1 4 0 ok",probe)&&probe.ms==42&&probe.map=="marsh"&&probe.players==1);
+    assert(decode_probe("PROBE 127.0.0.1 5 0",probe)&&probe.code==5&&probe.slots==0);
+    assert(!decode_probe("PROBE 127.0.0.1 0 42 SERVERINFO 1 0.50.2 story_01 Host marsh host_relay 4 4 0 ok",probe));
+    assert(!decode_probe("PROBE 127.0.0.1 5 0 extra",probe));
+    assert(!decode_probe("PROBE 999.0.0.1 5 0",probe));
     assert(ipv4("127.0.0.1")&&ipv4("192.168.1.10"));
     for(auto s:{"0.0.0.0","255.255.255.255","1.2.3.4.","01.2.3.4","256.1.1.1","1.2.3","1..2.3"})assert(!ipv4(s));
     assert(campaign_ok("story_01")&&!campaign_ok("_story")&&!campaign_ok("Story")&&!campaign_ok("../bad"));

@@ -49,12 +49,14 @@ static HANDLE pre_spawn(const wchar_t* binary,const std::wstring& args){
     CloseHandle(pi.hThread);return pi.hProcess;
 }
 static int native_room(int argc,wchar_t** argv){
-    if(argc!=8)return 2;
+    if(argc!=8&&argc!=9)return 2;
     const auto pid=ascii(argv[2]),mode_text=ascii(argv[3]),ip=ascii(argv[4]);
     auto name=ascii(argv[5]);const auto id=ascii(argv[6]);unsigned count=0;uint64_t parent_id=0;
     if(!cst_pre::number(pid,parent_id)||!parent_id||parent_id>0xffffffffULL||
        (mode_text!="0"&&mode_text!="1"&&mode_text!="2")||!cst_catalog::slot_count(ascii(argv[7]),count))return 2;
     const auto m=static_cast<Mode>(mode_text[0]-'0');
+    const bool native_npc=argc==9;
+    if(native_npc&&(m!=Mode::Join||std::wstring(argv[8])!=L"--native-npc"))return 2;
     HANDLE old=OpenProcess(SYNCHRONIZE,FALSE,static_cast<DWORD>(parent_id));if(!old)return 2;
     struct Close{HANDLE h;~Close(){if(h)CloseHandle(h);}} parent_guard{old};
     if(m==Mode::Resume){
@@ -65,6 +67,7 @@ static int native_room(int argc,wchar_t** argv){
        !fs::is_regular_file(root/L"bin"/L"cst_launcher.exe")||!fs::is_regular_file(root/L"bin"/L"cst_bridge.dll")||
        (m!=Mode::Join&&!fs::is_regular_file(root/L"bin"/L"cst_server.exe"))){pre_output("ERR missing_game_files");return 10;}
     cst_coop_menu::Plan p;if(!cst_coop_menu::plan(m,ip,name,id,count,p)){pre_output("ERR invalid_setup");return 2;}
+    if(native_npc)p.worker+=" --native-npc";
     auto info=cst_browser::query(ip);
     if(m!=Mode::Join){
         auto matches=[&](){return info.reachable&&info.info.compatible()&&info.info.disk=="ok"&&info.info.campaign==id&&info.info.host==name&&info.info.players==0;};
