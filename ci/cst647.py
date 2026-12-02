@@ -31,12 +31,14 @@ edit(server,'    if(op=="DYNREAD" && end(in))',
     }
     if(op=="DYNREAD" && end(in))''')
 # Revoke the player's provisional lease when the native scope is lost.
-edit(server,'if(op=="HIDE" && end(in)) { world.stash.scope_changed();',
-    'if(op=="HIDE" && end(in)) { world.dynamic_world.reservations.leave(id); world.stash.scope_changed();')
-edit(server,'if(p.level!=level) {if(!p.level.empty())world.stash.scope_changed();',
-    'if(p.level!=level) {world.dynamic_world.reservations.leave(id);if(!p.level.empty())world.stash.scope_changed();')
-edit(server,'if(id){world.stash.leave(id);world.travel.leave(id);world.inventory.leave(id);',
-    'if(id){world.dynamic_world.reservations.leave(id);world.stash.leave(id);world.travel.leave(id);world.inventory.leave(id);')
+# Match the stable lifecycle entry points, not the intervening cleanup calls
+# added by the teamplay, actor registry and lobby overlays.
+edit(server,'if(op=="HIDE" && end(in)) {',
+    'if(op=="HIDE" && end(in)) { world.dynamic_world.reservations.leave(id);')
+edit(server,'if(p.level!=level) {',
+    'if(p.level!=level) {world.dynamic_world.reservations.leave(id);')
+edit(server,'world.stash.leave(id);',
+    'world.dynamic_world.reservations.leave(id);world.stash.leave(id);')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_object_reservation_test tests/object_reservation_test.cpp)\nadd_test(NAME shared_objects COMMAND cst_object_reservation_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.64.6"','version="0.64.7"')
