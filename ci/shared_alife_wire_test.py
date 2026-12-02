@@ -18,6 +18,7 @@ try:
             return cmd
         h=peer("Host");g=peer("Guest")
         assert h("POS marsh 0 0 0")=="OK POS"
+        assert g("POS marsh 0 0 0")=="OK POS"
         def scan(scope,where,online):
             return f"ZONEPUT {scope} 123 456 100 2 1 0 0 2 R npc stalker one {where} site team 0 7 1 {online} 1 0 0 R squad group team {where} - - 0 7 1 {online} 1 1 0"
         assert g(scan("marsh","marsh",1))=="ERR host_only"

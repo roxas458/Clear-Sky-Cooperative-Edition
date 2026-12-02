@@ -233,7 +233,7 @@ public:
             const auto& v=item.second;const auto& a=v.row;
             if(i++<offset)continue;if(n>=count)break;
             uint64_t squad_id=0;
-            if(v.visible&&npc(v)&&a.squad!="-"){
+            if(!duplicates&&v.visible&&npc(v)&&a.squad!="-"){
                 const auto found=groups.find(a.squad);
                 if(found!=groups.end()&&found->second.first==1){
                     const auto* group=found->second.second;
