@@ -89,6 +89,7 @@ class Room {
     std::set<unsigned> committed;
     struct Ticket {unsigned member;std::string name,token;Clock::time_point expires;};
     std::map<std::string,Ticket> tickets;
+    std::set<std::string> admitted;
     void advance(){if(++state.revision==0)state.revision=1;}
     void reset_ready(){state.released=false;released_at={};committed.clear();for(auto& m:state.members){m.ready=false;m.entered=false;}advance();}
     void remove_locked(unsigned id){
@@ -110,7 +111,7 @@ class Room {
 public:
     void configure(std::string host,unsigned slots){
         std::lock_guard<std::mutex> l(mutex);owner=std::move(host);state={};
-        state.slots=name_ok(owner)&&slots&&slots<=max_slots?slots:0;next=1;seen.clear();committed.clear();tickets.clear();released_at={};advance();
+        state.slots=name_ok(owner)&&slots&&slots<=max_slots?slots:0;next=1;seen.clear();committed.clear();tickets.clear();admitted.clear();released_at={};advance();
     }
     std::string join(unsigned& id,const std::string& name,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
@@ -120,6 +121,7 @@ public:
         for(const auto& m:state.members)if(canonical(m.name)==canonical(name))return "ERR pre_name";
         if(canonical(name)==canonical(owner)&&name!=owner)return "ERR pre_name";
         if(!next)return "ERR pre_id";
+        if(state.members.empty()&&tickets.empty())admitted.clear();
         state.members.push_back({next,name,false,false});id=next++;seen[id]=now;
         if(name==owner)state.host=id;
         reset_ready();return encode(view(id));
@@ -138,13 +140,21 @@ public:
             if(it==tickets.end()||it->second.name!=name||it->second.token!=token)return "ERR handoff_invalid";
             return {};
         }
+        // A previously admitted participant can reconnect using the existing
+        // access policy without competing for the other members' reservations.
+        if(admitted.count(name))return {};
         if(!tickets.empty()||!state.members.empty())return "ERR handoff_reserved";
         return {};
     }
     void consume(const std::string& name,const std::string& token){
         std::lock_guard<std::mutex> l(mutex);
         auto it=tickets.find(canonical(name));
-        if(it!=tickets.end()&&it->second.name==name&&it->second.token==token)tickets.erase(it);
+        if(it!=tickets.end()&&it->second.name==name&&it->second.token==token){
+            const auto member=it->second.member;
+            admitted.insert(name);tickets.erase(it);
+            // Retire the control identity even if its socket has not closed.
+            remove_locked(member);
+        }
     }
     std::string request(unsigned id,const std::string& line,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);

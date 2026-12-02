@@ -41,7 +41,7 @@ edit(server,'            }else if(access_verb=="JOIN"&&cst_access.enabled()){',
                    !cst_pre::name_ok(name)||!cst_pre::ticket_ok(token)||!cst_access.permits(verified_name,name))
                     reply="ERR handoff_invalid";
                 else{handoff_name=name;handoff_token=token;reply="OK HANDOFF";}
-            }else if(access_verb=="JOIN"){''')
+            }else if(access_verb=="JOIN"&&(cst_access.enabled()||!handoff_token.empty())){''')
 edit(server,'                    reply=process(id,line);\n                    if(id&&reply.rfind("OK JOIN ",0)==0)cst_access.enter(id,name);',
     '''                    if(!handoff_token.empty()&&handoff_name!=name)reply="ERR handoff_invalid";
                     else reply=process(id,line,handoff_token);

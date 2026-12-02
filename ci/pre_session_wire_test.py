@@ -48,6 +48,7 @@ with tempfile.TemporaryDirectory() as root:
             assert peer()("SERVERINFO 1").split()[7:9]==["2","2"]
             # Even after a real game JOIN, the control socket cannot become one.
             assert g("JOIN Guest")=="ERR pre_connection"
+            assert g("PREREAD")=="ERR pre_member"
     finally:
         if p.poll() is None:p.kill()
         p.wait(timeout=5)

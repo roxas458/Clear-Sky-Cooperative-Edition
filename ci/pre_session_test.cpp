@@ -68,6 +68,8 @@ int main(){
     assert(q.admission("Host",ticket,now).empty());
     q.consume("Host",ticket);
     assert(q.admission("Host",ticket,now)=="ERR handoff_invalid");
+    assert(q.admission("Host","",now).empty());
+    assert(q.admission("Other","",now)=="ERR handoff_reserved");
     assert(decode(q.request(qg,"PREREAD",now),v)&&v.released);
     assert(decode(issue(qg,"PREENTER"),v));
     assert(decode(issue(qg,"PRECOMMIT"),v));

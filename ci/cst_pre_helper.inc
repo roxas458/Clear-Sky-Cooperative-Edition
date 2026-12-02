@@ -143,9 +143,20 @@ static int native_room(int argc,wchar_t** argv){
                            !view.member(self)||!view.member(self)->entered){
                             link.exchange("PREABORT",reply);pre_output("ERR handoff_changed_retry");return 5;
                         }
-                        const auto committed_view=reply;
-                        std::string ticket;
-                        if(!link.exchange("PRETICKET "+std::to_string(view.revision),reply)||!cst_pre::decode_ticket(reply,ticket)){
+                        std::string ticket,committed_view=reply;
+                        // Ticket issuance is idempotent for a committed member.
+                        // A concurrent entrant may advance the shared revision.
+                        // Retry only that read/issue operation, never readiness/start.
+                        bool issued=false;
+                        for(unsigned attempt=0;attempt<3;++attempt){
+                            if(!link.exchange("PRETICKET "+std::to_string(view.revision),reply))break;
+                            if(cst_pre::decode_ticket(reply,ticket)){issued=true;break;}
+                            if(reply!="ERR pre_revision"||!link.exchange("PREREAD",reply)||
+                               !cst_pre::decode(reply,view)||view.self!=self||!view.released||
+                               !view.member(self)||!view.member(self)->entered)break;
+                            committed_view=reply;
+                        }
+                        if(!issued){
                             link.exchange("PREABORT",reply);pre_output("ERR handoff_ticket");return 5;
                         }
                         if(!pre_output(committed_view)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
