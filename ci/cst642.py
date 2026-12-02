@@ -48,12 +48,14 @@ edit(root/"alife_simulator_base.cpp",'    abstract->set_name_replace(s_name_repl
 mailbox=root/"cst_zone_mailbox.hpp"
 edit(mailbox,'    bool reconcile=false;','    bool reconcile=false,entities=false;')
 edit(mailbox,'bool enabled,const Snapshot& snap){','bool enabled,const Snapshot& snap,bool entity_enabled=false){')
-edit(mailbox,'if(role!=r||map!=m){','if(role!=r||map!=m||entities!=entity_enabled){')
+edit(mailbox,'if(role!=r||map!=m||reconcile!=enabled||remote.owner!=snap.owner||',
+    'if(role!=r||map!=m||reconcile!=enabled||entities!=entity_enabled||remote.owner!=snap.owner||')
 edit(mailbox,'role=r;map=m;reconcile=enabled;remote=snap;','role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;')
 edit(mailbox,'++generation;role=0;map.clear();','++generation;role=0;entities=false;map.clear();')
 edit(mailbox,'std::string map;Snapshot remote;};','std::string map;Snapshot remote;bool entities=false;};')
 edit(mailbox,'return {role,reconcile,generation,map,remote};','return {role,reconcile,generation,map,remote,entities};')
 edit(mailbox,'reconcile==r.reconcile&&Clock::now()','reconcile==r.reconcile&&entities==r.entities&&Clock::now()')
+edit(mailbox,'if(generation==r.gen&&role==r.role&&map==r.map){','if(generation==r.gen&&role==r.role&&map==r.map&&entities==r.entities){')
 zone=root/"cst_zone_engine.hpp"
 edit(zone,'#include "cst_zone_mailbox.hpp"','#include "cst_zone_mailbox.hpp"\n#include "cst_entity_replication.hpp"')
 edit(zone,'void cst_zone_update(CALifeUpdateManager& manager, const CALifeObjectRegistry& registry,const CALifeGraphRegistry& graph_registry)',
@@ -62,7 +64,7 @@ edit(zone,'void cst_zone_update(CALifeUpdateManager& manager, const CALifeObject
 edit(zone,'    unsigned corrected=0;\n    if(request.reconcile',
     '''    const unsigned entity_changes=cst_entity_update(manager,registry,request,census,rows);
     if(entity_changes){
-        tracker.clear();
+        tracker.clear();history.clear();
         cst_zone::mailbox.publish(request,{},entity_changes);
         return;
     }

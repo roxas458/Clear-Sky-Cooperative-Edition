@@ -26,8 +26,8 @@ follow=root/"cst_npc_follow.inc"
 edit(monster_h,"    bool cst_host_idle();","    bool cst_host_idle(bool managed=false);\n    void cst_clear_idle(){cst_idle_until=0;cst_idle_epoch=0;}")
 edit(monster_h,"    u32 cst_idle_until=0,cst_busy_until=0;","    u32 cst_idle_until=0,cst_busy_until=0;\n    u64 cst_idle_epoch=0;")
 edit(monster,'#include "restricted_object.h"','#include "restricted_object.h"\n#include "cst_ai_authority.hpp"')
-edit(monster,"void CCustomMonster::cst_clear_leases(){cst_idle_until=0;cst_busy_until=0;}",
-    "void CCustomMonster::cst_clear_leases(){cst_clear_idle();cst_busy_until=0;}")
+edit(monster,"    cst_idle_until=0;cst_busy_until=0;cst_pose_until=0;",
+    "    cst_clear_idle();cst_busy_until=0;cst_pose_until=0;")
 edit(monster,"    if(!cst_idle_until || s32(cst_idle_until-Device.dwTimeGlobal)<=0 ||",
     "    if(!cst_ai_authority::valid(cst_idle_epoch,cst_idle_until,Device.dwTimeGlobal) ||\n        (cst_idle_epoch&&(!cst_can_follow()||std::abs(movement().speed())>.15f)) ||")
 edit(monster,"bool CCustomMonster::cst_host_idle(){","bool CCustomMonster::cst_host_idle(bool managed){\n    if(managed&&!cst_can_follow())return false;")
@@ -35,7 +35,7 @@ edit(monster,"    cst_idle_until=Device.dwTimeGlobal+1250;",
     """    if(managed)movement().cst_cancel_follow();
     cst_idle_epoch=managed?cst_ai_authority::current():0;
     cst_idle_until=Device.dwTimeGlobal+1250;""")
-edit(move_h,"    void cst_expire_follow();","    void cst_expire_follow();\n    void cst_cancel_follow();")
+edit(move_h,"    bool cst_follow_active() const;","    bool cst_follow_active() const;\n    void cst_cancel_follow();")
 edit(move_h,"    u32 m_cst_vertex=u32(-1), m_cst_local_vertex=u32(-1), m_cst_until=0;",
     "    u32 m_cst_vertex=u32(-1), m_cst_local_vertex=u32(-1), m_cst_until=0;\n    u64 m_cst_epoch=0;")
 edit(follow,"bool CMovementManager::cst_follow(u32 vertex)",'#include "cst_ai_authority.hpp"\nbool CMovementManager::cst_follow(u32 vertex)')
@@ -48,6 +48,8 @@ edit(follow,"    if (s32(m_cst_until-Device.dwTimeGlobal)>0 && m_path_type==Move
 edit(follow,"    const bool restore = level_dest_vertex_id()==m_cst_vertex;",
     "    const bool restore = m_path_type==MovementManager::ePathTypeLevelPath && level_dest_vertex_id()==m_cst_vertex;")
 edit(follow,"    m_cst_vertex = u32(-1);","    m_cst_vertex = u32(-1);\n    m_cst_epoch = 0;")
+edit(root/"movement_manager.cpp",'return m_cst_vertex!=u32(-1)&&s32(m_cst_until-Device.dwTimeGlobal)>0&&m_path_type==ePathTypeLevelPath;',
+    'return m_cst_vertex!=u32(-1)&&cst_ai_authority::valid(m_cst_epoch,m_cst_until,Device.dwTimeGlobal)&&m_path_type==ePathTypeLevelPath;')
 with follow.open("a",encoding="utf-8") as f:
     f.write("""
 void CMovementManager::cst_cancel_follow()
