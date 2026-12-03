@@ -73,6 +73,15 @@ void CUIMMShniaga::CstRoomPoll(){
                     CstRoomStop();m_cst_room_message="Launch confirmation failed";CstLabels();return;
                 }
                 m_cst_room_phase=2;m_cst_room_sent=GetTickCount64();
+            }else if(line.rfind("TRANSFER ",0)==0&&m_cst_room_pending&&m_cst_room_phase==2){
+                const auto slash=line.find('/',9);
+                uint64_t received=0,total=0;
+                if(slash==std::string::npos||!cst_pre::number(line.substr(9,slash-9),received)||
+                   !cst_pre::number(line.substr(slash+1),total)||!total||total>16*1024*1024||received>total){
+                    CstRoomStop();m_cst_room_message="Invalid checkpoint progress";CstLabels();return;
+                }
+                m_cst_room_seen=m_cst_room_sent=GetTickCount64();
+                m_cst_room_message="Checkpoint: "+std::to_string(received*100/total)+"%";changed=true;
             }else if(line=="COMMIT_OK"&&m_cst_room_pending&&m_cst_room_phase==2&&m_cst_room_view.released&&
                      m_cst_room_view.member(m_cst_room_view.self)&&m_cst_room_view.member(m_cst_room_view.self)->entered){
                 m_cst_room_message="Profile ready - entering game";CstLabels();
