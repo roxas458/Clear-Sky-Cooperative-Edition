@@ -155,6 +155,22 @@ static int native_room(int argc,wchar_t** argv){
                         if(!issued){
                             link.exchange("PREABORT",reply);pre_output("ERR handoff_ticket");return 5;
                         }
+                        // Prepare the actual worker while the old game still owns its window.
+                        // It must hold the target profile lock before we authorize the quit.
+                        cst_transition::Gate stage;
+                        if(!stage.create()){
+                            link.exchange("PREABORT",reply);pre_output("ERR profile_preparation");return 5;
+                        }
+                        const auto secret=wide(ticket);
+                        const bool staged=SetEnvironmentVariableW(L"CST_NATIVE_STAGE",stage.name.c_str())!=FALSE;
+                        const bool transferred=staged&&SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",secret.c_str())!=FALSE;
+                        HANDLE game=transferred?cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker)):nullptr;
+                        SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",nullptr);
+                        SetEnvironmentVariableW(L"CST_NATIVE_STAGE",nullptr);
+                        Close game_guard{game};
+                        if(!game||!stage.prepared(game,old)||!running(game)){
+                            link.exchange("PREABORT",reply);pre_output("ERR profile_preparation");return 5;
+                        }
                         if(!pre_output(committed_view)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
                         const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
                         bool closed=false;
@@ -170,21 +186,14 @@ static int native_room(int argc,wchar_t** argv){
                             if(closed)MessageBoxW(nullptr,L"Cooperative handoff expired. Reopen the game and retry.",L"CST",MB_OK|MB_ICONERROR);
                             return 1;
                         }
-                        // Transfer the ticket only through the child environment.
-                        // Never put it in command line, log, roster or IPC output.
-                        const auto secret=wide(ticket);
-                        if(!SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",secret.c_str())){
+                        // Parent has exited and the server still confirms our committed seat.
+                        // Release only the worker already holding the correct profile.
+                        if(!running(game)||!stage.release()){
                             link.exchange("PREABORT",reply);
-                            MessageBoxW(nullptr,L"Cooperative ticket setup failed.",L"CST",MB_OK|MB_ICONERROR);return 1;
-                        }
-                        HANDLE game=cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker));
-                        SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",nullptr);
-                        if(!game){
-                            link.exchange("PREABORT",reply);
-                            MessageBoxW(nullptr,L"Cooperative launch failed. Check the game installation.",L"CST",MB_OK|MB_ICONERROR);return 1;
+                            MessageBoxW(nullptr,L"Cooperative launch failed. Check service logs.",L"CST",MB_OK|MB_ICONERROR);return 1;
                         }
                         closesocket(link.sock.value);link.sock.value=INVALID_SOCKET;
-                        CloseHandle(game);return 0;
+                        return 0;
                     }
                     if(!pre_output("ACK"))return 1;
                 }else if(!pre_output(reply.rfind("ERR ",0)==0?reply:"ERR pre_protocol"))return 1;
