@@ -68,6 +68,11 @@ if "--generated" in sys.argv:
     page = (root / "upstream/src/xrGame/ui/cst_native_page.inc").read_text(encoding="utf-8")
     assert "CstPageId::JoinSettings" in page and "CstAction::NpcSync" in page
     assert "CstAction::ConfirmStop" in page and "--native-stop" in page
+    assert "CstAction::ConfirmReturn" in page and "CST_NATIVE_RETURN_EVENT" in page
+    worker = (root / "src/cst_launcher.cpp").read_text(encoding="utf-8")
+    assert "supervised&&code==0&&WaitForSingleObject(return_event.value,0)" in worker
+    assert "CloseHandle(lock.value);lock.value=INVALID_HANDLE_VALUE;" in worker
+    assert "CST_NATIVE_TRANSITION" in handoff and "CST_NATIVE_RETURN_EVENT" in worker
     assert "world.players.empty()&&cst_pre_room.idle()" in server
     assert "local_service.approve();" in server and "local_service.refuse();" in server
     assert 'st->SetText("Cooperative");' in menu
