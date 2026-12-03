@@ -3,7 +3,7 @@
 struct CheckRequest {
     uint64_t generation=0;
     bool pending=false;
-    bool upload=false;
+    bool upload=false,first=false;
     std::filesystem::path path;
     std::string result="IDLE";
     void reset() {
@@ -14,7 +14,7 @@ struct CheckRequest {
 struct CheckTransfer {
     uint64_t generation=0, revision=0;
     size_t size=0, offset=0;
-    bool upload=false, active=false;
+    bool upload=false, first=false, active=false;
     std::string bytes;
     std::filesystem::path path;
 
@@ -33,7 +33,7 @@ struct CheckTransfer {
             if (!checkpoint.pending) { active=false; bytes.clear(); return true; }
             start=!active || generation!=checkpoint.generation;
             if (start) {
-                generation=checkpoint.generation; path=checkpoint.path; upload=checkpoint.upload;
+                generation=checkpoint.generation; path=checkpoint.path; upload=checkpoint.upload;first=checkpoint.first;
                 active=true; offset=size=0; bytes.clear();
             }
         }
@@ -58,7 +58,7 @@ struct CheckTransfer {
         } else {
             command="GET "+std::to_string(revision)+" "+std::to_string(offset);
         }
-        if (!exchange(fd,"CHECKPOINT "+command,reply)) return false;
+        if (!exchange(fd,std::string(first?"FIRSTCHECKPOINT ":"CHECKPOINT ")+command,reply)) return false;
         if (upload) {
             const std::string expected=start?"OK START":offset==size?"OK COMMIT":"OK PUT";
             if (reply!=expected) {finish("ERR rejected");return true;}
