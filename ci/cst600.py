@@ -80,7 +80,7 @@ edit(server,'        for(;;) {\n            Sock fd=accept(listener.fd,nullptr,n
             }
 #endif
             Sock fd=accept(listener.fd,nullptr,nullptr);''')
-edit(gui,'#include "cst_browser_win.hpp"','#include "cst_browser_win.hpp"\n#include "cst_pre_session.hpp"\n#include <cstdlib>')
+edit(gui,'#include "cst_browser_win.hpp"','#include "cst_browser_win.hpp"\n#include "cst_pre_session.hpp"\n#include "cst_local_service.hpp"\n#include <cstdlib>')
 edit(gui,'#include "cst_native_probe.inc"','#include "cst_native_probe.inc"\n#include "cst_pre_helper.inc"')
 edit(gui,'    if(argc>=2&&std::wstring(argv[1])==L"--native-probe"){',
     '''    if(argc==2&&std::wstring(argv[1])==L"--native-stop"){
