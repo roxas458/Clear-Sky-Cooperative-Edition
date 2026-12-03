@@ -18,6 +18,7 @@ constexpr unsigned max_slots=4;
 constexpr std::size_t capacity=1024;
 constexpr auto lease_duration=std::chrono::seconds(12);
 constexpr auto ticket_duration=std::chrono::seconds(120);
+constexpr auto first_wait_duration=std::chrono::minutes(10);
 inline bool ticket_ok(const std::string& s){
     return s.size()==64&&s.find_first_not_of("0123456789abcdef")==std::string::npos;
 }
@@ -87,7 +88,7 @@ class Room {
     Clock::time_point released_at{};
     std::map<unsigned,Clock::time_point> seen;
     std::set<unsigned> committed;
-    struct Ticket {unsigned member;std::string name,token;Clock::time_point expires;};
+    struct Ticket {unsigned member;std::string name,token;Clock::time_point expires;bool waiting=false,sealed=false;};
     std::map<std::string,Ticket> tickets;
     std::set<std::string> admitted;
     void advance(){if(++state.revision==0)state.revision=1;}
@@ -96,6 +97,9 @@ class Room {
         auto it=std::find_if(state.members.begin(),state.members.end(),[&](const auto& m){return m.id==id;});
         if(it==state.members.end())return;
         const bool handed_off=committed.erase(id)!=0;
+        auto reservation=tickets.find(canonical(it->name));
+        if(reservation!=tickets.end()&&reservation->second.member==id&&reservation->second.waiting&&!reservation->second.sealed)
+            tickets.erase(reservation);
         seen.erase(id);
         state.members.erase(it);if(state.host==id)state.host=0;
         if(state.members.empty()||!state.released||!handed_off)reset_ready();else advance();
@@ -141,7 +145,8 @@ public:
         std::lock_guard<std::mutex> l(mutex);expire(now);
         const auto it=tickets.find(canonical(name));
         if(!token.empty()){
-            if(it==tickets.end()||it->second.name!=name||it->second.token!=token)return "ERR handoff_invalid";
+            if(it==tickets.end()||it->second.name!=name||it->second.token!=token||
+               (it->second.waiting&&!it->second.sealed))return "ERR handoff_invalid";
             return {};
         }
         // A previously admitted participant can reconnect using the existing
@@ -150,12 +155,30 @@ public:
         if(!tickets.empty()||!state.members.empty())return "ERR handoff_reserved";
         return {};
     }
+    // Only an already committed guest on the original control connection may
+    // reserve a bounded first-start wait. Polls never extend the hard deadline.
+    bool wait_first(unsigned id,const std::string& name,const std::string& token,Clock::time_point now=Clock::now()){
+        std::lock_guard<std::mutex> l(mutex);expire(now);
+        auto t=tickets.find(canonical(name));const auto* member=state.member(id);
+        if(name==owner||!member||!state.released||!member->entered||!committed.count(id)||
+           t==tickets.end()||t->second.member!=id||t->second.name!=name||t->second.token!=token||
+           t->second.waiting)return false;
+        t->second.waiting=true;t->second.expires=now+first_wait_duration;
+        seen[id]=now;return true;
+    }
+    bool seal_first(unsigned id,const std::string& name,const std::string& token,Clock::time_point now=Clock::now()){
+        std::lock_guard<std::mutex> l(mutex);expire(now);
+        auto t=tickets.find(canonical(name));
+        if(!state.member(id)||t==tickets.end()||t->second.member!=id||t->second.name!=name||
+           t->second.token!=token||!t->second.waiting||t->second.sealed)return false;
+        t->second.sealed=true;t->second.expires=now+ticket_duration;seen[id]=now;return true;
+    }
     bool authorize_transfer(unsigned id,const std::string& name,const std::string& token,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
         const auto t=tickets.find(canonical(name));
         const auto* member=state.member(id);
-        if(!state.released||!member||!member->entered||!committed.count(id)||
-           t==tickets.end()||t->second.member!=id||t->second.name!=name||t->second.token!=token)return false;
+        if(!member||t==tickets.end()||t->second.member!=id||t->second.name!=name||t->second.token!=token)return false;
+        if(!t->second.waiting&&(!state.released||!member->entered||!committed.count(id)))return false;
         seen[id]=now;return true;
     }
     void consume(const std::string& name,const std::string& token){
