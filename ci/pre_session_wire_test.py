@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory() as root:
             assert h("PREPLAN "+gt[1])=="ERR campaign_plan"
             assert h("PREPLAN "+ht[1])=="BOOT1 pre_test 0 0 0"
             assert g("PREPLAN "+gt[1])=="BOOT1 pre_test 0 0 0"
+            assert g("PREGET "+gt[1]+" 1 0")=="ERR campaign_chunk"
             assert x("JOIN Host")=="ERR handoff_reserved"
             assert x("HANDOFF Host "+gt[1])=="OK HANDOFF"
             assert x("JOIN Host")=="ERR handoff_invalid"
