@@ -165,8 +165,26 @@ static int native_room(int argc,wchar_t** argv){
                         // A changed checkpoint must not silently change the launch.
                         cst_boot::Plan boot;
                         if(!link.exchange("PREPLAN "+ticket,reply)||!cst_boot::decode(reply,boot)||
-                           boot.campaign!=info.info.campaign||boot.revision!=info.info.checkpoint){
+                           boot.campaign!=info.info.campaign||(boot.revision!=info.info.checkpoint&&!(m==Mode::Join&&!info.info.checkpoint))){
                             link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
+                        }
+                        const bool waiting=m==Mode::Join&&!boot.revision;
+                        if(waiting){
+                            if(!link.exchange("PREWAIT "+ticket,reply)||reply!="OK WAIT"){
+                                link.exchange("PREABORT",reply);pre_output("ERR first_start_wait");return 5;
+                            }
+                            const auto deadline=std::chrono::steady_clock::now()+std::chrono::minutes(9);
+                            while(!boot.revision){
+                                DWORD available=0;
+                                if(std::chrono::steady_clock::now()>=deadline||
+                                   WaitForSingleObject(old,0)!=WAIT_TIMEOUT||
+                                   !PeekNamedPipe(input,nullptr,0,nullptr,&available,nullptr)||
+                                   !pre_output("WAIT_FIRST")||!link.exchange("PREPLAN "+ticket,reply)||
+                                   !cst_boot::decode(reply,boot)||boot.campaign!=info.info.campaign){
+                                    link.exchange("PREABORT",reply);pre_output("ERR first_start_wait");return 5;
+                                }
+                                if(!boot.revision)Sleep(1000);
+                            }
                         }
                         const auto boot_env=wide(cst_boot::encode(boot));
                         const bool start_new=cst_boot::request_new(boot,fresh_local_campaign,m==Mode::Create,
@@ -218,17 +236,22 @@ static int native_room(int argc,wchar_t** argv){
                         if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot)){
                             link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
                         }
+                        if(waiting&&(!link.exchange("PRESEAL "+ticket,reply)||reply!="OK SEAL")){
+                            link.exchange("PREABORT",reply);pre_output("ERR first_start_wait");return 5;
+                        }
                         if(!pre_output(committed_view)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
                         const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
                         bool closed=false;
                         while(std::chrono::steady_clock::now()<deadline){
                             const auto w=WaitForSingleObject(old,1000);
                             if(w==WAIT_OBJECT_0){closed=true;break;}
-                            if(w!=WAIT_TIMEOUT||!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
+                            if(w!=WAIT_TIMEOUT)break;
+                            if(waiting){if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot))break;}
+                            else if(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
                                view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered)break;
                         }
-                        if(!closed||!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
-                           view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered){
+                        if(!closed||(!waiting&&(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
+                           view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered))){
                             link.exchange("PREABORT",reply);
                             if(closed)MessageBoxW(nullptr,L"Cooperative handoff expired. Reopen the game and retry.",L"CST",MB_OK|MB_ICONERROR);
                             return 1;
