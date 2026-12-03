@@ -67,6 +67,9 @@ if "--generated" in sys.argv:
     assert helper.count("cst_native_spawn_service(") == 2, "Native room bypasses service launch"
     page = (root / "upstream/src/xrGame/ui/cst_native_page.inc").read_text(encoding="utf-8")
     assert "CstPageId::JoinSettings" in page and "CstAction::NpcSync" in page
+    assert "CstAction::ConfirmStop" in page and "--native-stop" in page
+    assert "world.players.empty()&&cst_pre_room.idle()" in server
+    assert "local_service.approve();" in server and "local_service.refuse();" in server
     assert 'st->SetText("Cooperative");' in menu
     for path in (root / "tests").glob("*.py"):
         ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
