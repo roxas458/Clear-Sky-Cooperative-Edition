@@ -70,6 +70,7 @@ copyfile("ci/cst_profile_switch.hpp",root/"cst_profile_switch.hpp")
 copyfile("ci/cst_profile_fs.hpp",root/"cst_profile_fs.hpp")
 copyfile("ci/cst_runtime_activation.hpp","src/cst_runtime_activation.hpp")
 copyfile("ci/cst_runtime_activation_test.cpp","tests/cst_runtime_activation_test.cpp")
+copyfile("ci/cst_profile_switch_test.cpp","tests/cst_profile_switch_test.cpp")
 edit(hook,'#include "cst_zone_mailbox.hpp"','#include "cst_zone_mailbox.hpp"\n#include "cst_runtime_win.hpp"\n#include "cst_profile_fs.hpp"\nbool cst_profile_verified();')
 edit(hook,'if(gate!=last_gate) {','cst_runtime::world_ready()=(gate==0);\n        if(gate!=last_gate) {')
 edit(hook,'        attempted=true;',
@@ -134,6 +135,7 @@ bool cst_runtime_deactivate() {
 edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\nbool cst_runtime_deactivate();\nbool cst_profile_verified();\n#include "cst_native_page.inc"')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_runtime_activation_test tests/cst_runtime_activation_test.cpp)\nadd_test(NAME runtime_activation COMMAND cst_runtime_activation_test)\n")
+    f.write("\nadd_executable(cst_profile_switch_test tests/cst_profile_switch_test.cpp)\nadd_test(NAME profile_switch COMMAND cst_profile_switch_test)\n")
 # Native panel uses the pinned engine's existing CUIWindow/CUIStatic APIs.
 # Keep the original menu and its resource layout intact when the panel closes.
 copyfile("ci/cst_native_panel.inc",root/"ui/cst_native_panel.inc")
