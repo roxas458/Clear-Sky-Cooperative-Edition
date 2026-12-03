@@ -36,6 +36,8 @@ void CUIMMShniaga::CstLabels(){
         case CstAction::BrowseCampaigns:label="Choose saved campaign";break;
         case CstAction::BrowseServers:label=m_cst_page==CstPageId::Home?"Find servers":"Server browser";break;
         case CstAction::Settings:label="Advanced settings";break;
+        case CstAction::ManageLocal:label="Stop local server";break;
+        case CstAction::ConfirmStop:label=m_cst_check?"Checking local server...":m_cst_status.empty()?"Confirm stop (idle only)":m_cst_status;break;
         case CstAction::SaveServer:
             label=std::find(m_cst_saved.begin(),m_cst_saved.end(),m_cst_ip)!=m_cst_saved.end()?
                 (m_cst_ip=="127.0.0.1"?"Local server (saved)":"Remove saved IP"):"Save this IP";break;
@@ -141,6 +143,11 @@ void CUIMMShniaga::CstClick(){
     case CstAction::Continue:CstPage(CstPageId::Continue);return;
     case CstAction::Join:CstPage(CstPageId::Join);return;
     case CstAction::Settings:CstPage(CstPageId::JoinSettings);return;
+    case CstAction::ManageLocal:CstPage(CstPageId::StopLocal);return;
+    case CstAction::ConfirmStop:
+        m_cst_start=false;m_cst_abandoned=false;
+        m_cst_check=cst_native_process("--native-stop");
+        m_cst_status=m_cst_check?"Checking local server...":"Cannot start local service helper";break;
     case CstAction::Campaign:case CstAction::Name:case CstAction::Address:
         m_cst_edit=m_selected_btn;m_cst_field=r.action;m_cst_backup=CstField();m_cst_editor.begin(CstField());
         m_cst_status="Type / paste; Enter or Esc";break;
