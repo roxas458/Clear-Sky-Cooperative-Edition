@@ -12,7 +12,9 @@ struct Event {
     Event& operator=(const Event&)=delete;
     bool create(const std::wstring& name){
         value=CreateEventW(nullptr,TRUE,FALSE,name.c_str());
-        return value&&GetLastError()!=ERROR_ALREADY_EXISTS;
+        if(!value)return false;
+        if(GetLastError()==ERROR_ALREADY_EXISTS){CloseHandle(value);value=nullptr;return false;}
+        return true;
     }
     bool open(const std::wstring& name,DWORD access){
         value=OpenEventW(access,FALSE,name.c_str());return value!=nullptr;
@@ -55,7 +57,7 @@ struct WorkerGate {
         if(!size)return GetLastError()==ERROR_ENVVAR_NOT_FOUND;
         if(size>=128)return false;
         const std::wstring name(raw,size);
-        SetEnvironmentVariableW(L"CST_NATIVE_STAGE",nullptr);
+        if(!SetEnvironmentVariableW(L"CST_NATIVE_STAGE",nullptr))return false;
         if(!valid_name(name))return false;
         active=ready.open(name+L".ready",EVENT_MODIFY_STATE)&&
             start.open(name+L".start",SYNCHRONIZE)&&cancel.open(name+L".cancel",SYNCHRONIZE);
