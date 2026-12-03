@@ -1,4 +1,3 @@
-#include "cst_local_service.hpp"
 // Start only the fixed CST console helpers without a desktop console.
 // Keep diagnostics and explicitly inherit only the three standard handles;
 // the lobby's private IPC pipes must never reach the server or game worker.
