@@ -101,5 +101,33 @@ int main(){
     assert(q.admission("Other","",now+ticket_duration).empty());
     assert(q.idle(now+ticket_duration));
     assert(!decode_ticket("TICKET1 invalid",again));
-    std::cout<<"PASS pre-session leases, prepare/commit, single-use transfer and expiry\n";
+    // A guest waiting for first save keeps its original connection identity
+    // beyond ordinary lobby release, but cannot enter gameplay before sealing.
+    Room w;w.configure("Host",2);unsigned wh=0,wg=0;
+    assert(decode(w.join(wh,"Host",now),v));
+    assert(decode(w.join(wg,"Guest",now),v));
+    assert(decode(w.request(wh,"PREREADY "+std::to_string(v.revision)+" 1",now),v));
+    assert(decode(w.request(wg,"PREREADY "+std::to_string(v.revision)+" 1",now),v));
+    auto wc=[&](unsigned who,const char* op){return w.request(who,std::string(op)+" "+std::to_string(v.revision),now);};
+    assert(decode(wc(wh,"PRESTART"),v));
+    assert(decode(wc(wg,"PREENTER"),v));
+    assert(decode(wc(wg,"PRECOMMIT"),v));
+    std::string wt;assert(decode_ticket(wc(wg,"PRETICKET"),wt));
+    assert(!w.wait_first(wh,"Guest",wt,now));
+    assert(w.wait_first(wg,"Guest",wt,now));
+    assert(!w.wait_first(wg,"Guest",wt,now));
+    assert(w.admission("Guest",wt,now)=="ERR handoff_invalid");
+    w.leave(wh);
+    for(int sec=10;sec<=130;sec+=10)
+        assert(w.authorize_transfer(wg,"Guest",wt,now+std::chrono::seconds(sec)));
+    const auto later=now+std::chrono::seconds(130);
+    assert(!w.authorize_transfer(wg,"Host",wt,later));
+    assert(w.seal_first(wg,"Guest",wt,later));
+    assert(!w.seal_first(wg,"Guest",wt,later));
+    w.leave(wg);
+    assert(w.admission("Guest",wt,later).empty());
+    w.consume("Guest",wt);
+    assert(w.admission("Guest",wt,later)=="ERR handoff_invalid");
+
+    std::cout<<"PASS pre-session leases, prepare/commit, single-use transfer, first-start wait and expiry\n";
 }
