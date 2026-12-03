@@ -132,7 +132,7 @@ bool cst_runtime_deactivate() {
 #endif
 }
 """)
-edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\nbool cst_runtime_deactivate();\nbool cst_profile_verified();\n#include "cst_native_page.inc"')
+edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\nbool cst_runtime_deactivate();\nbool cst_profile_verified();\nconst char* cst_boot_status();\n#include "cst_native_page.inc"')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_runtime_activation_test tests/cst_runtime_activation_test.cpp)\nadd_test(NAME runtime_activation COMMAND cst_runtime_activation_test)\n")
     f.write("\nadd_executable(cst_profile_switch_test tests/cst_profile_switch_test.cpp)\nadd_test(NAME profile_switch COMMAND cst_profile_switch_test)\n")
