@@ -69,6 +69,7 @@ copyfile("ci/cst_runtime_win.hpp",root/"cst_runtime_win.hpp")
 copyfile("ci/cst_runtime_activation.hpp","src/cst_runtime_activation.hpp")
 copyfile("ci/cst_runtime_activation_test.cpp","tests/cst_runtime_activation_test.cpp")
 edit(hook,'#include "cst_zone_mailbox.hpp"','#include "cst_zone_mailbox.hpp"\n#include "cst_runtime_win.hpp"')
+edit(hook,'if(gate!=last_gate) {','cst_runtime::world_ready()=(gate==0);\n        if(gate!=last_gate) {')
 edit(hook,'        attempted=true;',
     '''        if(!cst_runtime::permit_start())return;
         attempted=true;''')
