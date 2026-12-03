@@ -63,4 +63,59 @@ copyfile("ci/WORLD_PERSISTENCE_0648.md","ci-runtime/WORLD_PERSISTENCE_0648.md")
 copyfile("ci/replication_lab_wire_test.py","ci-runtime/replication_lab_wire_test.py")
 copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
+# Native panel uses the pinned engine's existing CUIWindow/CUIStatic APIs.
+# Keep the original menu and its resource layout intact when the panel closes.
+copyfile("ci/cst_native_panel.inc",root/"ui/cst_native_panel.inc")
+edit(header,'    xr_vector<CUIStatic*> m_cst_buttons;',
+    '''    xr_vector<CUIStatic*> m_cst_buttons;
+    CUIWindow* m_cst_panel=nullptr;
+    CUIStatic *m_cst_backdrop=nullptr,*m_cst_header_bg=nullptr,*m_cst_detail_bg=nullptr,
+        *m_cst_title=nullptr,*m_cst_subtitle=nullptr,*m_cst_footer=nullptr;
+    CUIStatic* m_cst_cards[8]{};
+    CUIStatic* m_cst_details[6]{};
+    Fvector2 m_cst_panel_available{},m_cst_old_pos{},m_cst_old_size{},m_cst_old_mag{},m_cst_old_row_size{};
+    EWindowAlignment m_cst_old_alignment{};
+    u32 m_cst_old_row_color=0;
+    bool m_cst_old_view_shown=false,m_cst_old_view_enabled=false;
+    bool m_cst_old_shniaga_shown=false,m_cst_old_shniaga_enabled=false;
+    bool CstPanelOpen();
+    void CstPanelClose();
+    void CstPanelLayout();
+    void CstPanelRefresh();
+    bool CstPanelMouse(EUIMessages action);''')
+edit(menu,'CUIMMShniaga::~CUIMMShniaga()\n{',
+    '''CUIMMShniaga::~CUIMMShniaga()
+{
+#ifdef _WIN32
+    CstPanelClose();
+#endif''')
+for page in ("ShowMain","ShowNewGame","ShowNetworkGame"):
+    edit(menu,f'void CUIMMShniaga::{page}()\n{{',
+        f'''void CUIMMShniaga::{page}()
+{{
+#ifdef _WIN32
+    CstPanelClose();
+#endif''')
+edit(menu,'void CUIMMShniaga::SelectBtn(int btn)\n{',
+    '''void CUIMMShniaga::SelectBtn(int btn)
+{
+#ifdef _WIN32
+    if(m_page==epi_cst&&m_cst_panel){
+        if(btn<0||static_cast<std::size_t>(btn)>=m_cst_rows.size())return;
+        m_selected=m_cst_buttons[btn];m_selected_btn=btn;CstPanelRefresh();return;
+    }
+#endif''')
+edit(menu,'    CstPoll();',
+    '''    CstPoll();
+    if(m_page==epi_cst&&m_cst_panel){
+        m_sound->music_Update();CUIWindow::Update();return;
+    }''')
+edit(menu,'bool CUIMMShniaga::OnMouseAction(float x, float y, EUIMessages mouse_action)\n{',
+    '''bool CUIMMShniaga::OnMouseAction(float x, float y, EUIMessages mouse_action)
+{
+#ifdef _WIN32
+    if(CstPanelMouse(mouse_action))return true;
+#endif''')
+edit(menu,'#include "cst_pre_menu.inc"',
+    '#include "cst_pre_menu.inc"\n#include "cst_native_panel.inc"')
 print("CST 0.64.8 World Persistence overlay applied")
