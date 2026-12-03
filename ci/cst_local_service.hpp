@@ -62,6 +62,7 @@ inline int stop(const std::filesystem::path& root){
     const auto result=WaitForMultipleObjects(2,replies,FALSE,5000);
     if(result==WAIT_OBJECT_0)return 11;
     if(result==WAIT_OBJECT_0+1)return 12;
+    ResetEvent(request.value);
     return 14;
 }
 }
