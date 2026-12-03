@@ -59,6 +59,15 @@ edit(server,'            }else if(id&&cst_access.denied(id)){',
 # Native workers hold the isolated profile until the original engine exits.
 worker=Path("src/cst_launcher.cpp")
 edit(worker,'#include <sstream>','#include <sstream>\n#include "cst_transition_gate.hpp"\n#include "cst_profile_fs.hpp"')
+edit(worker,'        fs::create_directories(lock_dir);',
+    '''        if(GetEnvironmentVariableW(L"CST_NATIVE_STAGE",nullptr,0)){
+            if(!isolated_lan||single)throw std::runtime_error("Invalid staged profile");
+            const auto checked_role=host?cst_profile::Role::LanHost:cst_profile::Role::LanGuest;
+            if(!cst_profile::preflight_layout(root,checked_role)||
+               !cst_profile::isolated_ltx(profile_config(read(root/L"fsgame.ltx"),cst_profile::name(checked_role)),checked_role))
+                throw std::runtime_error("Unsafe staged profile layout");
+        }
+        fs::create_directories(lock_dir);''')
 edit(worker,'        if(prepare) return 0;', r"""        if(prepare) return 0;
         cst_transition::WorkerGate stage;
         if(!stage.open()||(stage.active&&(!isolated_lan||single)))
