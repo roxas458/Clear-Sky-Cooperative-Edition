@@ -134,11 +134,20 @@ if "--generated" in sys.argv:
     assert "cst_boot::append_chunk(boot,reply,bytes)" in helper
     assert worker.index("cst_boot::install(paths[1],plan") < worker.index("if(!stage.wait())")
     assert 'read_env("CST_BOOT_FILE")' in boot
-    assert 'if(!stage.active)SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr)' in worker
+    assert 'if(!stage.active){SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);SetEnvironmentVariableW(L"CST_BOOT_NEW",nullptr);}' in worker
     assert "cst_boot_cached_checkpoint())return;" in main_menu
     assert "cst_boot_finished=true" in boot and "cst_cached_engine_save(name,plan)" in boot
     assert "cst_profile_verified()" in boot and "cst_boot::matches(plan,bytes)" in boot
-    assert '"/single/alife/load)"' in boot and '"/single/alife/new)"' not in boot
+    assert '"/single/alife/load)"' in boot
+    assert "fresh_local_campaign=m==Mode::Create;" in helper
+    assert "cst_boot::request_new(boot,fresh_local_campaign,m==Mode::Create," in helper
+    assert "self==view.host&&name==info.info.host" in helper
+    assert "cst_boot::start_action(plan,std::string(new_marker,new_marker+fresh),host)" in worker
+    assert "action==cst_boot::StartAction::Refuse" in worker
+    assert 'const bool host=cst_runtime::read_env("CST_RUNTIME_PROFILE")=="lan_host"' in boot
+    assert boot.index("if(action==cst_boot::StartAction::NewHost)") < boot.index('Console->Execute("start server(all/single/alife/new) client(localhost)")')
+    assert boot.count('Console->Execute("start server(all/single/alife/new) client(localhost)")') == 1
+    assert "if(action==cst_boot::StartAction::Manual)" in boot
     assert "world.players.empty()&&cst_pre_room.idle()" in server
     assert "local_service.approve();" in server and "local_service.refuse();" in server
     assert 'st->SetText("Cooperative");' in menu
