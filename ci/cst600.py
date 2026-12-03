@@ -71,7 +71,13 @@ edit(worker,'        if(prepare) return 0;', r"""        if(prepare) return 0;
         if(supervised&&(!return_event.value||GetLastError()==ERROR_ALREADY_EXISTS))
             throw std::runtime_error("Cannot initialize native return event");
         SetEnvironmentVariableW(L"CST_NATIVE_RETURN_EVENT",nullptr);
-        if(supervised)setvar(L"CST_NATIVE_RETURN_EVENT",return_name.c_str());""")
+        if(supervised)setvar(L"CST_NATIVE_RETURN_EVENT",return_name.c_str());
+        SetEnvironmentVariableW(L"CST_RUNTIME_PROFILE",nullptr);
+        SetEnvironmentVariableW(L"CST_RUNTIME_MANAGED",nullptr);
+        if(stage.active){
+            setvar(L"CST_RUNTIME_PROFILE",profile_role.c_str());
+            setvar(L"CST_RUNTIME_MANAGED",L"1");
+        }""")
 edit(worker,'        return static_cast<int>(code);',r"""        if(supervised&&code==0&&WaitForSingleObject(return_event.value,0)==WAIT_OBJECT_0){
             // The previous engine has fully exited. A new single-player worker
             // acquires the normal-profile lock and scrubs inherited CST_ variables.
