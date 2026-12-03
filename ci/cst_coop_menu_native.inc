@@ -59,6 +59,10 @@ static const char* cst_native_error(DWORD code){
     case 8:return "Server full";
     case 9:return "Server storage error";
     case 10:return "Missing game files";
+    case 11:return "Server stop accepted";
+    case 12:return "Server busy - leave session first";
+    case 13:return "No managed local server";
+    case 14:return "Local server control timed out";
     default:return "Cooperative check failed";
     }
 }
