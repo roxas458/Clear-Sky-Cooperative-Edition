@@ -16,6 +16,7 @@ header=root/"ui/UIMMShniaga.h"
 copyfile("ci/cst_local_service.hpp","src/cst_local_service.hpp")
 copyfile("ci/cst_transition_gate.hpp","src/cst_transition_gate.hpp")
 copyfile("ci/cst_profile_switch.hpp","src/cst_profile_switch.hpp")
+copyfile("ci/cst_profile_fs.hpp","src/cst_profile_fs.hpp")
 copyfile("ci/cst_pre_session.hpp","src/cst_pre_session.hpp")
 copyfile("ci/cst_pre_session.hpp",root/"ui/cst_pre_session.hpp")
 copyfile("ci/cst_pre_helper.inc","src/cst_pre_helper.inc")
@@ -57,7 +58,7 @@ edit(server,'            }else if(id&&cst_access.denied(id)){',
             }else if(id&&cst_access.denied(id)){''')
 # Native workers hold the isolated profile until the original engine exits.
 worker=Path("src/cst_launcher.cpp")
-edit(worker,'#include <sstream>','#include <sstream>\n#include "cst_transition_gate.hpp"\n#include "cst_profile_switch.hpp"')
+edit(worker,'#include <sstream>','#include <sstream>\n#include "cst_transition_gate.hpp"\n#include "cst_profile_fs.hpp"')
 edit(worker,'        if(prepare) return 0;', r"""        if(prepare) return 0;
         cst_transition::WorkerGate stage;
         if(!stage.open()||(stage.active&&(!isolated_lan||single)))
@@ -80,6 +81,9 @@ edit(worker,'        if(prepare) return 0;', r"""        if(prepare) return 0;
             const auto config_file=root/(std::wstring(L"cst_")+profile_role+L".ltx");
             if(!cst_profile::isolated_ltx(read(config_file),checked_role))
                 throw std::runtime_error("Unsafe isolated profile aliases");
+            cst_profile::NativePaths checked_paths;
+            if(!cst_profile::isolated_directories(root,checked_role,checked_paths))
+                throw std::runtime_error("Unsafe or missing isolated profile directories");
             setvar(L"CST_RUNTIME_PROFILE",profile_role.c_str());
             setvar(L"CST_RUNTIME_MANAGED",L"1");
         }""")
