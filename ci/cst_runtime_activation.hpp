@@ -2,7 +2,7 @@
 #include <string>
 
 namespace cst_runtime {
-enum class Phase { Legacy, Armed, Paused, Claimed, Started, Invalid };
+enum class Phase { Legacy, Armed, Paused, Claimed, Started, Invalid, Inactive, CleanupFault };
 struct Config {
     std::string role,ip,name,ticket;
 };
@@ -40,12 +40,29 @@ inline bool same(const Config& a,const Config& b){
 class Activation {
     Phase phase_=Phase::Legacy;
     Config config_;
+    bool cleanup_ok_=true;
 public:
     Phase phase()const{return phase_;}
     bool managed()const{return phase_!=Phase::Legacy;}
     bool can_toggle()const{return phase_==Phase::Armed||phase_==Phase::Paused;}
+    bool blocked()const{return phase_==Phase::Inactive||phase_==Phase::CleanupFault;}
+    bool can_deactivate()const{return managed()&&!blocked();}
+    // Normal CLevel destruction owns all live-world cleanup. Never request it
+    // against a dead level; only finish deactivation once that teardown is done.
+    void note_shutdown(bool clean){
+        if(!managed())return;
+        cleanup_ok_=cleanup_ok_&&clean;
+        if(!cleanup_ok_)phase_=Phase::CleanupFault;
+    }
+    bool deactivate(bool level_present,bool bridge_clean){
+        if(!managed()||level_present)return false;
+        if(phase_==Phase::Inactive)return true;
+        if(!cleanup_ok_||!bridge_clean||phase_==Phase::CleanupFault){phase_=Phase::CleanupFault;return false;}
+        config_={};phase_=Phase::Inactive;return true;
+    }
+    void environment_cleanup_failed(){if(managed())phase_=Phase::CleanupFault;}
     void initialize(bool managed,const Config& config){
-        if(!managed)return;
+        if(!managed||phase_!=Phase::Legacy)return;
         config_=config;
         phase_=valid(config_)?Phase::Armed:Phase::Invalid;
     }
@@ -56,7 +73,7 @@ public:
     }
     bool permit(const Config& actual,bool world_ready){
         if(phase_==Phase::Legacy)return true;
-        if(phase_==Phase::Invalid||phase_==Phase::Paused||!world_ready)return false;
+        if(blocked()||phase_==Phase::Invalid||phase_==Phase::Paused||!world_ready)return false;
         if(!same(config_,actual)){phase_=Phase::Invalid;return false;}
         if(phase_==Phase::Armed)phase_=Phase::Claimed;
         return phase_==Phase::Claimed||phase_==Phase::Started;
@@ -70,6 +87,8 @@ public:
         case Phase::Claimed:return "Network startup requested";
         case Phase::Started:return "Bridge started - session locked";
         case Phase::Invalid:return "Invalid activation - return to menu";
+        case Phase::Inactive:return "Network disabled - isolated profile";
+        case Phase::CleanupFault:return "Cleanup not confirmed - restart required";
         }
         return "Unknown activation";
     }
