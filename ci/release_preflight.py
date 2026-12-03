@@ -74,6 +74,13 @@ if "--generated" in sys.argv:
     assert "cst_runtime::world_ready()=(gate==0);" in runtime_hook
     assert "cst_runtime::controller().bridge_started();" in runtime_hook
     assert "CstAction::RuntimeToggle" in page and "cst_runtime::controller().toggle()" in page
+    level = (root / "upstream/src/xrGame/Level.cpp").read_text(encoding="utf-8")
+    assert "cst_engine::shutdown();" in level
+    assert "runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop)" in level
+    assert "cst_runtime::controller().blocked())return;" in runtime_hook
+    assert "cst_runtime::controller().note_shutdown(unloaded);" in runtime_hook
+    assert runtime_hook.index("if(stop) stop();") < runtime_hook.index("FreeLibrary(module)")
+    assert "CstAction::ConfirmDeactivate" in page and "cst_runtime_deactivate()" in page
     panel = (root / "upstream/src/xrGame/ui/cst_native_panel.inc").read_text(encoding="utf-8")
     assert "CstPanelOpen()" in panel and "CstPanelMouse(" in panel and "CstPanelClose();" in menu
     assert "CstPanelLayout();" in page and "CstPanelRefresh();" in page
