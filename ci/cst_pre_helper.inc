@@ -39,15 +39,6 @@ struct PreLink {
         return false;
     }
 };
-static HANDLE pre_spawn(const wchar_t* binary,const std::wstring& args){
-    const auto exe=root/L"bin"/binary;
-    if(!fs::is_regular_file(exe))return nullptr;
-    auto command=L"\""+exe.wstring()+L"\" "+args;
-    STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESHOWWINDOW;si.wShowWindow=SW_SHOWMINNOACTIVE;
-    PROCESS_INFORMATION pi{};
-    if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NEW_CONSOLE,nullptr,root.c_str(),&si,&pi))return nullptr;
-    CloseHandle(pi.hThread);return pi.hProcess;
-}
 static int native_room(int argc,wchar_t** argv){
     if(argc!=8&&argc!=9)return 2;
     const auto pid=ascii(argv[2]),mode_text=ascii(argv[3]),ip=ascii(argv[4]);
@@ -76,7 +67,7 @@ static int native_room(int argc,wchar_t** argv){
         if(!matches()){
             if(info.connected){pre_output("ERR another_server_running");return 5;}
             if(m==Mode::Create&&fs::exists(root/L"cst_campaigns"/(L"campaign_"+wide(id)))){pre_output("ERR campaign_exists");return 3;}
-            HANDLE server=pre_spawn(L"cst_server.exe",wide(p.server));
+            HANDLE server=cst_native_spawn_service(L"cst_server.exe",wide(p.server));
             if(!server){pre_output("ERR server_start");return 5;}
             Close server_guard{server};
             for(int attempt=0;attempt<10&&running(server)&&WaitForSingleObject(old,0)==WAIT_TIMEOUT;++attempt){
@@ -186,7 +177,7 @@ static int native_room(int argc,wchar_t** argv){
                             link.exchange("PREABORT",reply);
                             MessageBoxW(nullptr,L"Cooperative ticket setup failed.",L"CST",MB_OK|MB_ICONERROR);return 1;
                         }
-                        HANDLE game=pre_spawn(L"cst_launcher.exe",wide(p.worker));
+                        HANDLE game=cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker));
                         SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",nullptr);
                         if(!game){
                             link.exchange("PREABORT",reply);
