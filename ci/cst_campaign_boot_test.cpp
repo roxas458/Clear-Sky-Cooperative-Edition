@@ -23,5 +23,23 @@ int main(){
     for(auto name:{"cst_team_","cst_team_1.sav","cst_team_../1",
                    "cst_team_1/single/alife/new","CST_Start","quicksave"})
         assert(!imported_name(name));
-    std::cout<<"PASS campaign boot descriptor and content matching\n";
+    std::string payload(transfer_chunk*2+37,'\0');
+    for(std::size_t i=0;i<payload.size();++i)payload[i]=static_cast<char>(i%256);
+    Plan transfer{"story_a",8,payload.size(),checksum(payload)};
+    std::string received;
+    assert(!append_chunk(transfer,chunk_reply(payload,transfer_chunk),received));
+    auto first=chunk_reply(payload,0);
+    auto invalid=first;invalid.back()='g';
+    assert(!append_chunk(transfer,invalid,received)&&received.empty());
+    assert(!append_chunk(transfer,first+"00",received));
+    assert(!append_chunk(transfer,first.substr(0,first.size()-2),received));
+    assert(append_chunk(transfer,first,received));
+    assert(!append_chunk(transfer,first,received)&&received.size()==transfer_chunk);
+    assert(append_chunk(transfer,chunk_reply(payload,transfer_chunk),received));
+    assert(append_chunk(transfer,chunk_reply(payload,2*transfer_chunk),received));
+    assert(received==payload&&matches(transfer,received));
+    assert(!append_chunk(transfer,first,received));
+    assert(chunk_reply(payload,1)=="ERR campaign_chunk");
+    received.back()^=1;assert(!matches(transfer,received));
+    std::cout<<"PASS campaign boot descriptor, chunk assembly and content matching\n";
 }
