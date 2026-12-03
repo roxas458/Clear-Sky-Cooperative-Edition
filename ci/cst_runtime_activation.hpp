@@ -61,6 +61,7 @@ public:
         config_={};phase_=Phase::Inactive;return true;
     }
     void environment_cleanup_failed(){if(managed())phase_=Phase::CleanupFault;}
+    void profile_invalid(){if(managed()&&!blocked())phase_=Phase::Invalid;}
     void initialize(bool managed,const Config& config){
         if(!managed||phase_!=Phase::Legacy)return;
         config_=config;
