@@ -70,7 +70,7 @@ void remove_cam_effector''',
 void remove_cam_effector''')
 with script.open("a",encoding="utf-8") as f:
     f.write('\n#include "cst_cutscene_capture.inc"\n')
-edit(hook,'#include "cst_story.hpp"','#include "cst_story.hpp"\n#include "cst_cutscene.hpp"\ncst_cutscene::Sample cst_camera_sample();\nvoid cst_camera_reset();')
+edit(hook,'#include "cst_story.hpp"','#include "cst_story.hpp"\n#include "cst_cutscene.hpp"\ncst_cutscene::Sample cst_camera_sample();\nvoid cst_camera_reset();\nvoid cst_camera_follow_reset();\nvoid cst_camera_follow_update(bool guest,const cst_cutscene::View& view);')
 edit(hook,'    bool watching_checkpoint=false;',
     '''    using SceneSubmit=int(*)(const char*);
     SceneSubmit scene_submit=nullptr;
@@ -78,14 +78,19 @@ edit(hook,'    bool watching_checkpoint=false;',
     std::string scene_notice="Host camera: waiting";
     void scene_frame(){
         if(!scene_submit||!scene_read||!world_role||!world_role()){
+            ::cst_camera_follow_update(false,{});
             scene_notice="Host camera: waiting";return;
         }
         const auto local=::cst_camera_sample();
         scene_submit(cst_cutscene::fields(local).c_str());
         char result[cst_cutscene::wire_limit+1]{};cst_cutscene::View view;
-        if(scene_read(result,sizeof(result))<=0||!cst_cutscene::decode(result,view)||!view.host)
+        if(scene_read(result,sizeof(result))<=0||!cst_cutscene::decode(result,view)||!view.host){
+            ::cst_camera_follow_update(false,{});
             scene_notice="Host camera: waiting";
-        else scene_notice=cst_cutscene::status(cst_cutscene::compare(view,local));
+        }else{
+            ::cst_camera_follow_update(world_role()==1,view);
+            scene_notice=cst_cutscene::status(cst_cutscene::compare(view,local));
+        }
     }
     bool watching_checkpoint=false;''')
 edit(hook,'        if(watching_checkpoint)checkpoint_frame();',
@@ -95,9 +100,36 @@ edit(hook,'        checkpoint_status=reinterpret_cast<Status>(GetProcAddress(mod
         scene_submit=reinterpret_cast<SceneSubmit>(GetProcAddress(module,"cst_cutscene_submit"));
         scene_read=reinterpret_cast<Status>(GetProcAddress(module,"cst_cutscene_read"));''')
 edit(hook,'watching_checkpoint=false;checkpoint_history=nullptr;',
-    '::cst_camera_reset();scene_submit=nullptr;scene_read=nullptr;scene_notice="Host camera: waiting";watching_checkpoint=false;checkpoint_history=nullptr;')
+    '::cst_camera_follow_reset();::cst_camera_reset();scene_submit=nullptr;scene_read=nullptr;scene_notice="Host camera: waiting";watching_checkpoint=false;checkpoint_history=nullptr;')
 edit(hook,'            row(c.connected?"Last gameplay campaign report:":"Campaign unavailable");',
     '            row(c.connected?"Last gameplay campaign report:":"Campaign unavailable");\n            row(scene_notice.c_str());')
+# Apply the optional view after the native camera stack, but never when a
+# native absolute camera is present (including its deferred queue).
+camera=root/"ActorEffector.cpp"
+edit(camera,'void CActorCameraManager::UpdateCamEffectors()\n{',
+    '''void cst_camera_follow_apply(SCamEffectorInfo& info,const CActorCameraManager* manager,bool local_absolute);
+void CActorCameraManager::UpdateCamEffectors()
+{''')
+edit(camera,'    inherited::UpdateCamEffectors();\n\n    m_cam_info_hud.d.normalize();',
+    '''    inherited::UpdateCamEffectors();
+    bool local_absolute=false;
+    for(auto* e:m_EffectorsCam)if(e->AbsolutePositioning()){local_absolute=true;break;}
+    for(auto* e:m_EffectorsCam_added_deffered)if(e->AbsolutePositioning()){local_absolute=true;break;}
+    cst_camera_follow_apply(m_cam_info,this,local_absolute);
+
+    m_cam_info_hud.d.normalize();''')
+console=root/"console_commands.cpp"
+edit(console,'void cst_first_save_intent(const char* name);',
+    '''void cst_camera_follow_command(const char* args);
+class CCC_CST_CameraFollow final : public IConsole_Command {
+public:
+    explicit CCC_CST_CameraFollow(pcstr name):IConsole_Command(name){bEmptyArgsHandled=true;bLowerCaseArgs=false;}
+    void Execute(pcstr args) override {cst_camera_follow_command(args);}
+};
+void cst_first_save_intent(const char* name);''')
+edit(console,'    CMD1(CCC_CST_Filesystem,"cst_fs_lab");',
+    '''    CMD1(CCC_CST_Filesystem,"cst_fs_lab");
+    CMD1(CCC_CST_CameraFollow,"cst_camera_follow");''')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_cutscene_test tests/cst_cutscene_test.cpp)\nadd_test(NAME cutscene_state COMMAND cst_cutscene_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.1"','version="0.65.2"')
