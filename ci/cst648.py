@@ -257,6 +257,7 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_profile_consumers_test tests/cst_profile_consumers_test.cpp)\nadd_test(NAME profile_consumers COMMAND cst_profile_consumers_test)\n")
 # Automatic campaign loading: expose a read-only, ticket-bound boot plan.
 copyfile("ci/cst_campaign_boot.hpp","src/cst_campaign_boot.hpp")
+copyfile("ci/cst_boot_transfer_win.hpp","src/cst_boot_transfer_win.hpp")
 copyfile("ci/cst_campaign_boot.hpp",root/"cst_campaign_boot.hpp")
 copyfile("ci/cst_checkpoint.hpp",root/"cst_checkpoint.hpp")
 copyfile("ci/cst_campaign_boot_test.cpp","tests/cst_campaign_boot_test.cpp")
@@ -292,11 +293,35 @@ edit(server,'                        reply=cst_pre_room.request(pre.id,line);',
                                 reply="ERR campaign_chunk";
                             else reply=cst_boot::chunk_reply(save.published,static_cast<std::size_t>(pos));
                         }else reply=cst_pre_room.request(pre.id,line);''')
-edit(gui,'#include "cst_pre_helper.inc"','#include "cst_campaign_boot.hpp"\n#include "cst_pre_helper.inc"')
+edit(gui,'#include "cst_pre_helper.inc"','#include "cst_campaign_boot.hpp"\n#include "cst_boot_transfer_win.hpp"\n#include "cst_pre_helper.inc"')
 worker=Path("src/cst_launcher.cpp")
+edit(worker,'#include "cst_profile_fs.hpp"','#include "cst_profile_fs.hpp"\n#include "cst_boot_transfer_win.hpp"')
 edit(worker,'        if(stage.active&&!supervised)throw std::runtime_error("Native stage requires a supervised isolated profile");',
     '''        if(stage.active&&!supervised)throw std::runtime_error("Native stage requires a supervised isolated profile");
-        if(!stage.active)SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);''')
+        if(!stage.active)SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);
+        SetEnvironmentVariableW(L"CST_BOOT_FILE",nullptr);''')
+edit(worker,'        if(!stage.wait()){',r"""        if(stage.active){
+            wchar_t raw[128]={},source[32768]={};
+            const DWORD n=GetEnvironmentVariableW(L"CST_BOOT_PLAN",raw,128);
+            const DWORD m=GetEnvironmentVariableW(L"CST_BOOT_SPOOL",source,32768);
+            SetEnvironmentVariableW(L"CST_BOOT_SPOOL",nullptr);
+            if(n){
+                cst_boot::Plan plan;
+                if(n>=128||!cst_boot::decode(std::string(raw,raw+n),plan))
+                    throw std::runtime_error("Invalid campaign boot plan");
+                if(plan.revision){
+                    cst_profile::NativePaths paths;
+                    std::string name;
+                    const auto checked_role=host?cst_profile::Role::LanHost:cst_profile::Role::LanGuest;
+                    if(!m||m>=32768||!cst_profile::isolated_directories(root,checked_role,paths)||
+                       !cst_boot::install(paths[1],plan,std::filesystem::path(source),name))
+                        throw std::runtime_error("Checkpoint installation failed");
+                    const std::wstring selected(name.begin(),name.end());
+                    setvar(L"CST_BOOT_FILE",selected.c_str());
+                }else if(m)throw std::runtime_error("Unexpected checkpoint payload");
+            }else if(m)throw std::runtime_error("Missing campaign boot plan");
+        }else SetEnvironmentVariableW(L"CST_BOOT_SPOOL",nullptr);
+        if(!stage.wait()){""")
 copyfile("ci/cst_campaign_boot_engine.inc",root/"cst_campaign_boot_engine.inc")
 with (root/"Level.cpp").open("a",encoding="utf-8") as f:
     f.write('\n#include "cst_campaign_boot_engine.inc"\n')
