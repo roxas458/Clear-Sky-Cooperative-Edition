@@ -1,7 +1,7 @@
 int cst_cutscene_submit(const char* fields){
     if(!fields)return 0;
     const std::string text(fields);
-    if(text.size()>80)return 0;
+    if(text.size()>cst_cutscene::wire_limit)return 0;
     std::istringstream in(text);cst_cutscene::Sample sample;
     if(!cst_cutscene::parse_sample(in,sample))return 0;
     std::lock_guard<std::mutex> l(data);
@@ -13,5 +13,7 @@ int cst_cutscene_read(char* output,unsigned capacity){
     std::lock_guard<std::mutex> l(data);
     if(!cst_scene.enabled||cst_scene.self!=current_self||cst_scene.host!=current_host||
        Clock::now()-cst_scene.received>=cst_cutscene::lifetime)return copy_world("CUT1 0 0 0 0",output,capacity);
-    return copy_world(cst_cutscene::encode(cst_scene.remote),output,capacity);
+    auto view=cst_scene.remote;
+    if(Clock::now()-cst_scene.received>=cst_cutscene::playback_lease)view.scene.pose={};
+    return copy_world(cst_cutscene::encode(view),output,capacity);
 }
