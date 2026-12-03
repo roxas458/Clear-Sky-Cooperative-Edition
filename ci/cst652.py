@@ -24,9 +24,19 @@ edit(server,'    if(op=="FIRSTCHECKPOINT"){',
         static cst_cutscene::State cutscene;
         if(!id||!world.players.count(id))return "ERR cutscene_session";
         if(op=="CUTSCENEREAD")
-            return end(in)?cst_cutscene::encode(cutscene.read(world.host)):"ERR cutscene_arguments";
+            {
+            if(!end(in))return "ERR cutscene_arguments";
+            auto view=cutscene.read(world.host);
+            const auto h=world.players.find(world.host);
+            const auto local=world.players.find(id);
+            if(h==world.players.end()||local==world.players.end()||
+               h->second.level!=view.scene.pose.map||local->second.level!=view.scene.pose.map)
+                view.scene.pose={};
+            return cst_cutscene::encode(view);
+        }
         cst_cutscene::Sample sample;
         if(!cst_cutscene::parse_sample(in,sample))return "ERR cutscene_arguments";
+        if(!sample.pose.map.empty()&&sample.pose.map!=world.players.at(id).level)sample.pose={};
         return cutscene.update(id,world.host,sample)?"OK CUTSCENE":"ERR cutscene_owner_or_revision";
     }
     if(op=="FIRSTCHECKPOINT"){''')
@@ -72,7 +82,7 @@ edit(hook,'    bool watching_checkpoint=false;',
         }
         const auto local=::cst_camera_sample();
         scene_submit(cst_cutscene::fields(local).c_str());
-        char result[96]{};cst_cutscene::View view;
+        char result[cst_cutscene::wire_limit+1]{};cst_cutscene::View view;
         if(scene_read(result,sizeof(result))<=0||!cst_cutscene::decode(result,view)||!view.host)
             scene_notice="Host camera: waiting";
         else scene_notice=cst_cutscene::status(cst_cutscene::compare(view,local));
