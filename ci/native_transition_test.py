@@ -31,3 +31,71 @@ for mode, expected, returned in (("return", 0, True), ("quit", 0, False), ("cras
         if returned:
             assert (root / "solo.marker").read_text() == "original"
 print("PASS native transition: explicit return, ordinary quit, failed engine and unchanged original profile")
+
+
+# Staged worker must reserve its target profile without launching the engine.
+# Test real named-event ordering with a disposable engine fixture.
+import ctypes
+from ctypes import wintypes
+import time
+
+k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+k32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+k32.CreateEventW.restype = wintypes.HANDLE
+k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+k32.WaitForSingleObject.restype = wintypes.DWORD
+k32.SetEvent.argtypes = [wintypes.HANDLE]
+k32.SetEvent.restype = wintypes.BOOL
+k32.CloseHandle.argtypes = [wintypes.HANDLE]
+k32.CloseHandle.restype = wintypes.BOOL
+
+for decision in ("release", "cancel"):
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        shutil.copy2(worker, bin_dir / "cst_launcher.exe")
+        shutil.copy2(fixture, bin_dir / "xrEngine.exe")
+        (bin_dir / "cst_bridge.dll").touch()
+        (root / "fsgame.ltx").write_bytes(original)
+        name = f"Local\\CST.Stage.{os.getpid()}.{time.monotonic_ns()}"
+        handles = []
+        process = None
+        try:
+            for suffix in ("ready", "start", "cancel"):
+                event = k32.CreateEventW(None, True, False, name + "." + suffix)
+                assert event and ctypes.get_last_error() != 183
+                handles.append(event)
+            env = {k:v for k,v in os.environ.items() if not k.upper().startswith("CST_")}
+            env.update(CST_NATIVE_TRANSITION="1", CST_NATIVE_STAGE=name,
+                       TRANSITION_TEST_MODE="quit")
+            args = [str(bin_dir / "cst_launcher.exe"), "host", "127.0.0.1",
+                    "--isolated-lan", "--name", "Host"]
+            process = subprocess.Popen(args, cwd=root, env=env,
+                                       creationflags=subprocess.CREATE_NO_WINDOW)
+            assert k32.WaitForSingleObject(handles[0], 5000) == 0, "worker not prepared"
+            assert process.poll() is None
+            assert not (root / "coop.marker").exists(), "engine started before release"
+            assert (root / "cst_lan_host.ltx").is_file()
+            # A second worker may not acquire the reserved profile.
+            other_env = {k:v for k,v in env.items() if not k.upper().startswith("CST_")}
+            other = subprocess.run(args + ["--prepare"], cwd=root, env=other_env,
+                                   timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
+            assert other.returncode != 0, "reservation did not hold profile lock"
+            assert k32.SetEvent(handles[1 if decision == "release" else 2])
+            assert process.wait(timeout=10) == (0 if decision == "release" else 1)
+            assert (root / "coop.marker").exists() == (decision == "release")
+            assert not (root / "solo.marker").exists()
+            assert (root / "fsgame.ltx").read_bytes() == original
+        finally:
+            if process is not None and process.poll() is None:
+                if len(handles) == 3:
+                    k32.SetEvent(handles[2])
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+            for event in handles:
+                k32.CloseHandle(event)
+print("PASS staged native transition: reservation, explicit release, cancellation and lock isolation")
