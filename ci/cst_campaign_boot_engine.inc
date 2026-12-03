@@ -1,5 +1,5 @@
 // Called once from the native main menu. Never remount a profile, download
-// a file, overwrite a save or start a new game here.
+// a file or overwrite a save. Only an explicit fresh-host plan may start a new game.
 #include "cst_campaign_boot.hpp"
 #include "cst_checkpoint.hpp"
 #include "saved_game_wrapper.h"
@@ -58,9 +58,31 @@ bool cst_boot_cached_checkpoint(){
        cst_runtime::controller().phase()!=cst_runtime::Phase::Armed||
        !cst_profile_verified()){
         cst_boot_result="Checkpoint startup refused - verify profile";
-    }else if(!plan.revision){
-        cst_boot_result="No published checkpoint - manual start";
     }else{
+        const bool host=cst_runtime::read_env("CST_RUNTIME_PROFILE")=="lan_host";
+        const auto marker=cst_runtime::read_env("CST_BOOT_NEW");
+        const auto action=cst_boot::start_action(plan,marker,host);
+        if(action==cst_boot::StartAction::Refuse){
+            cst_boot_result="Campaign startup action refused";
+            Msg("[CST] %s",cst_boot_result);return false;
+        }
+        if(action==cst_boot::StartAction::NewHost){
+            if(!cst_runtime::read_env("CST_BOOT_FILE").empty()){
+                cst_boot_result="Conflicting checkpoint - startup refused";
+                Msg("[CST] %s",cst_boot_result);return false;
+            }
+            // Use the original Clear Sky new-game path. The current native
+            // difficulty setting is retained; no automatic story mutations.
+            cst_boot_result="Starting host campaign introduction";
+            Msg("[CST] Starting new host campaign %s",plan.campaign.c_str());
+            Console->Execute("start server(all/single/alife/new) client(localhost)");
+            Console->Execute("main_menu off");
+            return true;
+        }
+        if(action==cst_boot::StartAction::Manual){
+            cst_boot_result=host?"No checkpoint - manual recovery":"Waiting for host checkpoint - manual flow";
+            Msg("[CST] %s",cst_boot_result);return false;
+        }
         try{
             namespace fs=std::filesystem;
             string_path directory{};
