@@ -34,6 +34,7 @@ static std::string cst_lobby_message(const std::string& message){
     if(message=="ERR pre_member")return "Connection expired - retry";
     if(message=="ERR server_start")return "Server failed - check service logs";
     if(message=="ERR profile_preparation")return "Profile unavailable - check logs and retry";
+    if(message=="ERR campaign_plan_changed")return "Campaign checkpoint changed - reopen lobby";
     if(message=="ERR missing_game_files")return "Missing game files";
     return message;
 }
