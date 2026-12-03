@@ -48,6 +48,17 @@ with tempfile.TemporaryDirectory() as td:
             assert g("CUTSCENEREAD")=="CUT1 0 0 0 0"
             assert h("CUTSCENE 2 0 0")=="OK CUTSCENE"
             assert g("CUTSCENEREAD")=="CUT1 1 2 0 0"
+            assert h("POSEPROFILE marsh 0 0 0 0 0 0 csky 1").startswith("STATE ")
+            assert g("POSEPROFILE marsh 0 0 0 0 0 0 csky 1").startswith("STATE ")
+            pose=" P1 marsh 1 2 3 0 0 1 0 1 0 75"
+            assert h("CUTSCENE 3 1 789"+pose)=="OK CUTSCENE"
+            assert g("CUTSCENEREAD")=="CUT1 1 3 1 789"+pose
+            assert g("POSEPROFILE garbage 0 0 0 0 0 0 csky 1").startswith("STATE ")
+            assert g("CUTSCENEREAD")=="CUT1 1 3 1 789"
+            assert g("POSEPROFILE marsh 0 0 0 0 0 0 csky 1").startswith("STATE ")
+            time.sleep(1.6)
+            assert g("CUTSCENEREAD")=="CUT1 1 3 1 789"
+            assert h("CUTSCENE 3 1 789 P1 marsh 1 2 3 0 0 1 0 0 1 75")=="ERR cutscene_arguments"
     finally:
         if process.poll() is None:process.kill()
         process.wait(timeout=5)
