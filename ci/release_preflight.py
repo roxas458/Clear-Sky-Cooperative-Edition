@@ -58,6 +58,16 @@ if "--generated" in sys.argv:
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
+    # Native menu overhaul: no visible consoles on the lobby's service path.
+    handoff = (root / "src/cst_native_handoff.inc").read_text(encoding="utf-8")
+    helper = (root / "src/cst_pre_helper.inc").read_text(encoding="utf-8")
+    assert "CREATE_NO_WINDOW|EXTENDED_STARTUPINFO_PRESENT" in handoff
+    assert "PROC_THREAD_ATTRIBUTE_HANDLE_LIST" in handoff
+    assert "CREATE_NEW_CONSOLE" not in handoff and "CREATE_NEW_CONSOLE" not in helper
+    assert helper.count("cst_native_spawn_service(") == 2, "Native room bypasses service launch"
+    page = (root / "upstream/src/xrGame/ui/cst_native_page.inc").read_text(encoding="utf-8")
+    assert "CstPageId::JoinSettings" in page and "CstAction::NpcSync" in page
+    assert 'st->SetText("Cooperative");' in menu
     for path in (root / "tests").glob("*.py"):
         ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
 print(f"PASS static preflight: {len(overlays)} ordered overlays; Python syntax and required sources")
