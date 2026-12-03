@@ -136,6 +136,45 @@ edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\nb
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_runtime_activation_test tests/cst_runtime_activation_test.cpp)\nadd_test(NAME runtime_activation COMMAND cst_runtime_activation_test)\n")
     f.write("\nadd_executable(cst_profile_switch_test tests/cst_profile_switch_test.cpp)\nadd_test(NAME profile_switch COMMAND cst_profile_switch_test)\n")
+# Runtime filesystem integration: exercise the real locator implementation in
+# a private index. Production aliases and the global FS are never rebound.
+core=root.parent/"xrCore"
+copyfile("ci/cst_profile_switch.hpp",core/"cst_profile_switch.hpp")
+copyfile("ci/cst_locator_profile_lab.inc",core/"cst_locator_profile_lab.inc")
+edit(core/"LocatorAPI.h",'    void rescan_path(pcstr full_path, bool bRecurse);',
+    '''    static bool cst_profile_alias_lab();
+    void rescan_path(pcstr full_path, bool bRecurse);''')
+with (core/"LocatorAPI.cpp").open("a",encoding="utf-8") as f:
+    f.write('\n#include "cst_locator_profile_lab.inc"\n')
+with (root/"Level.cpp").open("a",encoding="utf-8") as f:
+    f.write("""
+void cst_filesystem_console(const char* args) {
+#if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
+    if(!args||std::string(args)!="run"){
+        Msg("[CST] cst_fs_lab run : test private temporary locator aliases");return;
+    }
+    if(g_pGameLevel||GEnv.isDedicatedServer||cst_engine::hook.module||cst_engine::hook.tick||cst_engine::hook.stop){
+        Msg("[CST] FS lab refused: leave the level and disconnect first");return;
+    }
+    const bool passed=CLocatorAPI::cst_profile_alias_lab();
+    Msg("[CST] Runtime filesystem lab: %s",passed?"PASS":"FAIL");
+#else
+    Msg("[CST] Runtime filesystem lab is available only in Windows x64");
+#endif
+}
+""")
+con=root/"console_commands.cpp"
+edit(con,'void cst_stash_console(const char* args);',
+    '''void cst_filesystem_console(const char* args);
+class CCC_CST_Filesystem final : public IConsole_Command {
+public:
+    explicit CCC_CST_Filesystem(pcstr name):IConsole_Command(name){bEmptyArgsHandled=true;bLowerCaseArgs=false;}
+    void Execute(pcstr args) override {cst_filesystem_console(args);}
+};
+void cst_stash_console(const char* args);''')
+edit(con,'    CMD1(CCC_CST_Stash,"cst_stash");',
+    '''    CMD1(CCC_CST_Stash,"cst_stash");
+    CMD1(CCC_CST_Filesystem,"cst_fs_lab");''')
 # Native panel uses the pinned engine's existing CUIWindow/CUIStatic APIs.
 # Keep the original menu and its resource layout intact when the panel closes.
 copyfile("ci/cst_native_panel.inc",root/"ui/cst_native_panel.inc")
