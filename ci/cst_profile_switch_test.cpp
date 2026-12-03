@@ -1,12 +1,15 @@
 #include "../src/cst_profile_switch.hpp"
 #include <cassert>
 #include <iostream>
+#include <stdexcept>
 
 using namespace cst_profile;
 struct Fixture {
     Paths paths;
     bool quiet=true,locks=true,enabled=true,refresh_ok=true,restore_ok=true;
     int fail=-1,writes=0,restores=0;
+    int throw_on=-1;
+    bool throw_refresh=false,throw_restore=false;
     bool quiescent()const{return quiet;}
     bool owns_both()const{return locks;}
     bool supported()const{return enabled;}
@@ -14,11 +17,12 @@ struct Fixture {
     bool assign(Alias alias,const std::string& path){
         ++writes;
         paths[static_cast<std::size_t>(alias)]=path;
+        if(static_cast<int>(alias)==throw_on)throw std::runtime_error("assign");
         return static_cast<int>(alias)!=fail;
     }
-    bool refresh(){return refresh_ok;}
+    bool refresh(){if(throw_refresh)throw std::runtime_error("refresh");return refresh_ok;}
     bool restore(const Paths& source){
-        ++restores;if(!restore_ok)return false;
+        ++restores;if(throw_restore)throw std::runtime_error("restore");if(!restore_ok)return false;
         paths=source;return true;
     }
 };
@@ -50,6 +54,16 @@ int main(){
     assert(transition(io,normal,host)==Result::ApplyFailed&&io.paths==normal);
     io.restore_ok=false;
     assert(transition(io,normal,host)==Result::RollbackFailed);
+
+    Fixture thrown{normal};
+    for(int failure=0;failure<4;++failure){
+        thrown.throw_on=failure;
+        assert(transition(thrown,normal,host)==Result::ApplyFailed&&thrown.paths==normal);
+    }
+    thrown.throw_on=-1;thrown.throw_refresh=true;
+    assert(transition(thrown,normal,host)==Result::ApplyFailed&&thrown.paths==normal);
+    thrown.throw_restore=true;
+    assert(transition(thrown,normal,host)==Result::RollbackFailed);
 
     const std::string root="$app_data_root$ = true| false| $fs_root$| cst_profiles\\lan_host\\\r\n";
     const std::string saves="$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n";
