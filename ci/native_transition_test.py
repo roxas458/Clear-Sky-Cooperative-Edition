@@ -49,7 +49,7 @@ k32.SetEvent.restype = wintypes.BOOL
 k32.CloseHandle.argtypes = [wintypes.HANDLE]
 k32.CloseHandle.restype = wintypes.BOOL
 
-for decision in ("release", "cancel"):
+for decision in ("release", "cancel", "transfer", "corrupt"):
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         bin_dir = root / "bin"
@@ -70,11 +70,34 @@ for decision in ("release", "cancel"):
             env.update(CST_NATIVE_TRANSITION="1", CST_NATIVE_STAGE=name,
                        CST_HANDOFF_TICKET="a" * 64, CST_BOOT_PLAN="BOOT1 fixture 0 0 0", TRANSITION_TEST_STAGE="1",
                        TRANSITION_TEST_MODE="quit")
+            if decision in ("transfer", "corrupt"):
+                import struct
+                data = struct.pack("<III", 0xffffffff, 7, 128) + b"fixture" * 10000
+                checksum = 14695981039346656037
+                for byte in data:
+                    checksum = ((checksum ^ byte) * 1099511628211) & 0xffffffffffffffff
+                spool = root / "transfer.tmp"
+                spool.write_bytes(data if decision == "transfer" else data[:-1] + b"X")
+                env.update(CST_BOOT_PLAN=f"BOOT1 fixture 1 {len(data)} {checksum}",
+                           CST_BOOT_SPOOL=str(spool), TRANSITION_TEST_TRANSFER="1")
+                saves = root / "cst_profiles" / "lan_host" / "savedgames"
+                saves.mkdir(parents=True)
+                (saves / "keep.sav").write_bytes(b"existing")
             args = [str(bin_dir / "cst_launcher.exe"), "host", "127.0.0.1",
                     "--isolated-lan", "--name", "Host"]
             process = subprocess.Popen(args, cwd=root, env=env,
                                        creationflags=subprocess.CREATE_NO_WINDOW)
+            if decision == "corrupt":
+                assert process.wait(timeout=10) != 0
+                assert not (root / "coop.marker").exists()
+                assert not list(saves.glob("cst_team_*.sav"))
+                assert (saves / "keep.sav").read_bytes() == b"existing"
+                continue
             assert k32.WaitForSingleObject(handles[0], 5000) == 0, "worker not prepared"
+            if decision == "transfer":
+                imports = list(saves.glob("cst_team_*.sav"))
+                assert len(imports) == 1 and imports[0].read_bytes() == data
+                assert (saves / "keep.sav").read_bytes() == b"existing"
             assert process.poll() is None
             assert not (root / "coop.marker").exists(), "engine started before release"
             assert (root / "cst_lan_host.ltx").is_file()
@@ -83,9 +106,10 @@ for decision in ("release", "cancel"):
             other = subprocess.run(args + ["--prepare"], cwd=root, env=other_env,
                                    timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
             assert other.returncode != 0, "reservation did not hold profile lock"
-            assert k32.SetEvent(handles[1 if decision == "release" else 2])
-            assert process.wait(timeout=10) == (0 if decision == "release" else 1)
-            assert (root / "coop.marker").exists() == (decision == "release")
+            release = decision in ("release", "transfer")
+            assert k32.SetEvent(handles[1 if release else 2])
+            assert process.wait(timeout=10) == (0 if release else 1)
+            assert (root / "coop.marker").exists() == release
             assert not (root / "solo.marker").exists()
             assert (root / "fsgame.ltx").read_bytes() == original
         finally:
