@@ -52,6 +52,9 @@ void CUIMMShniaga::CstLabels(){
         case CstAction::BrowseServers:label=m_cst_page==CstPageId::Home?"Find servers":"Server browser";break;
         case CstAction::Settings:label="Advanced settings";break;
         case CstAction::ManageLocal:label="Stop local server";break;
+        case CstAction::RuntimeToggle:{
+            auto& runtime=cst_runtime::controller();
+            label=runtime.phase()==cst_runtime::Phase::Armed?"Pause network activation":runtime.phase()==cst_runtime::Phase::Paused?"Resume network activation":runtime.status();break;}
         case CstAction::LeaveSession:label="Leave cooperative session";break;
         case CstAction::ConfirmReturn:label=m_cst_status.empty()?"Confirm return to main menu":m_cst_status;break;
         case CstAction::ConfirmStop:label=m_cst_check?"Checking local server...":m_cst_status.empty()?"Confirm stop (idle only)":m_cst_status;break;
@@ -164,6 +167,10 @@ void CUIMMShniaga::CstClick(){
     case CstAction::Join:CstPage(CstPageId::Join);return;
     case CstAction::Settings:CstPage(CstPageId::JoinSettings);return;
     case CstAction::ManageLocal:CstPage(CstPageId::StopLocal);return;
+    case CstAction::RuntimeToggle:
+        if(!g_pGameLevel&&cst_runtime::controller().toggle())m_cst_status=cst_runtime::controller().status();
+        else m_cst_status="Activation locked - leave session to change";
+        break;
     case CstAction::LeaveSession:CstPage(CstPageId::ReturnSolo);return;
     case CstAction::ConfirmReturn:{
         if(g_pGameLevel||GEnv.isDedicatedServer){m_cst_status="Disconnect from the world first";break;}
