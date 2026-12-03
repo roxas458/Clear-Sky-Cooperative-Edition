@@ -20,6 +20,11 @@ int wmain(){
     if(expect_runtime){
         if(has_runtime!=1||managed[0]!=L'1'||!has_role||has_role>=32||std::wstring(role)!=L"lan_host")return 26;
     }else if(has_runtime||has_role)return 27;
+    wchar_t boot[128]={};
+    const DWORD boot_size=GetEnvironmentVariableW(L"CST_BOOT_PLAN",boot,128);
+    if(expect_runtime){
+        if(!boot_size||boot_size>=128||std::wstring(boot)!=L"BOOT1 fixture 0 0 0")return 28;
+    }else if(boot_size)return 29;
     if(n&&n<128){
         if(command.find(L"-fsltx cst_lan_host.ltx")==std::wstring::npos)return 21;
         if(!fs::is_regular_file("cst_lan_host.ltx"))return 22;
