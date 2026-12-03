@@ -298,17 +298,22 @@ worker=Path("src/cst_launcher.cpp")
 edit(worker,'#include "cst_profile_fs.hpp"','#include "cst_profile_fs.hpp"\n#include "cst_boot_transfer_win.hpp"')
 edit(worker,'        if(stage.active&&!supervised)throw std::runtime_error("Native stage requires a supervised isolated profile");',
     '''        if(stage.active&&!supervised)throw std::runtime_error("Native stage requires a supervised isolated profile");
-        if(!stage.active)SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);
+        if(!stage.active){SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);SetEnvironmentVariableW(L"CST_BOOT_NEW",nullptr);}
         SetEnvironmentVariableW(L"CST_BOOT_FILE",nullptr);''')
 edit(worker,'        if(!stage.wait()){',r"""        if(stage.active){
             wchar_t raw[128]={},source[32768]={};
             const DWORD n=GetEnvironmentVariableW(L"CST_BOOT_PLAN",raw,128);
             const DWORD m=GetEnvironmentVariableW(L"CST_BOOT_SPOOL",source,32768);
+            wchar_t new_marker[4]={};
+            const DWORD fresh=GetEnvironmentVariableW(L"CST_BOOT_NEW",new_marker,4);
+            if(fresh>=4)throw std::runtime_error("Invalid new campaign marker");
             SetEnvironmentVariableW(L"CST_BOOT_SPOOL",nullptr);
             if(n){
                 cst_boot::Plan plan;
                 if(n>=128||!cst_boot::decode(std::string(raw,raw+n),plan))
                     throw std::runtime_error("Invalid campaign boot plan");
+                const auto action=cst_boot::start_action(plan,std::string(new_marker,new_marker+fresh),host);
+                if(action==cst_boot::StartAction::Refuse)throw std::runtime_error("Invalid campaign startup action");
                 if(plan.revision){
                     cst_profile::NativePaths paths;
                     std::string name;
@@ -319,7 +324,7 @@ edit(worker,'        if(!stage.wait()){',r"""        if(stage.active){
                     const std::wstring selected(name.begin(),name.end());
                     setvar(L"CST_BOOT_FILE",selected.c_str());
                 }else if(m)throw std::runtime_error("Unexpected checkpoint payload");
-            }else if(m)throw std::runtime_error("Missing campaign boot plan");
+            }else if(m||fresh)throw std::runtime_error("Missing campaign boot plan");
         }else SetEnvironmentVariableW(L"CST_BOOT_SPOOL",nullptr);
         if(!stage.wait()){""")
 copyfile("ci/cst_campaign_boot_engine.inc",root/"cst_campaign_boot_engine.inc")
