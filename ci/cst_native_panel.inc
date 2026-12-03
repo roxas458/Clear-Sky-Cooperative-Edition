@@ -122,8 +122,8 @@ void CUIMMShniaga::CstPanelRefresh(){
     std::vector<std::string> details;
     switch(m_cst_page){
     case CstPageId::Home:details={"COOPERATIVE CAMPAIGN","Create a private server","or join a saved address.","Original campaign preserved.","Up to four players.","Experimental world sync."};break;
-    case CstPageId::Create:details={"NEW CAMPAIGN","Campaign: "+m_cst_campaign,"Host: "+m_cst_name,"Address: "+m_cst_ip,"Slots: "+std::to_string(m_cst_slots),"Open lobby when ready."};break;
-    case CstPageId::Continue:details={"SAVED CAMPAIGN","Campaign: "+m_cst_campaign,"Address: "+m_cst_ip,"Select a saved campaign.","Load the checkpoint manually.","The original saves stay separate."};break;
+    case CstPageId::Create:details={"NEW CAMPAIGN","Campaign: "+m_cst_campaign,"Host: "+m_cst_name,"Address: "+m_cst_ip,"Slots: "+std::to_string(m_cst_slots),"New host starts the story."};break;
+    case CstPageId::Continue:details={"SAVED CAMPAIGN","Campaign: "+m_cst_campaign,"Address: "+m_cst_ip,"Select a saved campaign.","Shared checkpoint loads if available.","The original saves stay separate."};break;
     case CstPageId::Join:details={"DIRECT CONNECTION","Address: "+m_cst_ip,"Player: "+m_cst_guest_name,m_cst_native_npc?"NPC sync: experimental ON":"NPC sync: OFF","Use advanced settings to change.","Join a compatible idle lobby."};break;
     case CstPageId::Campaigns:details={"CAMPAIGN LIBRARY","Local named campaigns","Select a campaign to continue.","No save is loaded automatically."};break;
     case CstPageId::Servers:case CstPageId::ServerDetails:{
