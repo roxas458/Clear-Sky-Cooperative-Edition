@@ -50,6 +50,8 @@ jobs:
         run: |
           python ci/release_preflight.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/build_native_ui_asset.py --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/release_package_test.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/world_probe_test.py
@@ -595,6 +597,8 @@ jobs:
           Remove-Item -Recurse -Force out/patches -ErrorAction SilentlyContinue
           Remove-Item -Force out/fsgame.ltx -ErrorAction SilentlyContinue
           Copy-Item ci-runtime/* out/
+          python ci/build_native_ui_asset.py out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & out/bin/cst_launcher.exe --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path out/CST_LAUNCHER.exe)) { throw 'Missing unified launcher' }
