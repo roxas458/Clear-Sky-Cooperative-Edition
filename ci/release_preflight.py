@@ -77,6 +77,8 @@ if "--generated" in sys.argv:
     assert "supervised&&code==0&&WaitForSingleObject(return_event.value,0)" in worker
     assert "CloseHandle(lock.value);lock.value=INVALID_HANDLE_VALUE;" in worker
     assert "CST_NATIVE_TRANSITION" in handoff and "CST_NATIVE_RETURN_EVENT" in worker
+    assert "cst_transition::WorkerGate stage;" in worker and "if(!stage.wait())" in worker
+    assert helper.index("stage.prepared(game,old)") < helper.index('pre_output("COMMIT_OK")') < helper.index("stage.release()")
     assert "world.players.empty()&&cst_pre_room.idle()" in server
     assert "local_service.approve();" in server and "local_service.refuse();" in server
     assert 'st->SetText("Cooperative");' in menu
