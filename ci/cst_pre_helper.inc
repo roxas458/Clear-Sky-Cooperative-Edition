@@ -155,6 +155,14 @@ static int native_room(int argc,wchar_t** argv){
                         if(!issued){
                             link.exchange("PREABORT",reply);pre_output("ERR handoff_ticket");return 5;
                         }
+                        // Ask the server for the checkpoint bound to this ticket.
+                        // A changed checkpoint must not silently change the launch.
+                        cst_boot::Plan boot;
+                        if(!link.exchange("PREPLAN "+ticket,reply)||!cst_boot::decode(reply,boot)||
+                           boot.campaign!=info.info.campaign||boot.revision!=info.info.checkpoint){
+                            link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
+                        }
+                        const auto boot_env=wide(cst_boot::encode(boot));
                         // Prepare the actual worker while the old game still owns its window.
                         // It must hold the target profile lock before we authorize the quit.
                         cst_transition::Gate stage;
@@ -164,7 +172,9 @@ static int native_room(int argc,wchar_t** argv){
                         const auto secret=wide(ticket);
                         const bool staged=SetEnvironmentVariableW(L"CST_NATIVE_STAGE",stage.name.c_str())!=FALSE;
                         const bool transferred=staged&&SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",secret.c_str())!=FALSE;
-                        HANDLE game=transferred?cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker)):nullptr;
+                        const bool planned=transferred&&SetEnvironmentVariableW(L"CST_BOOT_PLAN",boot_env.c_str())!=FALSE;
+                        HANDLE game=planned?cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker)):nullptr;
+                        SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);
                         SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",nullptr);
                         SetEnvironmentVariableW(L"CST_NATIVE_STAGE",nullptr);
                         Close game_guard{game};
