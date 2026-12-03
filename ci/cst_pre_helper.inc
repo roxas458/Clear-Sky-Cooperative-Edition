@@ -204,6 +204,10 @@ static int native_room(int argc,wchar_t** argv){
                         if(!game||!stage.prepared(game,old)||!running(game)){
                             link.exchange("PREABORT",reply);pre_output("ERR profile_preparation");return 5;
                         }
+                        Sleep(110);
+                        if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot)){
+                            link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
+                        }
                         if(!pre_output(committed_view)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
                         const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
                         bool closed=false;
