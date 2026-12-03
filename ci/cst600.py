@@ -14,6 +14,7 @@ gui=Path("src/cst_coop_menu.cpp")
 menu=root/"ui/UIMMShniaga.cpp"
 header=root/"ui/UIMMShniaga.h"
 copyfile("ci/cst_local_service.hpp","src/cst_local_service.hpp")
+copyfile("ci/cst_transition_gate.hpp","src/cst_transition_gate.hpp")
 copyfile("ci/cst_pre_session.hpp","src/cst_pre_session.hpp")
 copyfile("ci/cst_pre_session.hpp",root/"ui/cst_pre_session.hpp")
 copyfile("ci/cst_pre_helper.inc","src/cst_pre_helper.inc")
@@ -55,7 +56,11 @@ edit(server,'            }else if(id&&cst_access.denied(id)){',
             }else if(id&&cst_access.denied(id)){''')
 # Native workers hold the isolated profile until the original engine exits.
 worker=Path("src/cst_launcher.cpp")
+edit(worker,'#include <sstream>','#include <sstream>\n#include "cst_transition_gate.hpp"')
 edit(worker,'        if(prepare) return 0;', r"""        if(prepare) return 0;
+        cst_transition::WorkerGate stage;
+        if(!stage.open()||(stage.active&&(!isolated_lan||single)))
+            throw std::runtime_error("Invalid native transition reservation");
         wchar_t native_marker[2]={};
         const bool supervised=isolated_lan&&!single&&
             GetEnvironmentVariableW(L"CST_NATIVE_TRANSITION",native_marker,2)==1&&native_marker[0]==L'1';
@@ -83,6 +88,13 @@ edit(worker,'        return static_cast<int>(code);',r"""        if(supervised&&
             return static_cast<int>(result);
         }
         return static_cast<int>(code);""")
+# Reserve the target profile and finish environment preparation before
+# the visible menu can commit to quitting. No engine starts on cancellation.
+edit(worker,'        STARTUPINFOW startup{}; startup.cb=sizeof(startup);',
+    '''        if(!stage.wait()){
+            std::cerr<<"[CST] Native transition cancelled or expired"<<std::endl;return 1;
+        }
+        STARTUPINFOW startup{}; startup.cb=sizeof(startup);''')
 # Managed native servers alone poll local stop requests at the accept boundary.
 edit(server,'        for(;;) {\n            Sock fd=accept(listener.fd,nullptr,nullptr);',
     '''#ifdef _WIN32
@@ -111,7 +123,7 @@ edit(server,'        for(;;) {\n            Sock fd=accept(listener.fd,nullptr,n
             }
 #endif
             Sock fd=accept(listener.fd,nullptr,nullptr);''')
-edit(gui,'#include "cst_browser_win.hpp"','#include "cst_browser_win.hpp"\n#include "cst_pre_session.hpp"\n#include "cst_local_service.hpp"\n#include <cstdlib>')
+edit(gui,'#include "cst_browser_win.hpp"','#include "cst_browser_win.hpp"\n#include "cst_pre_session.hpp"\n#include "cst_local_service.hpp"\n#include "cst_transition_gate.hpp"\n#include <cstdlib>')
 edit(gui,'#include "cst_native_probe.inc"','#include "cst_native_probe.inc"\n#include "cst_pre_helper.inc"')
 edit(gui,'    if(argc>=2&&std::wstring(argv[1])==L"--native-probe"){',
     '''    if(argc==2&&std::wstring(argv[1])==L"--native-stop"){
