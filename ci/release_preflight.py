@@ -127,9 +127,13 @@ if "--generated" in sys.argv:
     assert helper.index("stage.prepared(game,old)") < helper.index('pre_output("COMMIT_OK")') < helper.index("stage.release()")
     boot = (root / "upstream/src/xrGame/cst_campaign_boot_engine.inc").read_text(encoding="utf-8")
     main_menu = (root / "upstream/src/xrGame/MainMenu.cpp").read_text(encoding="utf-8")
-    assert 'access_verb=="PREPLAN"' in server and 'cst_pre_room.admission(pre.name,ticket)' in server
+    assert 'access_verb=="PREPLAN"' in server and 'cst_pre_room.authorize_transfer(pre.id,pre.name,ticket)' in server
     assert 'link.exchange("PREPLAN "+ticket,reply)' in helper
     assert "boot.revision!=info.info.checkpoint" in helper
+    assert 'access_verb=="PREGET"' in server and "cst_boot::chunk_reply(save.published" in server
+    assert "cst_boot::append_chunk(boot,reply,bytes)" in helper
+    assert worker.index("cst_boot::install(paths[1],plan") < worker.index("if(!stage.wait())")
+    assert 'read_env("CST_BOOT_FILE")' in boot
     assert 'if(!stage.active)SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr)' in worker
     assert "cst_boot_cached_checkpoint())return;" in main_menu
     assert "cst_boot_finished=true" in boot and "cst_cached_engine_save(name,plan)" in boot
