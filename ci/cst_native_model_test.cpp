@@ -1,6 +1,7 @@
 #include "../src/cst_native_model.hpp"
 #include <cassert>
 #include <iostream>
+#include <utility>
 using namespace cst_native;
 int main(){
     assert(rows(Page::Home).size()==6&&rows(Page::Home)[0].action==Action::BrowseServers&&rows(Page::Home)[4].action==Action::ManageLocal);
@@ -15,6 +16,31 @@ int main(){
     auto r=rows(Page::Servers,16,2);assert(r.size()==8&&r[0].index==8&&r[3].index==11);
     r=rows(Page::Servers,16,100);assert(r.size()==7&&r[0].index==12&&r[4].action==Action::Previous);
     assert(rows(Page::ServerDetails).size()==8);
+    // All supported menu pages fit the bounded two-column panel.
+    PanelLayout panel;
+    for(auto page:{Page::Home,Page::Create,Page::Continue,Page::Join,Page::Campaigns,
+                   Page::Servers,Page::ServerDetails,Page::PreLobby,Page::JoinSettings,
+                   Page::StopLocal,Page::Session,Page::ReturnSolo}){
+        const auto model=rows(page,8,0);
+        for(auto size:{std::pair<float,float>{640,480},{800,600},{1024,768},{1920,1080}}){
+            assert(panel_layout(size.first,size.second,model.size(),panel));
+            assert(panel.rows.size()==model.size()&&panel.outer.w<=size.first&&panel.outer.h<=size.second);
+            assert(panel.left.x+panel.left.w<panel.right.x);
+            for(std::size_t i=0;i<panel.rows.size();++i){
+                const auto& rect=panel.rows[i];
+                assert(rect.h>=32&&rect.x>=0&&rect.y>=panel.left.y);
+                assert(rect.y+rect.h<=panel.footer.y);
+                if(i)assert(panel.rows[i-1].y+panel.rows[i-1].h<rect.y);
+            }
+            assert(std::string(page_title(page)).size()>0);
+        }
+    }
+    assert(!panel_layout(320,480,8,panel));
+    assert(!panel_layout(1024,768,9,panel));
+    assert(!panel_layout(1024,768,0,panel));
+    assert(row_style(Action::RoomStart)==RowStyle::Primary);
+    assert(row_style(Action::RoomMember)==RowStyle::Muted);
+    assert(row_style(Action::ConfirmReturn)==RowStyle::Warning);
     ServerRow probe;
     assert(decode_probe("PROBE 127.0.0.1 0 42 SERVERINFO 1 0.50.2 story_01 Host marsh host_relay 1 4 0 ok",probe)&&probe.ms==42&&probe.map=="marsh"&&probe.players==1);
     assert(decode_probe("PROBE 127.0.0.1 5 0",probe)&&probe.code==5&&probe.slots==0);
