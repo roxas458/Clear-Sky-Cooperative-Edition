@@ -63,6 +63,7 @@ edit(server,'        for(;;) {\n            Sock fd=accept(listener.fd,nullptr,n
 #ifdef _WIN32
             if(local_service.enabled){
                 if(local_service.requested()){
+                    if(connections.load()!=0){local_service.refuse();continue;}
                     std::lock_guard<std::mutex> lock(world.mutex);
                     if(connections.load()==0&&world.players.empty()&&cst_pre_room.idle()){
                         std::cout<<"Native local server stopped (idle)"<<std::endl;
