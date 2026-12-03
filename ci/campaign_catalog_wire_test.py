@@ -91,6 +91,13 @@ with tempfile.TemporaryDirectory() as td:
             assert h("PREPLAN "+ht[1])==expected
             assert g("PREPLAN "+gt[1])==expected
             assert g("PREPLAN "+ht[1])=="ERR campaign_plan"
+            assert g("PREGET "+ht[1]+" 1 0")=="ERR campaign_chunk"
+            assert h("PREGET "+ht[1]+" 2 0")=="ERR campaign_chunk"
+            assert h("PREGET "+ht[1]+" 1 1")=="ERR campaign_chunk"
+            assert h("PREGET "+ht[1]+" 1 0")=="BOOTDATA 0 "+data.hex()
+            assert g("PREGET "+gt[1]+" 1 0")=="BOOTDATA 0 "+data.hex()
+            assert g("PREABORT").startswith("PRELOBBY ")
+            assert g("PREGET "+gt[1]+" 1 0")=="ERR campaign_chunk"
     with server("story_b") as p:
         with peer(p) as h:
             assert join(h,"Host")=="CAMPAIGNPLAYER 1 1"
