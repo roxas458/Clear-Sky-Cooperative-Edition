@@ -13,6 +13,7 @@ server=Path("src/server.cpp")
 gui=Path("src/cst_coop_menu.cpp")
 menu=root/"ui/UIMMShniaga.cpp"
 header=root/"ui/UIMMShniaga.h"
+copyfile("ci/cst_local_service.hpp","src/cst_local_service.hpp")
 copyfile("ci/cst_pre_session.hpp","src/cst_pre_session.hpp")
 copyfile("ci/cst_pre_session.hpp",root/"ui/cst_pre_session.hpp")
 copyfile("ci/cst_pre_helper.inc","src/cst_pre_helper.inc")
@@ -21,6 +22,7 @@ copyfile("ci/pre_session_test.cpp","tests/pre_session_test.cpp")
 edit(server,'static cst_admin::Gate cst_access;',
     '''static cst_admin::Gate cst_access;
 #include "cst_pre_session.hpp"
+#include "cst_local_service.hpp"
 static cst_pre::Room cst_pre_room;''')
 edit(server,'            if(named_campaign)world.campaign.attach(world.disk,campaign_id,designated_host,campaign_slots);',
     '''            if(named_campaign){
@@ -50,10 +52,41 @@ edit(server,'            }else if(id&&cst_access.denied(id)){',
                     else reply=cst_pre_room.request(pre.id,line);
                 }else reply="ERR pre_connection";
             }else if(id&&cst_access.denied(id)){''')
+# Managed native servers alone poll local stop requests at the accept boundary.
+edit(server,'        for(;;) {\n            Sock fd=accept(listener.fd,nullptr,nullptr);',
+    '''#ifdef _WIN32
+        cst_local_service::Control local_service;
+        if(named_campaign&&cst_local_service::managed()&&!local_service.start(std::filesystem::current_path()))
+            throw std::runtime_error("Cannot initialize native local server control");
+#endif
+        for(;;) {
+#ifdef _WIN32
+            if(local_service.enabled){
+                if(local_service.requested()){
+                    std::lock_guard<std::mutex> lock(world.mutex);
+                    if(connections.load()==0&&world.players.empty()&&cst_pre_room.idle()){
+                        std::cout<<"Native local server stopped (idle)"<<std::endl;
+                        local_service.approve();
+                        return 0;
+                    }
+                    local_service.refuse();
+                }
+                fd_set readable;FD_ZERO(&readable);FD_SET(listener.fd,&readable);
+                timeval timeout{0,200000};
+                const int ready=select(0,&readable,nullptr,nullptr,&timeout);
+                if(ready==0)continue;
+                if(ready==SOCKET_ERROR)throw std::runtime_error("Native listener select failed");
+            }
+#endif
+            Sock fd=accept(listener.fd,nullptr,nullptr);''')
 edit(gui,'#include "cst_browser_win.hpp"','#include "cst_browser_win.hpp"\n#include "cst_pre_session.hpp"\n#include <cstdlib>')
 edit(gui,'#include "cst_native_probe.inc"','#include "cst_native_probe.inc"\n#include "cst_pre_helper.inc"')
 edit(gui,'    if(argc>=2&&std::wstring(argv[1])==L"--native-probe"){',
-    '''    if(argc>=2&&std::wstring(argv[1])==L"--native-room"){
+    '''    if(argc==2&&std::wstring(argv[1])==L"--native-stop"){
+        int result=14;try{result=cst_local_service::stop(root);}catch(...){}
+        LocalFree(argv);return result;
+    }
+    if(argc>=2&&std::wstring(argv[1])==L"--native-room"){
         int result=1;try{result=native_room(argc,argv);}catch(...){pre_output("ERR room_failed");}
         LocalFree(argv);return result;
     }
