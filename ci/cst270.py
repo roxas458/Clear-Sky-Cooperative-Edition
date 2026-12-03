@@ -22,11 +22,11 @@ inline bool header_ok(const std::string& bytes) {''')
 edit(server,'#include "cst_persistent_world.hpp"','#include "cst_persistent_world.hpp"\n#include "cst_save_history.hpp"')
 edit(server,"    cst_persist::Checkpoint checkpoint;","    cst_save_history::Checkpoint checkpoint;")
 transfer=Path("src/cst_checkpoint_bridge.inc")
-edit(transfer,"    bool upload=false;\n    std::filesystem::path path;","    bool upload=false,history_only=false;\n    uint64_t selected_revision=0;\n    std::filesystem::path path;")
-edit(transfer,'++generation; pending=false; path.clear(); result="IDLE";','++generation; pending=false; upload=false;history_only=false;selected_revision=0;path.clear(); result="IDLE";')
-edit(transfer,"    bool upload=false, active=false;","    bool upload=false, active=false,history_only=false,verified=false;\n    uint64_t selected_revision=0,expected_checksum=0;")
-edit(transfer,"generation=checkpoint.generation; path=checkpoint.path; upload=checkpoint.upload;",
-    "generation=checkpoint.generation; path=checkpoint.path; upload=checkpoint.upload;\n                history_only=checkpoint.history_only;selected_revision=checkpoint.selected_revision;verified=false;expected_checksum=0;")
+edit(transfer,"    bool upload=false,first=false;\n    std::filesystem::path path;","    bool upload=false,first=false,history_only=false;\n    uint64_t selected_revision=0;\n    std::filesystem::path path;")
+edit(transfer,'++generation; pending=false; path.clear(); result="IDLE";','++generation; pending=false; upload=false;first=false;history_only=false;selected_revision=0;path.clear(); result="IDLE";')
+edit(transfer,"    bool upload=false, first=false, active=false;","    bool upload=false, first=false, active=false,history_only=false,verified=false;\n    uint64_t selected_revision=0,expected_checksum=0;")
+edit(transfer,"generation=checkpoint.generation; path=checkpoint.path; upload=checkpoint.upload;first=checkpoint.first;",
+    "generation=checkpoint.generation; path=checkpoint.path; upload=checkpoint.upload;first=checkpoint.first;\n                history_only=checkpoint.history_only;selected_revision=checkpoint.selected_revision;verified=false;expected_checksum=0;")
 edit(transfer,"        if (start && upload) {","        if(start&&history_only){\n            if(!exchange(fd,\"CHECKPOINT HISTORY\",reply))return false;\n            if(reply.rfind(\"HISTORY \",0)==0&&reply.size()<160)finish(reply);\n            else finish(\"ERR history_unavailable\");\n            return true;\n        }\n        if (start && upload) {")
 edit(transfer,'            command="META";','            command="META2 "+std::to_string(selected_revision);')
 edit(transfer,'''        } else if (start) {
