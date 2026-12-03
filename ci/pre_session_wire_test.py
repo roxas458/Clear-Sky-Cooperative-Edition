@@ -43,6 +43,9 @@ with tempfile.TemporaryDirectory() as root:
             ht=h("PRETICKET "+rev(h)).split()
             gt=g("PRETICKET "+rev(g)).split()
             assert ht[0]==gt[0]=="TICKET1" and len(ht[1])==len(gt[1])==64 and ht[1]!=gt[1]
+            assert h("PREPLAN "+gt[1])=="ERR campaign_plan"
+            assert h("PREPLAN "+ht[1])=="BOOT1 pre_test 0 0 0"
+            assert g("PREPLAN "+gt[1])=="BOOT1 pre_test 0 0 0"
             assert x("JOIN Host")=="ERR handoff_reserved"
             assert x("HANDOFF Host "+gt[1])=="OK HANDOFF"
             assert x("JOIN Host")=="ERR handoff_invalid"
