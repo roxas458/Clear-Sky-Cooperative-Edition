@@ -11,7 +11,7 @@ void CUIMMShniaga::CstLabels(){
     for(std::size_t i=0;i<m_cst_rows.size()&&i<m_cst_buttons.size();++i){
         const auto r=m_cst_rows[i];std::string label;
         switch(r.action){
-        case CstAction::Create:label="Create campaign";break;
+        case CstAction::Create:label="Create server";break;
         case CstAction::Continue:label="Continue campaign";break;
         case CstAction::Join:label="Join by IP";break;
         case CstAction::Campaign:label="Campaign: "+m_cst_campaign;break;
@@ -19,17 +19,18 @@ void CUIMMShniaga::CstLabels(){
         case CstAction::Address:label="IPv4: "+m_cst_ip;break;
         case CstAction::Slots:label="Players: "+std::to_string(m_cst_slots)+"  [- / +]";break;
         case CstAction::BrowseCampaigns:label="Choose saved campaign";break;
-        case CstAction::BrowseServers:label="Server browser";break;
+        case CstAction::BrowseServers:label=m_cst_page==CstPageId::Home?"Find servers":"Server browser";break;
+        case CstAction::Settings:label="Advanced settings";break;
         case CstAction::SaveServer:
             label=std::find(m_cst_saved.begin(),m_cst_saved.end(),m_cst_ip)!=m_cst_saved.end()?
                 (m_cst_ip=="127.0.0.1"?"Local server (saved)":"Remove saved IP"):"Save this IP";break;
         case CstAction::Check:label=m_cst_status.empty()?(m_cst_page==CstPageId::Join?"Check connection":"Check campaign"):m_cst_status;break;
-        case CstAction::NpcSync:label=m_cst_entity_replication?"NPC sync: ON + entities (test)":m_cst_native_npc?"Native NPC sync: ON (test)":"Native NPC sync: OFF";break;
-        case CstAction::Start:label=m_cst_check?"Checking...":"Open cooperative lobby";break;
+        case CstAction::NpcSync:label=m_cst_entity_replication?"NPC sync: entities (test)":m_cst_native_npc?"NPC sync: ON (test)":"NPC sync: OFF";break;
+        case CstAction::Start:label=m_cst_check?"Connecting...":m_cst_page==CstPageId::Join?"Join lobby":"Open lobby";break;
         case CstAction::RoomMember:{
             const auto& v=m_cst_room_view;
             if(r.index<v.members.size()){
-                const auto& m=v.members[r.index];label=m.name.substr(0,20)+(m.id==v.host?" [HOST]":"")+(m.id==v.self?" [YOU]":"")+(m.entered?" | Entering":m.ready?" | Ready":" | Not ready");
+                const auto& m=v.members[r.index];label=m.name.substr(0,20)+(m.id==v.host?" [Host]":"")+(m.id==v.self?" [You]":"")+(m.entered?" - Entering":m.ready?" - Ready":" - Waiting");
             }else label=r.index<v.slots?"Empty slot":r.index==0&&!v.self?"Connecting...":"-";
             break;}
         case CstAction::RoomReady:{
@@ -91,6 +92,7 @@ void CUIMMShniaga::CstBack(){
     case CstPageId::Home:ShowMain();break;
     case CstPageId::PreLobby:CstRoomStop();m_cst_room_args.clear();CstPage(CstPageId::Home);break;
     case CstPageId::Campaigns:CstPage(CstPageId::Continue);break;
+    case CstPageId::JoinSettings:CstPage(CstPageId::Join);break;
     case CstPageId::ServerDetails:CstPage(CstPageId::Servers);break;
     case CstPageId::Servers:CstStopProbe();CstPage(m_cst_browser_return);break;
     default:CstPage(CstPageId::Home);break;
@@ -122,6 +124,7 @@ void CUIMMShniaga::CstClick(){
     case CstAction::Create:CstPage(CstPageId::Create);return;
     case CstAction::Continue:CstPage(CstPageId::Continue);return;
     case CstAction::Join:CstPage(CstPageId::Join);return;
+    case CstAction::Settings:CstPage(CstPageId::JoinSettings);return;
     case CstAction::Campaign:case CstAction::Name:case CstAction::Address:
         m_cst_edit=m_selected_btn;m_cst_field=r.action;m_cst_backup=CstField();m_cst_editor.begin(CstField());
         m_cst_status="Type / paste; Enter or Esc";break;
