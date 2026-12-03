@@ -100,3 +100,36 @@ for decision in ("release", "cancel"):
             for event in handles:
                 k32.CloseHandle(event)
 print("PASS staged native transition: reservation, explicit release, cancellation and lock isolation")
+
+
+# Refuse a custom save alias before writing a generated profile or launching
+# the disposable engine. The original LTX and normal save remain unchanged.
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp)
+    bin_dir = root / "bin"
+    bin_dir.mkdir()
+    shutil.copy2(worker, bin_dir / "cst_launcher.exe")
+    shutil.copy2(fixture, bin_dir / "xrEngine.exe")
+    (bin_dir / "cst_bridge.dll").touch()
+    unsafe = original.replace(b"$game_saves$ = true| false| $app_data_root$| savedgames",
+                              b"$game_saves$ = true| false| $fs_root$| original_data\\savedgames")
+    assert unsafe != original
+    (root / "fsgame.ltx").write_bytes(unsafe)
+    normal_save = root / "original_data" / "savedgames" / "keep.sav"
+    normal_save.parent.mkdir(parents=True)
+    normal_save.write_bytes(b"fixture")
+    env = {k:v for k,v in os.environ.items() if not k.upper().startswith("CST_")}
+    env.update(CST_NATIVE_TRANSITION="1", CST_NATIVE_STAGE=f"Local\\CST.Stage.{os.getpid()}.{time.monotonic_ns()}")
+    result = subprocess.run([str(bin_dir / "cst_launcher.exe"), "host", "127.0.0.1",
+                             "--isolated-lan", "--name", "Host"],
+                            cwd=root, env=env, timeout=5,
+                            creationflags=subprocess.CREATE_NO_WINDOW,
+                            capture_output=True)
+    assert result.returncode != 0
+    assert b"Unsafe staged profile layout" in result.stderr, result.stderr
+    assert not (root / "cst_lan_host.ltx").exists()
+    assert not (root / "cst_profiles" / "lan_host").exists()
+    assert not (root / "coop.marker").exists()
+    assert (root / "fsgame.ltx").read_bytes() == unsafe
+    assert normal_save.read_bytes() == b"fixture"
+print("PASS unsafe staged alias refused before profile creation")
