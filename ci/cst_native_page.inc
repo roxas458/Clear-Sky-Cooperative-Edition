@@ -55,6 +55,8 @@ void CUIMMShniaga::CstLabels(){
         case CstAction::RuntimeToggle:{
             auto& runtime=cst_runtime::controller();
             label=runtime.phase()==cst_runtime::Phase::Armed?"Pause network activation":runtime.phase()==cst_runtime::Phase::Paused?"Resume network activation":runtime.status();break;}
+        case CstAction::DeactivateNetwork:label=cst_runtime::controller().blocked()?cst_runtime::controller().status():"Disconnect network";break;
+        case CstAction::ConfirmDeactivate:label=m_cst_status.empty()?"Confirm disconnect":m_cst_status;break;
         case CstAction::LeaveSession:label="Leave cooperative session";break;
         case CstAction::ConfirmReturn:label=m_cst_status.empty()?"Confirm return to main menu":m_cst_status;break;
         case CstAction::ConfirmStop:label=m_cst_check?"Checking local server...":m_cst_status.empty()?"Confirm stop (idle only)":m_cst_status;break;
@@ -130,7 +132,7 @@ void CUIMMShniaga::CstBack(){
     m_cst_start=false;m_cst_abandoned=true;
     switch(m_cst_page){
     case CstPageId::Home:case CstPageId::Session:ShowMain();break;
-    case CstPageId::ReturnSolo:CstPage(CstPageId::Session);break;
+    case CstPageId::ReturnSolo:case CstPageId::Deactivate:CstPage(CstPageId::Session);break;
     case CstPageId::PreLobby:CstRoomStop();m_cst_room_args.clear();CstPage(CstPageId::Home);break;
     case CstPageId::Campaigns:CstPage(CstPageId::Continue);break;
     case CstPageId::JoinSettings:CstPage(CstPageId::Join);break;
@@ -171,6 +173,13 @@ void CUIMMShniaga::CstClick(){
         if(!g_pGameLevel&&cst_runtime::controller().toggle())m_cst_status=cst_runtime::controller().status();
         else m_cst_status="Activation locked - leave session to change";
         break;
+    case CstAction::DeactivateNetwork:
+        if(!cst_runtime::controller().can_deactivate()){m_cst_status=cst_runtime::controller().status();break;}
+        CstPage(CstPageId::Deactivate);return;
+    case CstAction::ConfirmDeactivate:
+        if(g_pGameLevel){m_cst_status="Save and leave the level first";break;}
+        if(cst_runtime_deactivate()){CstPage(CstPageId::Session);return;}
+        m_cst_status=cst_runtime::controller().status();break;
     case CstAction::LeaveSession:CstPage(CstPageId::ReturnSolo);return;
     case CstAction::ConfirmReturn:{
         if(g_pGameLevel||GEnv.isDedicatedServer){m_cst_status="Disconnect from the world first";break;}
