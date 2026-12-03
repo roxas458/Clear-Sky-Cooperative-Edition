@@ -56,8 +56,8 @@ public:
     }
     bool deactivate(bool level_present,bool bridge_clean){
         if(!managed()||level_present)return false;
-        if(phase_==Phase::Inactive)return true;
         if(!cleanup_ok_||!bridge_clean||phase_==Phase::CleanupFault){phase_=Phase::CleanupFault;return false;}
+        if(phase_==Phase::Inactive)return true;
         config_={};phase_=Phase::Inactive;return true;
     }
     void environment_cleanup_failed(){if(managed())phase_=Phase::CleanupFault;}
