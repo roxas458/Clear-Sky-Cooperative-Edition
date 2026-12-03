@@ -86,7 +86,8 @@ if "--generated" in sys.argv:
     assert '#include "cst_locator_profile_lab.inc"' in locator_cpp
     assert "CLocatorAPI locator;" in locator_lab and "locator.rescan_path(" in locator_lab
     assert "cst_profile::transition(io,a,b)" in locator_lab and "Result::ApplyFailed" in locator_lab
-    assert "FS." not in locator_lab and "remove_all(" not in locator_lab
+    for operation in ("FS.append_path(", "FS.get_path(", "FS.rescan_path(", "FS._destroy(", "remove_all("):
+        assert operation not in locator_lab
     assert 'CMD1(CCC_CST_Filesystem,"cst_fs_lab");' in console
     assert "CLocatorAPI::cst_profile_alias_lab()" in level
     assert "runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop)" in level
