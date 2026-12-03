@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     return stream.readline().decode("ascii").strip()
                 assert command("JOIN Host").startswith("OK JOIN ")
                 assert stop(menu) == 12, "Active player must block shutdown"
-                assert command("SERVERINFO 1").startswith("SERVERINFO ")
+                assert command("STATE2").startswith("STATE ")
                 assert proc.poll() is None
         # The socket worker may need a short time to finish its normal cleanup.
         deadline = time.monotonic() + 8
