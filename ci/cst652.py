@@ -75,7 +75,7 @@ edit(hook,'    bool watching_checkpoint=false;',
         char result[96]{};cst_cutscene::View view;
         if(scene_read(result,sizeof(result))<=0||!cst_cutscene::decode(result,view)||!view.host)
             scene_notice="Host camera: waiting";
-        else scene_notice=view.scene.active?"Host scripted camera: active":"Host scripted camera: idle";
+        else scene_notice=cst_cutscene::status(cst_cutscene::compare(view,local));
     }
     bool watching_checkpoint=false;''')
 edit(hook,'        if(watching_checkpoint)checkpoint_frame();',
