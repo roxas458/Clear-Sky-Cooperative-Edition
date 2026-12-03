@@ -69,7 +69,7 @@ inline bool isolated_ltx(const std::string& data,Role r){
         const auto key=lower(trim(line.substr(0,eq)));
         for(std::size_t i=0;i<count;++i){
             if(key!=aliases[i])continue;
-            if(++seen[i]!=1)return false;
+            if(++seen[i]!=1||(i!=0&&!seen[0]))return false;
             std::array<std::string,4> fields;
             std::size_t start=eq+1;
             for(std::size_t j=0;j<4;++j){
@@ -92,6 +92,7 @@ enum class Result { Switched, AlreadyCurrent, Busy, Unsupported, Invalid, ApplyF
 template<class Adapter>
 Result transition(Adapter& io,const Paths& from,const Paths& to){
     if(!valid(from,from)||!valid(to,to))return Result::Invalid;
+    if(from!=to&&(from[0].rfind(to[0]+"/",0)==0||to[0].rfind(from[0]+"/",0)==0))return Result::Invalid;
     if(!io.quiescent())return Result::Busy;
     if(!io.owns_both())return Result::Busy;
     if(!io.supported())return Result::Unsupported;
