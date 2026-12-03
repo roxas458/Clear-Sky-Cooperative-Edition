@@ -1,0 +1,40 @@
+// Stand-in engine for Windows transition regression; never installed in the game.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+int wmain(){
+    namespace fs=std::filesystem;
+    wchar_t event_name[128]={};
+    const DWORD n=GetEnvironmentVariableW(L"CST_NATIVE_RETURN_EVENT",event_name,128);
+    const auto command=std::wstring(GetCommandLineW());
+    if(n&&n<128){
+        if(command.find(L"-fsltx cst_lan_host.ltx")==std::wstring::npos)return 21;
+        if(!fs::is_regular_file("cst_lan_host.ltx"))return 22;
+        std::ofstream("coop.marker")<<"isolated";
+        wchar_t mode[32]={};GetEnvironmentVariableW(L"TRANSITION_TEST_MODE",mode,32);
+        if(std::wstring(mode)==L"quit")return 0;
+        HANDLE event=OpenEventW(EVENT_MODIFY_STATE,FALSE,event_name);
+        if(!event)return 23;
+        const bool ok=SetEvent(event)!=FALSE;CloseHandle(event);
+        if(!ok)return 24;
+        return std::wstring(mode)==L"crash"?25:0;
+    }
+    // Normal mode must use original FS configuration and zero CST variables.
+    if(command.find(L"-fsltx")!=std::wstring::npos)return 31;
+    auto* block=GetEnvironmentStringsW();
+    if(!block)return 32;
+    bool clean=true;
+    for(auto* p=block;*p;p+=wcslen(p)+1)
+        if(_wcsnicmp(p,L"CST_",4)==0)clean=false;
+    FreeEnvironmentStringsW(block);
+    if(!clean)return 33;
+    HANDLE old=CreateFileW(L"cst_profiles\\lan_host\\launch.lock",GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(old==INVALID_HANDLE_VALUE)return 34;
+    CloseHandle(old);
+    std::ofstream("solo.marker")<<"original";
+    return 0;
+}
