@@ -90,7 +90,27 @@ try:
         assert dll.cst_ui_ready(new_epoch,1)
         assert wait(story_result)=="OK STORYREADY"
         wait(lambda:" P 2 1 marsh" in story())
+        # The real bridge must stop and relinquish its server slot, not
+        # merely hide the local roster. Repeated stop must remain harmless.
         dll.cst_stop()
+        dll.cst_stop()
+        dll.cst_status.argtypes=[C.c_char_p,C.c_uint]
+        dll.cst_status.restype=C.c_int
+        dll.cst_tick.argtypes=[C.c_char_p,C.c_float,C.c_float,C.c_float]
+        dll.cst_tick.restype=C.c_int
+        assert dll.cst_status(result,len(result))>0 and result.value==b"OFFLINE"
+        assert not dll.cst_tick(b"marsh",4,2,3)
+        observer=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))
+        observer_stream=stack.enter_context(observer.makefile("rwb"))
+        def only_host():
+            observer_stream.write(b"SERVERINFO 1\n");observer_stream.flush()
+            info=observer_stream.readline().decode().strip().split()
+            assert info[0:2]==["SERVERINFO","1"],info
+            return info[7]=="1"
+        wait(only_host)
+        for _ in range(5):
+            time.sleep(.2)
+            assert only_host(), "Stopped bridge reconnected unexpectedly"
         assert not roster()
         assert not dll.cst_ui_fetch(new_epoch,target)
         assert not dll.cst_ui_ready(new_epoch,1)
