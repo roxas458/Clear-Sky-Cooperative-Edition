@@ -50,9 +50,9 @@ const char* cst_boot_status(){
 bool cst_boot_cached_checkpoint(){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
     if(cst_boot_finished||g_pGameLevel||GEnv.isDedicatedServer)return false;
+    cst_boot_finished=true; // Inspect the startup request only once per process.
     const auto raw=cst_runtime::read_env("CST_BOOT_PLAN");
     if(raw.empty())return false;
-    cst_boot_finished=true; // Never repeat after a failed or successful attempt.
     cst_boot::Plan plan;
     if(!cst_boot::decode(raw,plan)||!ClearSkyMode||
        cst_runtime::controller().phase()!=cst_runtime::Phase::Armed||
