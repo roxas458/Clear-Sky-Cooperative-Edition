@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 worker, fixture = [pathlib.Path(x).resolve() for x in sys.argv[1:]]
-original = b"; unchanged original\r\n$app_data_root$ = true| false| $fs_root$| original_data\\\r\n$logs$ = true| false| $app_data_root$| logs\\\r\n"
+original = b"; unchanged original\r\n$app_data_root$ = true| false| $fs_root$| original_data\\\r\n$logs$ = true| false| $app_data_root$| logs\\\r\n$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n$screenshots$ = true| false| $app_data_root$| screenshots\\\r\n"
 for mode, expected, returned in (("return", 0, True), ("quit", 0, False), ("crash", 25, False)):
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
