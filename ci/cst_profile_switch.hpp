@@ -35,6 +35,56 @@ inline bool valid(const Paths& actual,const Paths& wanted){
     if(wanted[0].empty()||wanted!=expected(wanted[0]))return false;
     return actual==wanted;
 }
+// Validate the generated LTX before releasing the staged worker. A custom
+// profile that redirects saves/logs/screenshots elsewhere is not supported.
+inline std::string trim(std::string s){
+    const auto first=s.find_first_not_of(" \t\r");
+    if(first==std::string::npos)return {};
+    return s.substr(first,s.find_last_not_of(" \t\r")-first+1);
+}
+inline std::string lower(std::string s){
+    for(auto& c:s)if(c>='A'&&c<='Z')c=static_cast<char>(c-'A'+'a');
+    return s;
+}
+inline std::string folder(std::string s){
+    s=lower(trim(s));
+    for(auto& c:s)if(c=='\\')c='/';
+    while(!s.empty()&&s.back()=='/')s.pop_back();
+    return s;
+}
+inline bool isolated_ltx(const std::string& data,Role r){
+    if(r!=Role::LanHost&&r!=Role::LanGuest)return false;
+    std::array<unsigned,count> seen{};
+    const std::array<std::string,count> roots={"$fs_root$","$app_data_root$","$app_data_root$","$app_data_root$"};
+    const std::array<std::string,count> folders={std::string("cst_profiles/")+name(r),"savedgames","logs","screenshots"};
+    std::size_t pos=0;
+    while(pos<data.size()){
+        const auto end=data.find('\n',pos);
+        auto line=data.substr(pos,end==std::string::npos?std::string::npos:end-pos);
+        pos=end==std::string::npos?data.size():end+1;
+        const auto comment=line.find(';');
+        if(comment!=std::string::npos)line.resize(comment);
+        const auto eq=line.find('=');
+        if(eq==std::string::npos)continue;
+        const auto key=lower(trim(line.substr(0,eq)));
+        for(std::size_t i=0;i<count;++i){
+            if(key!=aliases[i])continue;
+            if(++seen[i]!=1)return false;
+            std::array<std::string,4> fields;
+            std::size_t start=eq+1;
+            for(std::size_t j=0;j<4;++j){
+                const auto sep=line.find('|',start);
+                if(j<3&&sep==std::string::npos)return false;
+                fields[j]=trim(line.substr(start,sep==std::string::npos?std::string::npos:sep-start));
+                start=sep==std::string::npos?line.size():sep+1;
+            }
+            if(lower(fields[0])!="true"||lower(fields[1])!="false"||
+               lower(fields[2])!=roots[i]||folder(fields[3])!=folders[i])return false;
+        }
+    }
+    for(auto n:seen)if(n!=1)return false;
+    return true;
+}
 enum class Result { Switched, AlreadyCurrent, Busy, Unsupported, Invalid, ApplyFailed, RollbackFailed };
 // A future adapter must own both profile locks, prove that all file consumers
 // are quiescent, and invalidate dependent caches. No production adapter is
