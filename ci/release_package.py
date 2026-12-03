@@ -10,6 +10,7 @@ from pathlib import Path
 
 VERSION = "0.64.8"
 REQUIRED = (
+    "gamedata/textures/cst/menu_fill.dds",
     "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
     "bin/cst_launcher.exe", "bin/cst_coop_menu.exe", "CST_README.txt",
