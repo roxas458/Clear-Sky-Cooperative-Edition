@@ -12,6 +12,20 @@ int main(){
     assert(!matches(decoded,other));
     assert(!matches(decoded,bytes+"x"));
     assert(decode("BOOT1 story_b 0 0 0",decoded)&&!matches(decoded,bytes));
+    const Plan empty=decoded;
+    assert(request_new(empty,true,true,true));
+    for(unsigned flags=0;flags<7;++flags)
+        assert(!request_new(empty,(flags&1)!=0,(flags&2)!=0,(flags&4)!=0));
+    assert(!request_new(p,true,true,true));
+    assert(start_action(empty,"1",true)==StartAction::NewHost);
+    assert(start_action(empty,"1",false)==StartAction::Refuse);
+    assert(start_action(empty,"",false)==StartAction::Manual);
+    assert(start_action(empty,"",true)==StartAction::Manual);
+    assert(start_action(p,"",true)==StartAction::LoadCheckpoint);
+    assert(start_action(p,"",false)==StartAction::LoadCheckpoint);
+    assert(start_action(p,"1",true)==StartAction::Refuse);
+    assert(start_action(empty,"invalid",true)==StartAction::Refuse);
+    assert(start_action(Plan{},"1",true)==StartAction::Refuse);
     for(auto line:{"BOOT1 ../story 0 0 0","BOOT1 story_a 0 1 1",
                    "BOOT1 story_a 1 12 1","BOOT1 story_a 1 16777217 1",
                    "BOOT1 story_a 18446744073709551616 30 1",
