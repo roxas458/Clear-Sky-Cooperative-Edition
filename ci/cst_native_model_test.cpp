@@ -22,7 +22,8 @@ int main(){
                    Page::Servers,Page::ServerDetails,Page::PreLobby,Page::JoinSettings,
                    Page::StopLocal,Page::Session,Page::ReturnSolo}){
         const auto model=rows(page,8,0);
-        for(auto size:{std::pair<float,float>{640,480},{800,600},{1024,768},{1920,1080}}){
+        const std::pair<float,float> sizes[]={{640,480},{800,600},{1024,768},{1920,1080}};
+        for(const auto& size:sizes){
             assert(panel_layout(size.first,size.second,model.size(),panel));
             assert(panel.rows.size()==model.size()&&panel.outer.w<=size.first&&panel.outer.h<=size.second);
             assert(panel.left.x+panel.left.w<panel.right.x);
