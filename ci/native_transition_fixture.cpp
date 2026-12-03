@@ -13,6 +13,13 @@ int wmain(){
     const auto command=std::wstring(GetCommandLineW());
     wchar_t leaked_stage[128]={};
     if(GetEnvironmentVariableW(L"CST_NATIVE_STAGE",leaked_stage,128))return 20;
+    wchar_t staged[2]={},managed[2]={},role[32]={};
+    const bool expect_runtime=GetEnvironmentVariableW(L"TRANSITION_TEST_STAGE",staged,2)==1&&staged[0]==L'1';
+    const DWORD has_runtime=GetEnvironmentVariableW(L"CST_RUNTIME_MANAGED",managed,2);
+    const DWORD has_role=GetEnvironmentVariableW(L"CST_RUNTIME_PROFILE",role,32);
+    if(expect_runtime){
+        if(has_runtime!=1||managed[0]!=L'1'||!has_role||has_role>=32||std::wstring(role)!=L"lan_host")return 26;
+    }else if(has_runtime||has_role)return 27;
     if(n&&n<128){
         if(command.find(L"-fsltx cst_lan_host.ltx")==std::wstring::npos)return 21;
         if(!fs::is_regular_file("cst_lan_host.ltx"))return 22;
