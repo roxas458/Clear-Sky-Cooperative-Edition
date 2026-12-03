@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import contextmanager
 
 exe = str(pathlib.Path(sys.argv[1]).resolve())
@@ -37,7 +38,11 @@ with tempfile.TemporaryDirectory() as td:
     def join(c,name):
         assert c("JOIN "+name).startswith("OK JOIN ")
         return c("CAMPAIGNPLAYER")
-    data=struct.pack("<III",0xffffffff,7,128)+b"A"*8192
+    # Exercise two full pre-game chunks and a short final chunk, not just a
+    # tiny save that fits into a single server reply.
+    transfer_chunk=65536
+    data=struct.pack("<III",0xffffffff,7,128)+(bytes(range(256))*513)[:2*transfer_chunk+37-12]
+    assert len(data)==2*transfer_chunk+37
     with server("story_a") as p:
         with peer(p) as h,peer(p) as g,peer(p) as duplicate,peer(p) as full:
             assert join(h,"Host")=="CAMPAIGNPLAYER 1 1"
@@ -50,6 +55,7 @@ with tempfile.TemporaryDirectory() as td:
             assert "host_relay" in h("CAMPAIGNINFO")
             assert h("CHECKPOINT START "+str(len(data)))=="OK START"
             for i in range(0,len(data),4096):
+                time.sleep(.11)
                 assert h(f"CHECKPOINT PUT {i} "+data[i:i+4096].hex())=="OK PUT"
             assert h("CHECKPOINT COMMIT")=="OK COMMIT"
             assert g("CAMPAIGNINFO").split()[-2]=="1"
@@ -65,7 +71,6 @@ with tempfile.TemporaryDirectory() as td:
     # descriptor for both approved lobby participants before gameplay JOIN.
     with server("story_a") as p:
         with peer(p) as raw_h,peer(p) as raw_g:
-            import time
             def paced(command):
                 def send(line):
                     time.sleep(.11)
@@ -94,8 +99,17 @@ with tempfile.TemporaryDirectory() as td:
             assert g("PREGET "+ht[1]+" 1 0")=="ERR campaign_chunk"
             assert h("PREGET "+ht[1]+" 2 0")=="ERR campaign_chunk"
             assert h("PREGET "+ht[1]+" 1 1")=="ERR campaign_chunk"
-            assert h("PREGET "+ht[1]+" 1 0")=="BOOTDATA 0 "+data.hex()
-            assert g("PREGET "+gt[1]+" 1 0")=="BOOTDATA 0 "+data.hex()
+            for command,ticket in ((h,ht[1]),(g,gt[1])):
+                received=bytearray()
+                for offset in range(0,len(data),transfer_chunk):
+                    reply=command(f"PREGET {ticket} 1 {offset}")
+                    tag,position,encoded=reply.split()
+                    assert tag=="BOOTDATA" and int(position)==offset
+                    chunk=bytes.fromhex(encoded)
+                    assert len(chunk)==min(transfer_chunk,len(data)-offset)
+                    received.extend(chunk)
+                assert received==data
+                assert command(f"PREGET {ticket} 1 {3*transfer_chunk}")=="ERR campaign_chunk"
             assert g("PREABORT").startswith("PRELOBBY ")
             assert g("PREGET "+gt[1]+" 1 0")=="ERR campaign_chunk"
     with server("story_b") as p:
