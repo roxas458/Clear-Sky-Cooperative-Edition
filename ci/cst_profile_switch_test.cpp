@@ -1,0 +1,68 @@
+#include "../src/cst_profile_switch.hpp"
+#include <cassert>
+#include <iostream>
+
+using namespace cst_profile;
+struct Fixture {
+    Paths paths;
+    bool quiet=true,locks=true,enabled=true,refresh_ok=true,restore_ok=true;
+    int fail=-1,writes=0,restores=0;
+    bool quiescent()const{return quiet;}
+    bool owns_both()const{return locks;}
+    bool supported()const{return enabled;}
+    Paths snapshot()const{return paths;}
+    bool assign(Alias alias,const std::string& path){
+        ++writes;
+        paths[static_cast<std::size_t>(alias)]=path;
+        return static_cast<int>(alias)!=fail;
+    }
+    bool refresh(){return refresh_ok;}
+    bool restore(const Paths& source){
+        ++restores;if(!restore_ok)return false;
+        paths=source;return true;
+    }
+};
+int main(){
+    const auto normal=expected("c:/game/normal");
+    const auto host=expected("c:/game/cst_profiles/lan_host");
+    const auto guest=expected("c:/game/cst_profiles/lan_guest");
+    Fixture io{normal};
+    assert(transition(io,normal,host)==Result::Switched&&io.paths==host&&io.writes==4);
+    assert(transition(io,host,guest)==Result::Switched&&io.paths==guest);
+    assert(transition(io,guest,normal)==Result::Switched&&io.paths==normal);
+    assert(transition(io,normal,normal)==Result::AlreadyCurrent);
+    const auto before=io.writes;
+    io.quiet=false;
+    assert(transition(io,normal,host)==Result::Busy);
+    io.quiet=true;io.locks=false;
+    assert(transition(io,normal,host)==Result::Busy);
+    io.locks=true;io.enabled=false;
+    assert(transition(io,normal,host)==Result::Unsupported&&io.writes==before);
+    io.enabled=true;
+    assert(transition(io,normal,expected(normal[0]+"/child"))==Result::Invalid);
+    auto wrong=host;wrong[1]=normal[1];
+    assert(transition(io,normal,wrong)==Result::Invalid);
+    for(int failure=0;failure<4;++failure){
+        io.fail=failure;
+        assert(transition(io,normal,host)==Result::ApplyFailed&&io.paths==normal);
+    }
+    io.fail=-1;io.refresh_ok=false;
+    assert(transition(io,normal,host)==Result::ApplyFailed&&io.paths==normal);
+    io.restore_ok=false;
+    assert(transition(io,normal,host)==Result::RollbackFailed);
+
+    const std::string root="$app_data_root$ = true| false| $fs_root$| cst_profiles\\lan_host\\\r\n";
+    const std::string saves="$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n";
+    const std::string logs="$logs$ = true| false| $app_data_root$| logs\\\r\n";
+    const std::string shots="$screenshots$ = true| false| $app_data_root$| screenshots\\\r\n";
+    const auto ltx=root+saves+logs+shots;
+    assert(isolated_ltx(ltx,Role::LanHost));
+    assert(!isolated_ltx(ltx,Role::LanGuest));
+    assert(!isolated_ltx(ltx,Role::Normal));
+    assert(!isolated_ltx(ltx+saves,Role::LanHost));
+    assert(!isolated_ltx(root+logs+shots,Role::LanHost));
+    assert(!isolated_ltx(saves+root+logs+shots,Role::LanHost));
+    assert(!isolated_ltx(root+"$game_saves$ = true| false| $fs_root$| original\\savedgames\\\n"+logs+shots,Role::LanHost));
+    assert(!isolated_ltx(root+"$game_saves$ = true| false| $app_data_root$| ../savedgames\\\n"+logs+shots,Role::LanHost));
+    std::cout<<"PASS profile alias contract, transaction rollback and layout validation\n";
+}
