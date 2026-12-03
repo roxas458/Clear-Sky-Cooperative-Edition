@@ -100,14 +100,16 @@ Result transition(Adapter& io,const Paths& from,const Paths& to){
     if(from==to)return Result::AlreadyCurrent;
     // The transaction backend must not publish the new profile to gameplay
     // before every alias and its caches have been verified.
-    for(std::size_t i=0;i<count;++i){
-        if(!io.assign(static_cast<Alias>(i),to[i])){
+    const auto rollback=[&]() noexcept {
+        try{
             return io.restore(from)&&valid(io.snapshot(),from)?Result::ApplyFailed:Result::RollbackFailed;
-        }
-    }
-    if(!io.refresh()||!valid(io.snapshot(),to)){
-        return io.restore(from)&&valid(io.snapshot(),from)?Result::ApplyFailed:Result::RollbackFailed;
-    }
-    return Result::Switched;
+        }catch(...){return Result::RollbackFailed;}
+    };
+    try{
+        for(std::size_t i=0;i<count;++i)
+            if(!io.assign(static_cast<Alias>(i),to[i]))return rollback();
+        if(!io.refresh()||!valid(io.snapshot(),to))return rollback();
+        return Result::Switched;
+    }catch(...){return rollback();}
 }
 }
