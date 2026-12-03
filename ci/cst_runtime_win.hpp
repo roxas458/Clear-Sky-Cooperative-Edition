@@ -13,8 +13,11 @@ inline std::string read_env(const char* key){
     return n&&n<sizeof(value)?std::string(value,n):std::string{};
 }
 inline Config current_config(){
-    return {read_env("CST_RUNTIME_PROFILE"),read_env("CST_IP"),
-            read_env("CST_NAME"),read_env("CST_HANDOFF_TICKET")};
+    const auto role=read_env("CST_RUNTIME_PROFILE");
+    const auto marker=read_env("CST_RUNTIME_MANAGED");
+    const auto event=read_env("CST_NATIVE_RETURN_EVENT");
+    const bool ready=marker=="1"&&read_env("CST_PORT")=="27040"&&event.rfind("Local\\CST.Return.",0)==0;
+    return {ready?role:std::string{},read_env("CST_IP"),read_env("CST_NAME"),read_env("CST_HANDOFF_TICKET")};
 }
 inline Activation& controller(){
     // Shared across xrGame translation units. Only the engine/main-menu
@@ -23,13 +26,14 @@ inline Activation& controller(){
         Activation a;
         const auto config=current_config();
         const auto marker=read_env("CST_RUNTIME_MANAGED");
-        a.initialize(!marker.empty()||!config.role.empty(),config);
+        a.initialize(!marker.empty()||!read_env("CST_RUNTIME_PROFILE").empty(),config);
         return a;
     }();
     return instance;
 }
+inline bool& world_ready(){static bool ready=false;return ready;}
 inline bool permit_start(){
-    return controller().permit(current_config(),true);
+    return controller().permit(current_config(),world_ready());
 }
 }
 #endif
