@@ -3,11 +3,12 @@
 #include <iostream>
 using namespace cst_native;
 int main(){
-    assert(rows(Page::Home).size()==5&&rows(Page::Home)[0].action==Action::BrowseServers);
+    assert(rows(Page::Home).size()==6&&rows(Page::Home)[0].action==Action::BrowseServers&&rows(Page::Home)[4].action==Action::ManageLocal);
     assert(rows(Page::Create).size()==7&&rows(Page::Join).size()==8);
     assert(rows(Page::Continue)[0].action==Action::BrowseCampaigns);
     assert(rows(Page::Join)[4].action==Action::Settings);
     assert(rows(Page::JoinSettings).size()==2&&rows(Page::JoinSettings)[0].action==Action::NpcSync&&rows(Page::JoinSettings)[1].action==Action::Back);
+    assert(rows(Page::StopLocal).size()==2&&rows(Page::StopLocal)[0].action==Action::ConfirmStop&&rows(Page::StopLocal)[1].action==Action::Back);
     assert(rows(Page::Campaigns,0).size()==1);
     auto r=rows(Page::Servers,16,2);assert(r.size()==8&&r[0].index==8&&r[3].index==11);
     r=rows(Page::Servers,16,100);assert(r.size()==7&&r[0].index==12&&r[4].action==Action::Previous);
