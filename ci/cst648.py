@@ -175,6 +175,57 @@ void cst_stash_console(const char* args);''')
 edit(con,'    CMD1(CCC_CST_Stash,"cst_stash");',
     '''    CMD1(CCC_CST_Stash,"cst_stash");
     CMD1(CCC_CST_Filesystem,"cst_fs_lab");''')
+# Profile consumers: bind last-save name to its actual save directory.
+# Do not remount production aliases or replay settings inside a live engine.
+copyfile("ci/cst_profile_consumers.hpp",root/"cst_profile_consumers.hpp")
+copyfile("ci/cst_save_consumer.inc",root/"cst_save_consumer.inc")
+copyfile("ci/cst_profile_consumers.hpp","src/cst_profile_consumers.hpp")
+copyfile("ci/cst_profile_consumers_test.cpp","tests/cst_profile_consumers_test.cpp")
+edit(con,'string_path g_last_saved_game;',
+    'string_path g_last_saved_game;\n#include "cst_save_consumer.inc"')
+edit(con,'class CCC_LoadLastSave : public IConsole_Command\n{\npublic:\n    CCC_LoadLastSave(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }\n    virtual void Execute(LPCSTR args)\n    {',
+    '''class CCC_LoadLastSave : public IConsole_Command
+{
+public:
+    CCC_LoadLastSave(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    virtual void Execute(LPCSTR args)
+    {
+        cst_reconcile_last_save();''')
+edit(con,'            xr_strcpy(g_last_saved_game, saved_game);',
+    '            xr_strcpy(g_last_saved_game, saved_game);\n            cst_remember_last_save();')
+edit(con,'    virtual void Save(IWriter* F)\n    {\n        if (!*g_last_saved_game)',
+    '    virtual void Save(IWriter* F)\n    {\n        cst_reconcile_last_save();\n        if (!*g_last_saved_game)')
+storage=root/"alife_storage_manager.cpp"
+edit(storage,'extern string_path g_last_saved_game;',
+    'extern string_path g_last_saved_game;\nvoid cst_remember_last_save();')
+edit(storage,'    xr_strcpy(g_last_saved_game, save_name);',
+    '    xr_strcpy(g_last_saved_game, save_name);\n    cst_remember_last_save();',count=2)
+edit(menu,'extern string_path g_last_saved_game;',
+    'extern string_path g_last_saved_game;\nvoid cst_reconcile_last_save();')
+edit(menu,'        if (!*g_last_saved_game || !CSavedGameWrapper::valid_saved_game(g_last_saved_game))',
+    '        cst_reconcile_last_save();\n        if (!*g_last_saved_game || !CSavedGameWrapper::valid_saved_game(g_last_saved_game))')
+# A file removed since indexing must not crash the save-menu validation.
+wrapper=root/"saved_game_wrapper.cpp"
+edit(wrapper,'    IReader* stream = FS.r_open(file_name);\n    bool result = valid_saved_game(*stream);',
+    '    IReader* stream = FS.r_open(file_name);\n    if (!stream)\n        return false;\n    bool result = valid_saved_game(*stream);')
+# Default config serialization must not copy still-live values to a new mount.
+engine=root.parent/"xrEngine"
+copyfile("ci/cst_profile_consumers.hpp",engine/"cst_profile_consumers.hpp")
+copyfile("ci/cst_settings_consumer.inc",engine/"cst_settings_consumer.inc")
+edit(engine/"xr_ioc_cmd.cpp",'class CCC_SaveCFG : public IConsole_Command',
+    '#include "cst_settings_consumer.inc"\nclass CCC_SaveCFG : public IConsole_Command')
+edit(engine/"xr_ioc_cmd.cpp",'        xr_strcpy(cfg_full_name, (xr_strlen(args) > 0) ? args : Console->ConfigFile);',
+    '''        if (!xr_strlen(args) && !cst_default_config_write_allowed())
+            return;
+        xr_strcpy(cfg_full_name, (xr_strlen(args) > 0) ? args : Console->ConfigFile);''')
+edit(engine/"x_ray.cpp",'void execUserScript()\n{\n    ZoneScoped;',
+    '''void cst_capture_settings_owner();
+void execUserScript()
+{
+    ZoneScoped;
+    cst_capture_settings_owner();''')
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_profile_consumers_test tests/cst_profile_consumers_test.cpp)\nadd_test(NAME profile_consumers COMMAND cst_profile_consumers_test)\n")
 # Native panel uses the pinned engine's existing CUIWindow/CUIStatic APIs.
 # Keep the original menu and its resource layout intact when the panel closes.
 copyfile("ci/cst_native_panel.inc",root/"ui/cst_native_panel.inc")
