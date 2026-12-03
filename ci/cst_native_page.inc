@@ -2,6 +2,20 @@
 using CstPageId=cst_native::Page;
 using CstAction=cst_native::Action;
 
+static HANDLE cst_return_event(){
+    wchar_t name[128]={};
+    const DWORD size=GetEnvironmentVariableW(L"CST_NATIVE_RETURN_EVENT",name,128);
+    if(!size||size>=128)return nullptr;
+    const std::wstring value(name,size);
+    if(value.rfind(L"Local\\CST.Return.",0)!=0)return nullptr;
+    return OpenEventW(EVENT_MODIFY_STATE,FALSE,value.c_str());
+}
+static bool cst_supervised_session(){
+    HANDLE event=cst_return_event();
+    if(!event)return false;
+    CloseHandle(event);return true;
+}
+
 std::string& CUIMMShniaga::CstField(){
     if(m_cst_field==CstAction::Campaign)return m_cst_campaign;
     if(m_cst_field==CstAction::Address)return m_cst_ip;
@@ -37,6 +51,8 @@ void CUIMMShniaga::CstLabels(){
         case CstAction::BrowseServers:label=m_cst_page==CstPageId::Home?"Find servers":"Server browser";break;
         case CstAction::Settings:label="Advanced settings";break;
         case CstAction::ManageLocal:label="Stop local server";break;
+        case CstAction::LeaveSession:label="Leave cooperative session";break;
+        case CstAction::ConfirmReturn:label=m_cst_status.empty()?"Confirm return to main menu":m_cst_status;break;
         case CstAction::ConfirmStop:label=m_cst_check?"Checking local server...":m_cst_status.empty()?"Confirm stop (idle only)":m_cst_status;break;
         case CstAction::SaveServer:
             label=std::find(m_cst_saved.begin(),m_cst_saved.end(),m_cst_ip)!=m_cst_saved.end()?
@@ -102,12 +118,13 @@ void CUIMMShniaga::CstPage(CstPageId page){
 void CUIMMShniaga::CstShow(){
     if(g_pGameLevel||GEnv.isDedicatedServer||m_cst_buttons.size()!=8)return;
     try{cst_native_servers(m_cst_saved);}catch(...){m_cst_saved={"127.0.0.1"};}
-    CstPage(CstPageId::Home);
+    CstPage(cst_supervised_session()?CstPageId::Session:CstPageId::Home);
 }
 void CUIMMShniaga::CstBack(){
     m_cst_start=false;m_cst_abandoned=true;
     switch(m_cst_page){
-    case CstPageId::Home:ShowMain();break;
+    case CstPageId::Home:case CstPageId::Session:ShowMain();break;
+    case CstPageId::ReturnSolo:CstPage(CstPageId::Session);break;
     case CstPageId::PreLobby:CstRoomStop();m_cst_room_args.clear();CstPage(CstPageId::Home);break;
     case CstPageId::Campaigns:CstPage(CstPageId::Continue);break;
     case CstPageId::JoinSettings:CstPage(CstPageId::Join);break;
@@ -144,6 +161,15 @@ void CUIMMShniaga::CstClick(){
     case CstAction::Join:CstPage(CstPageId::Join);return;
     case CstAction::Settings:CstPage(CstPageId::JoinSettings);return;
     case CstAction::ManageLocal:CstPage(CstPageId::StopLocal);return;
+    case CstAction::LeaveSession:CstPage(CstPageId::ReturnSolo);return;
+    case CstAction::ConfirmReturn:{
+        if(g_pGameLevel||GEnv.isDedicatedServer){m_cst_status="Disconnect from the world first";break;}
+        HANDLE event=cst_return_event();
+        if(!event){m_cst_status="Return unavailable - restart manually";break;}
+        const bool signaled=SetEvent(event)!=FALSE;CloseHandle(event);
+        if(!signaled){m_cst_status="Return failed - retry";break;}
+        m_cst_status="Returning to main menu...";CstLabels();
+        Console->Execute("quit");return;}
     case CstAction::ConfirmStop:
         m_cst_start=false;m_cst_abandoned=false;
         m_cst_check=cst_native_process("--native-stop");
