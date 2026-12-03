@@ -23,6 +23,7 @@ edit(server,'    if(op=="FIRSTCHECKPOINT"){',
         // process() holds the world mutex; never persist or replay this state.
         static cst_cutscene::State cutscene;
         if(!id||!world.players.count(id))return "ERR cutscene_session";
+        if(line.size()>cst_cutscene::wire_limit)return "ERR cutscene_arguments";
         if(op=="CUTSCENEREAD")
             {
             if(!end(in))return "ERR cutscene_arguments";
@@ -146,9 +147,10 @@ old=Path("ci-runtime/CST_0.65.1_README.txt")
 new=old.with_name("CST_0.65.2_README.txt")
 new.write_text(old.read_text(encoding="utf-8").replace("0.65.1 - Shared Game Start","0.65.2 - Cutscene Synchronization",1)+"""
 
-Cutscene Synchronization foundation: native absolute scripted camera events
-are observed and host state is shared with connected peers. No remote camera
-playback, input lock, story callback replay or synchronized introduction yet.
+Cutscene Synchronization: native absolute scripted camera events are observed.
+Connected guests may opt into sampled same-map viewpoint preview with
+cst_camera_follow on/off. No synchronized animation, input lock, callback
+replay or synchronized introduction yet.
 See CUTSCENE_SYNC_0652.md.
 """,encoding="utf-8")
 old.unlink()
