@@ -127,6 +127,12 @@ void CUIMMShniaga::CstShow(){
     if(g_pGameLevel||GEnv.isDedicatedServer||m_cst_buttons.size()!=8)return;
     try{cst_native_servers(m_cst_saved);}catch(...){m_cst_saved={"127.0.0.1"};}
     CstPage(cst_supervised_session()?CstPageId::Session:CstPageId::Home);
+    if(m_cst_page==CstPageId::Session&&cst_runtime::controller().managed()){
+        const bool ok=cst_profile_verified();
+        if(!ok)cst_runtime::controller().profile_invalid();
+        m_cst_status=ok?"Profile folders verified":"Profile mismatch - return to normal menu";
+        CstLabels();
+    }
 }
 void CUIMMShniaga::CstBack(){
     m_cst_start=false;m_cst_abandoned=true;
