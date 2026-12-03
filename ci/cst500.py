@@ -25,7 +25,8 @@ edit(gui,'            if(LOWORD(wp)==BROWSER_ADD)browser_add();',
             else if(LOWORD(wp)==BROWSER_ADD)browser_add();''')
 edit(gui,'590,635,nullptr','590,680,nullptr')
 edit(gui,'CLEAR SKY TOGETHER  /  0.49.0','CLEAR SKY TOGETHER BETA  /  0.49.0')
-edit(root/"ui/UIMMShniaga.cpp",'st->SetText("Cooperative");','st->SetText("Cooperative Beta");')
+# Keep the original short main-menu entry introduced by 0.38.0.
+edit(root/"ui/UIMMShniaga.cpp",'st->SetText("Cooperative");','st->SetText("Cooperative");')
 # Native configuration page, without the desktop setup on menu click.
 menu=root/"ui/UIMMShniaga.cpp"
 header=root/"ui/UIMMShniaga.h"
