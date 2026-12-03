@@ -148,10 +148,16 @@ with (core/"LocatorAPI.cpp").open("a",encoding="utf-8") as f:
     f.write('\n#include "cst_locator_profile_lab.inc"\n')
 with (root/"Level.cpp").open("a",encoding="utf-8") as f:
     f.write("""
+#include "xrCore/log.h"
 void cst_filesystem_console(const char* args) {
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
+    if(args&&std::string(args)=="consumers"){
+        const int log_state=cst_log_profile_state();
+        Msg("[CST] Log consumer: %s",log_state==1?"current profile":log_state==0?"no active writer":"different or unresolved profile");
+        return;
+    }
     if(!args||std::string(args)!="run"){
-        Msg("[CST] cst_fs_lab run : test private temporary locator aliases");return;
+        Msg("[CST] cst_fs_lab run : test private temporary locator aliases; consumers : inspect log ownership");return;
     }
     if(g_pGameLevel||GEnv.isDedicatedServer||cst_engine::hook.module||cst_engine::hook.tick||cst_engine::hook.stop){
         Msg("[CST] FS lab refused: leave the level and disconnect first");return;
@@ -175,6 +181,29 @@ void cst_stash_console(const char* args);''')
 edit(con,'    CMD1(CCC_CST_Stash,"cst_stash");',
     '''    CMD1(CCC_CST_Stash,"cst_stash");
     CMD1(CCC_CST_Filesystem,"cst_fs_lab");''')
+# Report the existing log writer's destination; do not close or rotate it.
+copyfile("ci/cst_profile_consumers.hpp",core/"cst_profile_consumers.hpp")
+edit(core/"log.h",'void XRCORE_API FlushLog();',
+    'void XRCORE_API FlushLog();\nint XRCORE_API cst_log_profile_state();')
+with (core/"log.cpp").open("a",encoding="utf-8") as f:
+    f.write("""
+#include "cst_profile_consumers.hpp"
+int XRCORE_API cst_log_profile_state(){
+#if defined(XR_PLATFORM_WINDOWS)
+    std::string filename;
+    {
+        ScopeLock scope{ &logCS };
+        if(!LogWriter)return 0;
+        filename=log_file_name;
+    }
+    string_path directory{};
+    if(!FS.path_exist("$logs$")||!FS.update_path(directory,"$logs$","",false))return 2;
+    return cst_consumers::log_matches(directory,filename)?1:2;
+#else
+    return 0;
+#endif
+}
+""")
 # Profile consumers: bind last-save name to its actual save directory.
 # Do not remount production aliases or replay settings inside a live engine.
 copyfile("ci/cst_profile_consumers.hpp",root/"cst_profile_consumers.hpp")
