@@ -63,6 +63,21 @@ copyfile("ci/WORLD_PERSISTENCE_0648.md","ci-runtime/WORLD_PERSISTENCE_0648.md")
 copyfile("ci/replication_lab_wire_test.py","ci-runtime/replication_lab_wire_test.py")
 copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
+# Runtime activation is owned by xrGame and shared by the menu and level hook.
+copyfile("ci/cst_runtime_activation.hpp",root/"cst_runtime_activation.hpp")
+copyfile("ci/cst_runtime_win.hpp",root/"cst_runtime_win.hpp")
+copyfile("ci/cst_runtime_activation.hpp","src/cst_runtime_activation.hpp")
+copyfile("ci/cst_runtime_activation_test.cpp","tests/cst_runtime_activation_test.cpp")
+edit(hook,'#include "cst_zone_mailbox.hpp"','#include "cst_zone_mailbox.hpp"\n#include "cst_runtime_win.hpp"')
+edit(hook,'        attempted=true;',
+    '''        if(!cst_runtime::permit_start())return;
+        attempted=true;''')
+edit(hook,'        Msg("[CST] network bridge started");',
+    '''        cst_runtime::controller().bridge_started();
+        Msg("[CST] network bridge started");''')
+edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\n#include "cst_native_page.inc"')
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_runtime_activation_test tests/cst_runtime_activation_test.cpp)\nadd_test(NAME runtime_activation COMMAND cst_runtime_activation_test)\n")
 # Native panel uses the pinned engine's existing CUIWindow/CUIStatic APIs.
 # Keep the original menu and its resource layout intact when the panel closes.
 copyfile("ci/cst_native_panel.inc",root/"ui/cst_native_panel.inc")
