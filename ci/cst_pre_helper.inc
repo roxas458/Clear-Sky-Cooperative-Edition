@@ -20,7 +20,7 @@ struct PreLink {
         }
         return true;
     }
-    bool exchange(const std::string& cmd,std::string& reply){
+    bool exchange(const std::string& cmd,std::string& reply,std::size_t capacity=cst_pre::capacity){
         auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
         auto remaining=[&](){auto n=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now()).count();return n>0?static_cast<int>(n):0;};
         const auto text=cmd+"\n";std::size_t sent=0;reply.clear();
@@ -30,10 +30,10 @@ struct PreLink {
             if(n<=0)return false;sent+=static_cast<std::size_t>(n);
         }
         while(remaining()&&cst_browser::ready(sock.value,false,remaining())){
-            char buf[128];const int n=recv(sock.value,buf,sizeof(buf),0);if(n<=0)return false;
+            char buf[8192];const int n=recv(sock.value,buf,sizeof(buf),0);if(n<=0)return false;
             for(int i=0;i<n;++i){
                 if(buf[i]=='\n'){if(i!=n-1)return false;if(!reply.empty()&&reply.back()=='\r')reply.pop_back();return true;}
-                if(reply.size()>=cst_pre::capacity-1)return false;reply+=buf[i];
+                if(reply.size()>=capacity-1)return false;reply+=buf[i];
             }
         }
         return false;
@@ -163,6 +163,27 @@ static int native_room(int argc,wchar_t** argv){
                             link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
                         }
                         const auto boot_env=wide(cst_boot::encode(boot));
+                        cst_boot::Temporary spool;
+                        if(boot.revision){
+                            std::string bytes;bytes.reserve(static_cast<std::size_t>(boot.size));
+                            const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(40);
+                            bool ok=true;
+                            while(bytes.size()<boot.size){
+                                DWORD available=0;
+                                if(std::chrono::steady_clock::now()>=until||
+                                   WaitForSingleObject(old,0)!=WAIT_TIMEOUT||
+                                   !PeekNamedPipe(input,nullptr,0,nullptr,&available,nullptr)){ok=false;break;}
+                                Sleep(110); // stay below the existing control rate gate
+                                const auto cmd="PREGET "+ticket+" "+std::to_string(boot.revision)+" "+std::to_string(bytes.size());
+                                if(!link.exchange(cmd,reply,2*cst_boot::transfer_chunk+64)||
+                                   !cst_boot::append_chunk(boot,reply,bytes)){ok=false;break;}
+                                if(!pre_output("TRANSFER "+std::to_string(bytes.size())+"/"+std::to_string(boot.size))){ok=false;break;}
+                            }
+                            if(!ok||!cst_checkpoint::header_ok(bytes)||!cst_boot::matches(boot,bytes)||
+                               !spool.create(fs::temp_directory_path(),bytes)){
+                                link.exchange("PREABORT",reply);pre_output("ERR checkpoint_transfer");return 5;
+                            }
+                        }
                         // Prepare the actual worker while the old game still owns its window.
                         // It must hold the target profile lock before we authorize the quit.
                         cst_transition::Gate stage;
@@ -172,9 +193,11 @@ static int native_room(int argc,wchar_t** argv){
                         const auto secret=wide(ticket);
                         const bool staged=SetEnvironmentVariableW(L"CST_NATIVE_STAGE",stage.name.c_str())!=FALSE;
                         const bool transferred=staged&&SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",secret.c_str())!=FALSE;
-                        const bool planned=transferred&&SetEnvironmentVariableW(L"CST_BOOT_PLAN",boot_env.c_str())!=FALSE;
+                        const bool spooled=SetEnvironmentVariableW(L"CST_BOOT_SPOOL",spool.path.empty()?nullptr:spool.path.c_str())!=FALSE||spool.path.empty();
+                        const bool planned=transferred&&spooled&&SetEnvironmentVariableW(L"CST_BOOT_PLAN",boot_env.c_str())!=FALSE;
                         HANDLE game=planned?cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker)):nullptr;
                         SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);
+                        SetEnvironmentVariableW(L"CST_BOOT_SPOOL",nullptr);
                         SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",nullptr);
                         SetEnvironmentVariableW(L"CST_NATIVE_STAGE",nullptr);
                         Close game_guard{game};
@@ -197,6 +220,9 @@ static int native_room(int argc,wchar_t** argv){
                             return 1;
                         }
                         // Parent has exited and the server still confirms our committed seat.
+                        if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot)){
+                            link.exchange("PREABORT",reply);MessageBoxW(nullptr,L"Campaign checkpoint changed. Reopen the game and retry.",L"CST",MB_OK|MB_ICONERROR);return 1;
+                        }
                         // Release only the worker already holding the correct profile.
                         if(!running(game)||!stage.release()){
                             link.exchange("PREABORT",reply);
