@@ -113,9 +113,44 @@ with tempfile.TemporaryDirectory() as td:
             assert g("PREABORT").startswith("PRELOBBY ")
             assert g("PREGET "+gt[1]+" 1 0")=="ERR campaign_chunk"
     with server("story_b") as p:
-        with peer(p) as h:
-            assert join(h,"Host")=="CAMPAIGNPLAYER 1 1"
-            assert h("CHECKPOINT META")=="ERR no_checkpoint"
+        with peer(p) as raw_h,peer(p) as raw_g,peer(p) as gameplay_h,peer(p) as gameplay_g:
+            def pace(command):
+                def send(line):
+                    time.sleep(.11)
+                    return command(line)
+                return send
+            h,g=pace(raw_h),pace(raw_g)
+            def rev(c):return c("PREREAD").split()[2]
+            assert h("PREJOIN Host").startswith("PRELOBBY ")
+            assert g("PREJOIN Guest").startswith("PRELOBBY ")
+            assert h("PREREADY "+rev(h)+" 1").startswith("PRELOBBY ")
+            assert g("PREREADY "+rev(g)+" 1").startswith("PRELOBBY ")
+            assert h("PRESTART "+rev(h)).startswith("PRELOBBY ")
+            for c in (h,g):
+                assert c("PREENTER "+rev(c)).startswith("PRELOBBY ")
+                assert c("PRECOMMIT "+rev(c)).startswith("PRELOBBY ")
+            ht=h("PRETICKET "+rev(h)).split()[1]
+            gt=g("PRETICKET "+rev(g)).split()[1]
+            assert h("PREWAIT "+ht)=="ERR first_start_wait"
+            assert g("PREWAIT "+gt)=="OK WAIT"
+            assert g("PRESEAL "+gt)=="ERR first_start_wait"
+            assert g("PREPLAN "+gt)=="BOOT1 story_b 0 0 0"
+            assert gameplay_h("HANDOFF Host "+ht)=="OK HANDOFF"
+            assert gameplay_h("JOIN Host").startswith("OK JOIN ")
+            assert gameplay_g("HANDOFF Guest "+gt)=="OK HANDOFF"
+            assert gameplay_g("JOIN Guest")=="ERR handoff_invalid"
+            first=struct.pack("<III",0xffffffff,7,128)+b"first checkpoint"
+            assert gameplay_h("FIRSTCHECKPOINT START "+str(len(first)))=="OK START"
+            assert gameplay_h("FIRSTCHECKPOINT PUT 0 "+first.hex())=="OK PUT"
+            assert gameplay_h("FIRSTCHECKPOINT COMMIT")=="OK COMMIT"
+            assert gameplay_h("FIRSTCHECKPOINT START "+str(len(first)))=="ERR first_checkpoint_exists"
+            assert g("PREPLAN "+gt).startswith(f"BOOT1 story_b 1 {len(first)} ")
+            assert g("PREGET "+gt+" 1 0")=="BOOTDATA 0 "+first.hex()
+            assert g("PRESEAL "+gt)=="OK SEAL"
+            assert gameplay_g("HANDOFF Guest "+gt)=="OK HANDOFF"
+            assert gameplay_g("JOIN Guest").startswith("OK JOIN ")
+            assert gameplay_g("CHECKPOINT META")==f"SAVE 1 {len(first)}"
+            assert gameplay_g("FIRSTCHECKPOINT START "+str(len(first)))=="ERR host_only"
     with server() as p:
         with peer(p) as h:
             assert join(h,"Host")=="ERR no_campaign"
@@ -123,7 +158,7 @@ with tempfile.TemporaryDirectory() as td:
     a=root/"cst_campaigns"/"campaign_story_a"
     b=root/"cst_campaigns"/"campaign_story_b"
     assert (a/"campaign.cst").is_file() and (a/"checkpoint.cst").is_file()
-    assert (b/"campaign.cst").is_file() and not (b/"checkpoint.cst").exists()
+    assert (b/"campaign.cst").is_file() and (b/"checkpoint.cst").is_file()
     raw=bytearray((a/"campaign.cst").read_bytes());raw[-1]^=1
     (a/"campaign.cst").write_bytes(raw)
     corrupt=subprocess.run([exe,"127.0.0.1",str(port()),"Host","--campaign","story_a","2"],
