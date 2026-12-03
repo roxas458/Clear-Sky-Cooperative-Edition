@@ -150,6 +150,14 @@ public:
         if(!tickets.empty()||!state.members.empty())return "ERR handoff_reserved";
         return {};
     }
+    bool authorize_transfer(unsigned id,const std::string& name,const std::string& token,Clock::time_point now=Clock::now()){
+        std::lock_guard<std::mutex> l(mutex);expire(now);
+        const auto t=tickets.find(canonical(name));
+        const auto* member=state.member(id);
+        if(!state.released||!member||!member->entered||!committed.count(id)||
+           t==tickets.end()||t->second.member!=id||t->second.name!=name||t->second.token!=token)return false;
+        seen[id]=now;return true;
+    }
     void consume(const std::string& name,const std::string& token){
         std::lock_guard<std::mutex> l(mutex);
         auto it=tickets.find(canonical(name));
