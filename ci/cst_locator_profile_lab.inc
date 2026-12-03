@@ -62,8 +62,22 @@ struct CstLocatorAdapter {
         return static_cast<int>(i)!=fail;
     }
     bool refresh(){
-        for(const auto* alias:lab_aliases)
-            locator.rescan_path(locator.get_path(alias)->m_Path,false);
+        for(const auto* alias:lab_aliases){
+            const auto* path=locator.get_path(alias)->m_Path;
+            locator.rescan_path(path,false);
+            // rescan_path returns void. Verify the private index against the
+            // actual test directory before allowing the transaction to commit.
+            std::string marker;
+            for(const auto& entry:labfs::directory_iterator(labfs::path(path))){
+                if(entry.is_directory())continue;
+                if(!entry.is_regular_file()||!marker.empty())return false;
+                marker=entry.path().filename().string();
+            }
+            FS_FileSet list;
+            if(marker.empty()||locator.file_list(list,alias,FS_ListFiles|FS_RootOnly)!=1||
+                list.begin()->name!=marker.c_str()||
+                !locator.exist(alias,marker.c_str(),FSType::Virtual))return false;
+        }
         return true;
     }
     bool restore(const Paths& source){
