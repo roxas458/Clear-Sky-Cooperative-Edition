@@ -66,12 +66,19 @@ copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
 # Runtime activation is owned by xrGame and shared by the menu and level hook.
 copyfile("ci/cst_runtime_activation.hpp",root/"cst_runtime_activation.hpp")
 copyfile("ci/cst_runtime_win.hpp",root/"cst_runtime_win.hpp")
+copyfile("ci/cst_profile_switch.hpp",root/"cst_profile_switch.hpp")
+copyfile("ci/cst_profile_fs.hpp",root/"cst_profile_fs.hpp")
 copyfile("ci/cst_runtime_activation.hpp","src/cst_runtime_activation.hpp")
 copyfile("ci/cst_runtime_activation_test.cpp","tests/cst_runtime_activation_test.cpp")
-edit(hook,'#include "cst_zone_mailbox.hpp"','#include "cst_zone_mailbox.hpp"\n#include "cst_runtime_win.hpp"')
+edit(hook,'#include "cst_zone_mailbox.hpp"','#include "cst_zone_mailbox.hpp"\n#include "cst_runtime_win.hpp"\n#include "cst_profile_fs.hpp"\nbool cst_profile_verified();')
 edit(hook,'if(gate!=last_gate) {','cst_runtime::world_ready()=(gate==0);\n        if(gate!=last_gate) {')
 edit(hook,'        attempted=true;',
     '''        if(!cst_runtime::permit_start())return;
+        if(cst_runtime::controller().managed()&&!::cst_profile_verified()){
+            cst_runtime::controller().profile_invalid();
+            Msg("[CST] Runtime activation refused: mounted profile aliases do not match");
+            return;
+        }
         attempted=true;''')
 edit(hook,'        Msg("[CST] network bridge started");',
     '''        cst_runtime::controller().bridge_started();
@@ -88,6 +95,29 @@ edit(hook,'        if(!attempted) setup();',
 # Never touch old-world objects from the main menu; verify teardown only.
 with (root/"Level.cpp").open("a",encoding="utf-8") as f:
     f.write("""
+bool cst_profile_verified() {
+#if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
+    try{
+        const auto role=cst_profile::role(cst_runtime::read_env("CST_RUNTIME_PROFILE"));
+        if(role!=cst_profile::Role::LanHost&&role!=cst_profile::Role::LanGuest)return false;
+        wchar_t exe[32768]={};
+        const DWORD size=GetModuleFileNameW(nullptr,exe,32768);
+        if(!size||size>=32768)return false;
+        const auto root=std::filesystem::path(std::wstring(exe,size)).parent_path().parent_path();
+        cst_profile::NativePaths wanted,actual;
+        if(!cst_profile::isolated_directories(root,role,wanted))return false;
+        for(std::size_t i=0;i<cst_profile::count;++i){
+            if(!FS.path_exist(cst_profile::aliases[i]))return false;
+            string_path resolved{};
+            FS.update_path(resolved,cst_profile::aliases[i],"");
+            actual[i]=std::filesystem::path(resolved);
+        }
+        return cst_profile::mounted_matches(actual,wanted);
+    }catch(...){return false;}
+#else
+    return false;
+#endif
+}
 bool cst_runtime_deactivate() {
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
     if(g_pGameLevel||GEnv.isDedicatedServer)return false;
@@ -101,7 +131,7 @@ bool cst_runtime_deactivate() {
 #endif
 }
 """)
-edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\nbool cst_runtime_deactivate();\n#include "cst_native_page.inc"')
+edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\nbool cst_runtime_deactivate();\nbool cst_profile_verified();\n#include "cst_native_page.inc"')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_runtime_activation_test tests/cst_runtime_activation_test.cpp)\nadd_test(NAME runtime_activation COMMAND cst_runtime_activation_test)\n")
 # Native panel uses the pinned engine's existing CUIWindow/CUIStatic APIs.
