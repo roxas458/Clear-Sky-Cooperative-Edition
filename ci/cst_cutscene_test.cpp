@@ -11,6 +11,12 @@ int main(){
     assert(state.update(1,1,{1,key,true},now));
     View view;
     assert(decode(encode(state.read(1,now)),view)&&view.host==1&&view.scene.active&&view.scene.key==key);
+    assert(compare(view,{9,key,true})==Match::SameCamera);
+    assert(compare(view,{9,key+1,true})==Match::Different);
+    assert(compare(view,{9,0,false})==Match::HostOnly);
+    assert(compare(View{1,{1,0,false}},{9,key,true})==Match::LocalOnly);
+    assert(compare(View{1,{1,0,false}},{9,0,false})==Match::Idle);
+    assert(compare(View{},{9,key,true})==Match::Waiting);
     assert(!state.update(1,1,{0,0,false},now));
     assert(!state.update(1,1,{1,key+1,true},now));
     assert(state.update(1,1,{1,0,false},now));
