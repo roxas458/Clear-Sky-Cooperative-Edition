@@ -43,6 +43,24 @@ inline bool decode(const std::string& line,View& out){
        !parse_sample(in,v.scene)||(!host&&(v.scene.serial||v.scene.active)))return false;
     v.host=static_cast<unsigned>(host);out=v;return true;
 }
+// A matching camera identity is not proof of synchronized animation time.
+enum class Match { Waiting, Idle, HostOnly, LocalOnly, Different, SameCamera };
+inline Match compare(const View& host,const Sample& local){
+    if(!host.host||!host.scene.valid()||!local.valid())return Match::Waiting;
+    if(!host.scene.active)return local.active?Match::LocalOnly:Match::Idle;
+    if(!local.active)return Match::HostOnly;
+    return host.scene.key==local.key?Match::SameCamera:Match::Different;
+}
+inline const char* status(Match match){
+    switch(match){
+    case Match::Idle:return "Scripted cameras: idle";
+    case Match::HostOnly:return "Host camera active; local idle";
+    case Match::LocalOnly:return "Local camera active; host idle";
+    case Match::Different:return "Scripted cameras differ";
+    case Match::SameCamera:return "Same camera identity (timing unchecked)";
+    default:return "Host camera: waiting";
+    }
+}
 inline std::uint64_t camera_key(const char* name,int id){
     if(!name||!*name)return 0;
     std::uint64_t h=14695981039346656037ULL;
