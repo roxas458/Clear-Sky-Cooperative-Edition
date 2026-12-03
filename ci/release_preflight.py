@@ -69,6 +69,10 @@ if "--generated" in sys.argv:
     assert "CstPageId::JoinSettings" in page and "CstAction::NpcSync" in page
     assert "CstAction::ConfirmStop" in page and "--native-stop" in page
     assert "CstAction::ConfirmReturn" in page and "CST_NATIVE_RETURN_EVENT" in page
+    panel = (root / "upstream/src/xrGame/ui/cst_native_panel.inc").read_text(encoding="utf-8")
+    assert "CstPanelOpen()" in panel and "CstPanelMouse(" in panel and "CstPanelClose();" in menu
+    assert "CstPanelLayout();" in page and "CstPanelRefresh();" in page
+    assert "cst_native::panel_layout(" in panel and "menu_fill.dds" in panel
     worker = (root / "src/cst_launcher.cpp").read_text(encoding="utf-8")
     assert "supervised&&code==0&&WaitForSingleObject(return_event.value,0)" in worker
     assert "CloseHandle(lock.value);lock.value=INVALID_HANDLE_VALUE;" in worker
