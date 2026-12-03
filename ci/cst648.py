@@ -262,12 +262,12 @@ copyfile("ci/cst_checkpoint.hpp",root/"cst_checkpoint.hpp")
 copyfile("ci/cst_campaign_boot_test.cpp","tests/cst_campaign_boot_test.cpp")
 edit(server,'#include "cst_world_archive.hpp"','#include "cst_world_archive.hpp"\n#include "cst_campaign_boot.hpp"')
 edit(server,'access_verb=="PRETICKET"||access_verb=="PREABORT"',
-    'access_verb=="PRETICKET"||access_verb=="PREPLAN"||access_verb=="PREABORT"',count=2)
+    'access_verb=="PRETICKET"||access_verb=="PREPLAN"||access_verb=="PREGET"||access_verb=="PREABORT"',count=2)
 edit(server,'                        reply=cst_pre_room.request(pre.id,line);',
     '''                        if(access_verb=="PREPLAN"){
                             std::string ticket,extra;
                             if(!(access_request>>ticket)||(access_request>>extra)||!cst_pre::ticket_ok(ticket)||
-                               !cst_pre_room.admission(pre.name,ticket).empty()||
+                               !cst_pre_room.authorize_transfer(pre.id,pre.name,ticket)||
                                !world.campaign.enabled()||world.disk.fault)reply="ERR campaign_plan";
                             else{
                                 const auto& save=world.checkpoint;
@@ -280,6 +280,17 @@ edit(server,'                        reply=cst_pre_room.request(pre.id,line);',
                                 reply=cst_boot::encode(plan);
                                 if(reply.empty())reply="ERR campaign_plan";
                             }
+                        }else if(access_verb=="PREGET"){
+                            std::string ticket,revision,offset,extra;
+                            uint64_t rev=0,pos=0;
+                            const auto& save=world.checkpoint;
+                            if(!(access_request>>ticket>>revision>>offset)||(access_request>>extra)||
+                               !cst_pre::ticket_ok(ticket)||!cst_pre_room.authorize_transfer(pre.id,pre.name,ticket)||
+                               !world.campaign.enabled()||world.disk.fault||
+                               !cst_boot::number(revision,rev)||!cst_boot::number(offset,pos)||
+                               !rev||rev!=save.revision||pos>=save.published.size())
+                                reply="ERR campaign_chunk";
+                            else reply=cst_boot::chunk_reply(save.published,static_cast<std::size_t>(pos));
                         }else reply=cst_pre_room.request(pre.id,line);''')
 edit(gui,'#include "cst_pre_helper.inc"','#include "cst_campaign_boot.hpp"\n#include "cst_pre_helper.inc"')
 worker=Path("src/cst_launcher.cpp")
