@@ -35,5 +35,14 @@ inline bool& world_ready(){static bool ready=false;return ready;}
 inline bool permit_start(){
     return controller().permit(current_config(),world_ready());
 }
+inline bool clear_connection_environment(){
+    bool ok=true;
+    for(const char* key:{"CST_IP","CST_PORT","CST_NAME","CST_HANDOFF_TICKET"}){
+        SetLastError(ERROR_SUCCESS);
+        if(!SetEnvironmentVariableA(key,nullptr)&&GetLastError()!=ERROR_ENVVAR_NOT_FOUND)ok=false;
+    }
+    if(!ok)controller().environment_cleanup_failed();
+    return ok;
+}
 }
 #endif
