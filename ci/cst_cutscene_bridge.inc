@@ -11,6 +11,7 @@ struct CstSceneMailbox {
 bool cst_scene_exchange(Sock fd){
     cst_cutscene::Sample sample;
     unsigned self=0,host=0;
+    bool fresh=false;
     {
         std::lock_guard<std::mutex> l(data);
         const auto now=Clock::now();
@@ -22,12 +23,10 @@ bool cst_scene_exchange(Sock fd){
         if(now<cst_scene.next)return true;
         cst_scene.next=now+std::chrono::milliseconds(750);
         self=current_self;host=current_host;sample=cst_scene.local;
-        if(now-cst_scene.sampled>=cst_cutscene::lifetime){
-            sample.active=false;sample.key=0;
-        }
+        fresh=now-cst_scene.sampled<cst_cutscene::lifetime;
     }
     std::string reply;
-    if(self==host){
+    if(self==host&&fresh){
         if(!exchange(fd,"CUTSCENE "+cst_cutscene::fields(sample),reply))return false;
         // A legacy or rejecting server does not authorize camera playback.
         if(reply!="OK CUTSCENE")return true;
