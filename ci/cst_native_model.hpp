@@ -62,6 +62,60 @@ inline std::vector<Row> rows(Page page,std::size_t count=0,std::size_t offset=0)
         r.push_back({A::Back});return r;
     }}
 }
+// Device-independent native panel geometry. Original menu remains a fallback
+// if a custom UI layout has no room for the wide cooperative panel.
+struct PanelRect { float x=0,y=0,w=0,h=0; };
+struct PanelLayout {
+    PanelRect outer,header,left,right,footer;
+    std::vector<PanelRect> rows;
+};
+inline bool panel_layout(float available_w,float available_h,std::size_t count,PanelLayout& out){
+    out={};
+    if(!(available_w>=640&&available_h>=480)||count==0||count>8)return false;
+    const float w=(std::min)(920.f,available_w-24.f),h=(std::min)(620.f,available_h-24.f);
+    out.outer={(available_w-w)*.5f,(available_h-h)*.5f,w,h};
+    out.header={18,12,w-36,64};
+    const float body_h=h-126;
+    const float left_w=(w-54)*.56f;
+    out.left={18,86,left_w,body_h};
+    out.right={left_w+30,86,w-left_w-48,body_h};
+    out.footer={18,h-34,w-36,24};
+    const float gap=5.f;
+    const float row_h=(std::min)(48.f,(body_h-gap*float(count-1))/float(count));
+    if(row_h<32.f)return false;
+    for(std::size_t i=0;i<count;++i)
+        out.rows.push_back({out.left.x,out.left.y+float(i)*(row_h+gap),out.left.w,row_h});
+    return true;
+}
+inline const char* page_title(Page page){
+    switch(page){
+    case Page::Home:return "COOPERATIVE";
+    case Page::Create:return "CREATE SERVER";
+    case Page::Continue:return "CONTINUE CAMPAIGN";
+    case Page::Join:return "DIRECT CONNECTION";
+    case Page::Campaigns:return "SAVED CAMPAIGNS";
+    case Page::Servers:return "SERVER BROWSER";
+    case Page::ServerDetails:return "SERVER DETAILS";
+    case Page::PreLobby:return "COOPERATIVE LOBBY";
+    case Page::JoinSettings:return "ADVANCED SETTINGS";
+    case Page::StopLocal:return "LOCAL SERVER";
+    case Page::Session:return "COOPERATIVE SESSION";
+    case Page::ReturnSolo:return "RETURN TO MAIN MENU";
+    }
+    return "COOPERATIVE";
+}
+enum class RowStyle { Normal, Primary, Muted, Warning };
+inline RowStyle row_style(Action action){
+    switch(action){
+    case Action::Start:case Action::RoomReady:case Action::RoomStart:
+    case Action::RoomEnter:case Action::SelectServer:return RowStyle::Primary;
+    case Action::RoomMember:case Action::ServerAddress:case Action::ServerCampaign:
+    case Action::ServerMap:case Action::ServerPlayers:case Action::ServerPing:
+    case Action::ServerState:return RowStyle::Muted;
+    case Action::ConfirmStop:case Action::ConfirmReturn:return RowStyle::Warning;
+    default:return RowStyle::Normal;
+    }
+}
 struct ServerRow {
     std::string ip,build,campaign,host,map,phase,disk;
     unsigned code=5,ms=0,players=0,slots=0;
