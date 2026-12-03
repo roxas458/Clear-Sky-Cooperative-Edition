@@ -73,6 +73,9 @@ void CUIMMShniaga::CstRoomPoll(){
                     CstRoomStop();m_cst_room_message="Launch confirmation failed";CstLabels();return;
                 }
                 m_cst_room_phase=2;m_cst_room_sent=GetTickCount64();
+            }else if(line=="WAIT_FIRST"&&m_cst_room_pending&&m_cst_room_phase==2){
+                m_cst_room_seen=m_cst_room_sent=GetTickCount64();
+                m_cst_room_message="Waiting for host first save...";changed=true;
             }else if(line.rfind("TRANSFER ",0)==0&&m_cst_room_pending&&m_cst_room_phase==2){
                 const auto slash=line.find('/',9);
                 uint64_t received=0,total=0;
