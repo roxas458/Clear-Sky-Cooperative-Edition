@@ -125,6 +125,16 @@ if "--generated" in sys.argv:
     assert worker.index("cst_profile::preflight_layout(root,checked_role)") < worker.index("fs::create_directories(lock_dir)")
     assert worker.index("cst_profile::isolated_directories(root,checked_role,checked_paths)") < worker.index("if(!stage.wait())")
     assert helper.index("stage.prepared(game,old)") < helper.index('pre_output("COMMIT_OK")') < helper.index("stage.release()")
+    boot = (root / "upstream/src/xrGame/cst_campaign_boot_engine.inc").read_text(encoding="utf-8")
+    main_menu = (root / "upstream/src/xrGame/MainMenu.cpp").read_text(encoding="utf-8")
+    assert 'access_verb=="PREPLAN"' in server and 'cst_pre_room.admission(pre.name,ticket)' in server
+    assert 'link.exchange("PREPLAN "+ticket,reply)' in helper
+    assert "boot.revision!=info.info.checkpoint" in helper
+    assert 'if(!stage.active)SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr)' in worker
+    assert "cst_boot_cached_checkpoint())return;" in main_menu
+    assert "cst_boot_finished=true" in boot and "cst_cached_engine_save(name,plan)" in boot
+    assert "cst_profile_verified()" in boot and "cst_boot::matches(plan,bytes)" in boot
+    assert '"/single/alife/load)"' in boot and '"/single/alife/new)"' not in boot
     assert "world.players.empty()&&cst_pre_room.idle()" in server
     assert "local_service.approve();" in server and "local_service.refuse();" in server
     assert 'st->SetText("Cooperative");' in menu
