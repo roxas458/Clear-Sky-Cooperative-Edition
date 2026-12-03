@@ -71,6 +71,8 @@ if "--generated" in sys.argv:
     assert "CstAction::ConfirmReturn" in page and "CST_NATIVE_RETURN_EVENT" in page
     runtime_hook = (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8")
     assert "if(!cst_runtime::permit_start())return;" in runtime_hook
+    assert "!::cst_profile_verified()" in runtime_hook
+    assert "cst_runtime::controller().profile_invalid();" in runtime_hook
     assert "cst_runtime::world_ready()=(gate==0);" in runtime_hook
     assert "cst_runtime::controller().bridge_started();" in runtime_hook
     assert "CstAction::RuntimeToggle" in page and "cst_runtime::controller().toggle()" in page
@@ -90,6 +92,8 @@ if "--generated" in sys.argv:
     assert "CloseHandle(lock.value);lock.value=INVALID_HANDLE_VALUE;" in worker
     assert "CST_NATIVE_TRANSITION" in handoff and "CST_NATIVE_RETURN_EVENT" in worker
     assert "cst_transition::WorkerGate stage;" in worker and "if(!stage.wait())" in worker
+    assert worker.index("cst_profile::preflight_layout(root,checked_role)") < worker.index("fs::create_directories(lock_dir)")
+    assert worker.index("cst_profile::isolated_directories(root,checked_role,checked_paths)") < worker.index("if(!stage.wait())")
     assert helper.index("stage.prepared(game,old)") < helper.index('pre_output("COMMIT_OK")') < helper.index("stage.release()")
     assert "world.players.empty()&&cst_pre_room.idle()" in server
     assert "local_service.approve();" in server and "local_service.refuse();" in server
