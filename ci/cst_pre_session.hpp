@@ -126,6 +126,10 @@ public:
         if(name==owner)state.host=id;
         reset_ready();return encode(view(id));
     }
+    bool idle(Clock::time_point now=Clock::now()){
+        std::lock_guard<std::mutex> l(mutex);expire(now);
+        return state.members.empty()&&tickets.empty();
+    }
     void leave(unsigned id){
         if(!id)return;std::lock_guard<std::mutex> l(mutex);
         remove_locked(id);
