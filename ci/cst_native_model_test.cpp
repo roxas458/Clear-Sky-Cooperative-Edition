@@ -9,6 +9,8 @@ int main(){
     assert(rows(Page::Join)[4].action==Action::Settings);
     assert(rows(Page::JoinSettings).size()==2&&rows(Page::JoinSettings)[0].action==Action::NpcSync&&rows(Page::JoinSettings)[1].action==Action::Back);
     assert(rows(Page::StopLocal).size()==2&&rows(Page::StopLocal)[0].action==Action::ConfirmStop&&rows(Page::StopLocal)[1].action==Action::Back);
+    assert(rows(Page::Session).size()==2&&rows(Page::Session)[0].action==Action::LeaveSession);
+    assert(rows(Page::ReturnSolo).size()==2&&rows(Page::ReturnSolo)[0].action==Action::ConfirmReturn);
     assert(rows(Page::Campaigns,0).size()==1);
     auto r=rows(Page::Servers,16,2);assert(r.size()==8&&r[0].index==8&&r[3].index==11);
     r=rows(Page::Servers,16,100);assert(r.size()==7&&r[0].index==12&&r[4].action==Action::Previous);
