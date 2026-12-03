@@ -1,3 +1,35 @@
+// Start only the fixed CST console helpers without a desktop console.
+// Keep diagnostics and explicitly inherit only the three standard handles;
+// the lobby's private IPC pipes must never reach the server or game worker.
+static HANDLE cst_native_spawn_service(const wchar_t* binary,const std::wstring& args){
+    if(std::wstring(binary)!=L"cst_server.exe"&&std::wstring(binary)!=L"cst_launcher.exe")return nullptr;
+    const auto exe=root/L"bin"/binary;
+    if(!fs::is_regular_file(exe))return nullptr;
+    const auto dir=root/L"cst_profiles"/L"service_logs";
+    std::error_code ec;fs::create_directories(dir,ec);if(ec)return nullptr;
+    const auto log=dir/(std::wstring(binary)+L"."+std::to_wstring(GetCurrentProcessId())+L".log");
+    SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};
+    HANDLE output=CreateFileW(log.c_str(),FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(output==INVALID_HANDLE_VALUE)return nullptr;
+    HANDLE input=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(input==INVALID_HANDLE_VALUE){CloseHandle(output);return nullptr;}
+    SIZE_T size=0;InitializeProcThreadAttributeList(nullptr,1,0,&size);
+    if(!size){CloseHandle(input);CloseHandle(output);return nullptr;}
+    std::vector<unsigned char> storage(size);
+    auto attrs=reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+    if(!InitializeProcThreadAttributeList(attrs,1,0,&size)){CloseHandle(input);CloseHandle(output);return nullptr;}
+    HANDLE handles[]={input,output};
+    STARTUPINFOEXW si{};si.StartupInfo.cb=sizeof(si);si.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput=input;si.StartupInfo.hStdOutput=output;si.StartupInfo.hStdError=output;si.lpAttributeList=attrs;
+    PROCESS_INFORMATION pi{};
+    auto command=L"\""+exe.wstring()+L"\" "+args;
+    const bool ready=UpdateProcThreadAttribute(attrs,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,handles,sizeof(handles),nullptr,nullptr)!=FALSE;
+    const bool started=ready&&CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,TRUE,
+        CREATE_NO_WINDOW|EXTENDED_STARTUPINFO_PRESENT,nullptr,root.c_str(),&si.StartupInfo,&pi)!=FALSE;
+    DeleteProcThreadAttributeList(attrs);CloseHandle(input);CloseHandle(output);
+    if(!started)return nullptr;
+    CloseHandle(pi.hThread);return pi.hProcess;
+}
 // Native UI command-line mode; no setup HWND or message loop.
 int native_handoff(int argc,wchar_t** argv){
     const bool launch=std::wstring(argv[1])==L"--native-launch";
@@ -36,17 +68,8 @@ int native_handoff(int argc,wchar_t** argv){
     HANDLE old=OpenProcess(SYNCHRONIZE,FALSE,static_cast<DWORD>(n));
     if(old){const auto w=WaitForSingleObject(old,30000);CloseHandle(old);if(w!=WAIT_OBJECT_0)return 1;}
     else if(GetLastError()!=ERROR_INVALID_PARAMETER)return 1;
-    // Keep a minimized host console available for explicit server shutdown.
-    auto start_minimized=[&](const wchar_t* binary,const std::wstring& args)->HANDLE{
-        const auto exe=root/L"bin"/binary;
-        auto command=L"\""+exe.wstring()+L"\" "+args;
-        STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESHOWWINDOW;si.wShowWindow=SW_SHOWMINNOACTIVE;
-        PROCESS_INFORMATION pi{};
-        if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NEW_CONSOLE,nullptr,root.c_str(),&si,&pi))return nullptr;
-        CloseHandle(pi.hThread);return pi.hProcess;
-    };
     if(!p.server.empty()){
-        HANDLE h=start_minimized(L"cst_server.exe",wide(p.server));if(!h)return 1;
+        HANDLE h=cst_native_spawn_service(L"cst_server.exe",wide(p.server));if(!h)return 1;
         bool ready=false;
         for(int attempt=0;attempt<10&&running(h);++attempt){
             const auto v=cst_browser::query(ip);
@@ -55,6 +78,6 @@ int native_handoff(int argc,wchar_t** argv){
         }
         CloseHandle(h);if(!ready)return 5;
     }
-    HANDLE game=start_minimized(L"cst_launcher.exe",wide(p.worker));
+    HANDLE game=cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker));
     if(!game)return 1;CloseHandle(game);return 0;
 }
