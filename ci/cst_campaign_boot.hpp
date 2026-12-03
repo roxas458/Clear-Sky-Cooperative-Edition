@@ -45,6 +45,20 @@ inline bool decode(const std::string& text,Plan& out){
     if(encode(p)!=text)return false;
     out=p;return true;
 }
+// A zero revision alone is not permission to start a new story: a resumed
+// campaign may have lost its checkpoint or never published one. Only the
+// native Create operation that actually started a fresh local server can
+// request the original host-side introduction.
+enum class StartAction { Refuse, Manual, NewHost, LoadCheckpoint };
+inline bool request_new(const Plan& plan,bool created_here,bool create_mode,bool lobby_host){
+    return plan.valid()&&!plan.revision&&created_here&&create_mode&&lobby_host;
+}
+inline StartAction start_action(const Plan& plan,const std::string& marker,bool host){
+    if(!plan.valid()||(!marker.empty()&&marker!="1"))return StartAction::Refuse;
+    if(marker=="1")
+        return host&&!plan.revision?StartAction::NewHost:StartAction::Refuse;
+    return plan.revision?StartAction::LoadCheckpoint:StartAction::Manual;
+}
 inline bool imported_name(const std::string& name){
     constexpr char prefix[]="cst_team_";
     return name.size()>9&&name.size()<=40&&name.rfind(prefix,0)==0&&
