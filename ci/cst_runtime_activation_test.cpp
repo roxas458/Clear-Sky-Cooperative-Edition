@@ -32,5 +32,29 @@ int main(){
     }
     assert(valid(Config{"lan_guest","192.168.1.1","Guest",std::string(64,'b')}));
     for(auto ip:{"","0.0.0.0","255.255.255.255","01.2.3.4","1.2.3","1.2.3.","256.2.3.4","1.2.3.4.5"})assert(!valid_ipv4(ip));
-    std::cout<<"PASS runtime activation: legacy compatibility, pause, claim, identity immutability and invalid input\n";
+    // Leaving the level invokes the existing bridge teardown. Explicitly
+    // disconnecting at the menu is terminal for this isolated engine.
+    Activation session;session.initialize(true,c);
+    assert(session.permit(c,true));session.bridge_started();
+    assert(!session.deactivate(true,true)&&session.phase()==Phase::Started);
+    session.note_shutdown(true);
+    assert(session.deactivate(false,true)&&session.phase()==Phase::Inactive);
+    assert(session.deactivate(false,true)); // idempotent
+    assert(!session.permit(c,true)&&!session.can_toggle()&&!session.can_deactivate());
+    session.initialize(true,c);
+    assert(session.phase()==Phase::Inactive); // no reuse of the consumed ticket
+    assert(!legacy.deactivate(false,true)&&legacy.phase()==Phase::Legacy);
+
+    Activation pre;pre.initialize(true,c);
+    assert(pre.toggle()&&pre.deactivate(false,true)&&pre.blocked());
+    Activation dirty;dirty.initialize(true,c);
+    assert(!dirty.deactivate(false,false)&&dirty.phase()==Phase::CleanupFault);
+    dirty.note_shutdown(true);
+    assert(!dirty.deactivate(false,true)&&!dirty.permit(c,true));
+    Activation unload;unload.initialize(true,c);unload.note_shutdown(false);
+    assert(unload.phase()==Phase::CleanupFault&&!unload.deactivate(false,true));
+    Activation env;env.initialize(true,c);assert(env.deactivate(false,true));
+    env.environment_cleanup_failed();assert(env.phase()==Phase::CleanupFault&&env.blocked());
+
+    std::cout<<"PASS runtime activation and deactivation: legacy, readiness, identity, clean teardown and restart lockout\\n";
 }
