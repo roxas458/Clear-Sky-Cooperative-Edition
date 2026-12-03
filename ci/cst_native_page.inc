@@ -7,6 +7,21 @@ std::string& CUIMMShniaga::CstField(){
     if(m_cst_field==CstAction::Address)return m_cst_ip;
     return m_cst_page==CstPageId::Join?m_cst_guest_name:m_cst_name;
 }
+// Keep wire errors unchanged, but give players actionable text in the menu.
+static std::string cst_lobby_message(const std::string& message){
+    if(message=="ERR another_server_running")return "Another local server is running";
+    if(message=="ERR pre_requires_idle_named_campaign")return "Server needs an idle campaign";
+    if(message=="ERR campaign_exists")return "Use Continue campaign";
+    if(message=="ERR campaign_missing")return "Campaign not found";
+    if(message=="ERR pre_full")return "Lobby is full";
+    if(message=="ERR pre_name")return "Player name is already in use";
+    if(message=="ERR pre_not_ready")return "Wait for all players to be ready";
+    if(message=="ERR pre_revision")return "Lobby changed - try again";
+    if(message=="ERR pre_member")return "Connection expired - retry";
+    if(message=="ERR server_start")return "Server failed - check service logs";
+    if(message=="ERR missing_game_files")return "Missing game files";
+    return message;
+}
 void CUIMMShniaga::CstLabels(){
     for(std::size_t i=0;i<m_cst_rows.size()&&i<m_cst_buttons.size();++i){
         const auto r=m_cst_rows[i];std::string label;
@@ -69,6 +84,7 @@ void CUIMMShniaga::CstLabels(){
             if(m_cst_editor.all)label="["+value+"]";
             else{value.insert((std::min)(m_cst_editor.cursor,value.size()),"|");label=value;}
         }
+        label=cst_lobby_message(label);
         m_cst_buttons[i]->SetText(label.c_str());
     }
 }
