@@ -62,7 +62,9 @@ int main(){
     unsigned b3=0;assert(decode(p.join(b3,"Guest",now+std::chrono::seconds(13)),v)&&b3!=b2);
     p.leave(b2);assert(decode(p.request(b3,"PREREAD",now+std::chrono::seconds(13)),v)&&v.members.size()==2);
     Room q;q.configure("Host",2);unsigned qh=0,qg=0;
+    assert(q.idle(now));
     assert(decode(q.join(qh,"Host",now),v));
+    assert(!q.idle(now));
     assert(q.admission("Other","",now)=="ERR handoff_reserved");
     assert(decode(q.join(qg,"Guest",now),v));
     auto issue=[&](unsigned who,const char* op){return q.request(who,std::string(op)+" "+std::to_string(v.revision),now);};
@@ -88,9 +90,11 @@ int main(){
     assert(decode(issue(qg,"PRECOMMIT"),v));
     assert(decode_ticket(issue(qg,"PRETICKET"),ticket));
     q.leave(qg);
+    assert(!q.idle(now)); // No connected members, but an unused ticket still protects the handoff.
     assert(q.admission("Other","",now)=="ERR handoff_reserved");
     assert(q.admission("Guest",ticket,now+ticket_duration)=="ERR handoff_invalid");
     assert(q.admission("Other","",now+ticket_duration).empty());
+    assert(q.idle(now+ticket_duration));
     assert(!decode_ticket("TICKET1 invalid",again));
     std::cout<<"PASS pre-session leases, prepare/commit, single-use transfer and expiry\n";
 }
