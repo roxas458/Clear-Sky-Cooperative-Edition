@@ -61,6 +61,36 @@ with tempfile.TemporaryDirectory() as td:
             assert duplicate("JOIN guest")=="ERR campaign_name_in_use"
             assert join(h,"Host")=="CAMPAIGNPLAYER 1 1"
             assert h("CHECKPOINT META").startswith("SAVE 1 ")
+    # Reopen the persisted campaign and verify the same immutable checkpoint
+    # descriptor for both approved lobby participants before gameplay JOIN.
+    with server("story_a") as p:
+        with peer(p) as raw_h,peer(p) as raw_g:
+            import time
+            def paced(command):
+                def send(line):
+                    time.sleep(.11)
+                    return command(line)
+                return send
+            h,g=paced(raw_h),paced(raw_g)
+            def rev(c):return c("PREREAD").split()[2]
+            assert h("PREJOIN Host").startswith("PRELOBBY ")
+            assert g("PREJOIN Guest").startswith("PRELOBBY ")
+            assert h("PREREADY "+rev(h)+" 1").startswith("PRELOBBY ")
+            assert g("PREREADY "+rev(g)+" 1").startswith("PRELOBBY ")
+            assert h("PRESTART "+rev(h)).startswith("PRELOBBY ")
+            for c in (h,g):
+                assert c("PREENTER "+rev(c)).startswith("PRELOBBY ")
+                assert c("PRECOMMIT "+rev(c)).startswith("PRELOBBY ")
+            ht=h("PRETICKET "+rev(h)).split()
+            gt=g("PRETICKET "+rev(g)).split()
+            assert ht[0]==gt[0]=="TICKET1"
+            checksum=14695981039346656037
+            for byte in data:
+                checksum=((checksum^byte)*1099511628211)&0xffffffffffffffff
+            expected=f"BOOT1 story_a 1 {len(data)} {checksum}"
+            assert h("PREPLAN "+ht[1])==expected
+            assert g("PREPLAN "+gt[1])==expected
+            assert g("PREPLAN "+ht[1])=="ERR campaign_plan"
     with server("story_b") as p:
         with peer(p) as h:
             assert join(h,"Host")=="CAMPAIGNPLAYER 1 1"
