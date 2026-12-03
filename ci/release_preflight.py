@@ -159,6 +159,18 @@ if "--generated" in sys.argv:
     assert scene_script.count("cst_camera_started(fn,id,e);") == 1
     assert "cst_cutscene::compare(view,local)" in scene_hook
     assert "generation==cst_scene.generation" in scene_bridge
+    camera_native = (root / "upstream/src/xrGame/ActorEffector.cpp").read_text(encoding="utf-8")
+    camera_capture = (root / "upstream/src/xrGame/cst_cutscene_capture.inc").read_text(encoding="utf-8")
+    camera_api = (root / "src/cst_cutscene_api.inc").read_text(encoding="utf-8")
+    assert "cst_camera_follow_apply(m_cam_info,this,local_absolute);" in camera_native
+    assert "m_EffectorsCam_added_deffered" in camera_native
+    assert "cst_camera_follow_update(world_role()==1,view)" in scene_hook
+    assert "::cst_camera_follow_reset();" in scene_hook
+    assert "local->second.level!=view.scene.pose.map" in server
+    assert "cst_cutscene::playback_lease" in camera_api
+    assert "bool cst_follow_enabled=false;" in camera_capture
+    assert "cst_cutscene::may_follow(" in camera_capture
+    assert 'CMD1(CCC_CST_CameraFollow,"cst_camera_follow");' in console
     assert 'first?"FIRSTCHECKPOINT ":"CHECKPOINT "' in transfer
     assert "first=false;history_only=false" in transfer
     assert "cst_first_save_intent(S);" in console
