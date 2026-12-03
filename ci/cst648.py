@@ -263,9 +263,18 @@ copyfile("ci/cst_checkpoint.hpp",root/"cst_checkpoint.hpp")
 copyfile("ci/cst_campaign_boot_test.cpp","tests/cst_campaign_boot_test.cpp")
 edit(server,'#include "cst_world_archive.hpp"','#include "cst_world_archive.hpp"\n#include "cst_campaign_boot.hpp"')
 edit(server,'access_verb=="PRETICKET"||access_verb=="PREABORT"',
-    'access_verb=="PRETICKET"||access_verb=="PREPLAN"||access_verb=="PREGET"||access_verb=="PREABORT"',count=2)
+    'access_verb=="PRETICKET"||access_verb=="PREPLAN"||access_verb=="PREGET"||access_verb=="PREWAIT"||access_verb=="PRESEAL"||access_verb=="PREABORT"',count=2)
 edit(server,'                        reply=cst_pre_room.request(pre.id,line);',
-    '''                        if(access_verb=="PREPLAN"){
+    '''                        if(access_verb=="PREWAIT"||access_verb=="PRESEAL"){
+                            std::string ticket,extra;
+                            if(!(access_request>>ticket)||(access_request>>extra)||!cst_pre::ticket_ok(ticket)||
+                               !world.campaign.enabled()||world.disk.fault)reply="ERR first_start_wait";
+                            else if(access_verb=="PREWAIT"){
+                                reply=cst_pre_room.wait_first(pre.id,pre.name,ticket)?"OK WAIT":"ERR first_start_wait";
+                            }else{
+                                reply=!world.checkpoint.published.empty()&&cst_pre_room.seal_first(pre.id,pre.name,ticket)?"OK SEAL":"ERR first_start_wait";
+                            }
+                        }else if(access_verb=="PREPLAN"){
                             std::string ticket,extra;
                             if(!(access_request>>ticket)||(access_request>>extra)||!cst_pre::ticket_ok(ticket)||
                                !cst_pre_room.authorize_transfer(pre.id,pre.name,ticket)||
