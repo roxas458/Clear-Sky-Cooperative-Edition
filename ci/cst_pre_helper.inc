@@ -66,6 +66,7 @@ static int native_room(int argc,wchar_t** argv){
     if(native_npc)p.worker+=" --native-npc --zone-reconcile";
     if(native_entities)p.worker+=" --entity-replication";
     auto info=cst_browser::query(ip);
+    bool fresh_local_campaign=false;
     if(m!=Mode::Join){
         auto matches=[&](){return info.reachable&&info.info.compatible()&&info.info.disk=="ok"&&info.info.campaign==id&&info.info.host==name&&info.info.players==0;};
         if(!matches()){
@@ -78,6 +79,7 @@ static int native_room(int argc,wchar_t** argv){
                 info=cst_browser::query(ip);if(matches())break;Sleep(150);
             }
             if(!matches()||!running(server)){pre_output("ERR server_start");return 5;}
+            fresh_local_campaign=m==Mode::Create;
         }
     }
     if(!info.reachable||!info.info.compatible()||info.info.disk!="ok"||info.info.campaign=="-"||info.info.players){
@@ -167,6 +169,8 @@ static int native_room(int argc,wchar_t** argv){
                             link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
                         }
                         const auto boot_env=wide(cst_boot::encode(boot));
+                        const bool start_new=cst_boot::request_new(boot,fresh_local_campaign,m==Mode::Create,
+                            self==view.host&&name==info.info.host);
                         cst_boot::Temporary spool;
                         if(boot.revision){
                             std::string bytes;bytes.reserve(static_cast<std::size_t>(boot.size));
@@ -198,7 +202,11 @@ static int native_room(int argc,wchar_t** argv){
                         const bool transferred=staged&&SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",secret.c_str())!=FALSE;
                         const bool spooled=SetEnvironmentVariableW(L"CST_BOOT_SPOOL",spool.path.empty()?nullptr:spool.path.c_str())!=FALSE||spool.path.empty();
                         const bool planned=transferred&&spooled&&SetEnvironmentVariableW(L"CST_BOOT_PLAN",boot_env.c_str())!=FALSE;
-                        HANDLE game=planned?cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker)):nullptr;
+                        SetLastError(ERROR_SUCCESS);
+                        const bool start_marked=SetEnvironmentVariableW(L"CST_BOOT_NEW",start_new?L"1":nullptr)!=FALSE||
+                            (!start_new&&GetLastError()==ERROR_ENVVAR_NOT_FOUND);
+                        HANDLE game=planned&&start_marked?cst_native_spawn_service(L"cst_launcher.exe",wide(p.worker)):nullptr;
+                        SetEnvironmentVariableW(L"CST_BOOT_NEW",nullptr);
                         SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);
                         SetEnvironmentVariableW(L"CST_BOOT_SPOOL",nullptr);
                         SetEnvironmentVariableW(L"CST_HANDOFF_TICKET",nullptr);
