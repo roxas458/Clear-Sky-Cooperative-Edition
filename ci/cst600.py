@@ -19,6 +19,7 @@ copyfile("ci/cst_pre_session.hpp",root/"ui/cst_pre_session.hpp")
 copyfile("ci/cst_pre_helper.inc","src/cst_pre_helper.inc")
 copyfile("ci/cst_pre_menu.inc",root/"ui/cst_pre_menu.inc")
 copyfile("ci/pre_session_test.cpp","tests/pre_session_test.cpp")
+copyfile("ci/native_transition_fixture.cpp","tests/native_transition_fixture.cpp")
 edit(server,'static cst_admin::Gate cst_access;',
     '''static cst_admin::Gate cst_access;
 #include "cst_pre_session.hpp"
@@ -78,6 +79,7 @@ edit(worker,'        return static_cast<int>(code);',r"""        if(supervised&&
             Handle child(pi.hProcess),child_thread(pi.hThread);
             if(WaitForSingleObject(child.value,INFINITE)!=WAIT_OBJECT_0)return 1;
             DWORD result=1;if(!GetExitCodeProcess(child.value,&result))return 1;
+            if(result)std::cerr<<"[CST] Original-profile worker exited with code "<<result<<std::endl;
             return static_cast<int>(result);
         }
         return static_cast<int>(code);""")
@@ -139,6 +141,7 @@ edit(menu,'    CstStopProbe();','    CstRoomStop();\n    CstStopProbe();',2)
 edit(menu,'#include "cst_native_page.inc"','#include "cst_native_page.inc"\n#include "cst_pre_menu.inc"')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_pre_session_test tests/pre_session_test.cpp)\nadd_test(NAME pre_session COMMAND cst_pre_session_test)\n")
+    f.write("\nif(WIN32)\n  add_executable(cst_transition_fixture tests/native_transition_fixture.cpp)\nendif()\n")
 edit("src/cst_server_browser.hpp",'version="0.50.3"','version="0.60.0"')
 edit("src/cst_coop_menu.cpp","0.50.3","0.60.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.50.3",','row("CLEAR SKY TOGETHER 0.60.0",')
