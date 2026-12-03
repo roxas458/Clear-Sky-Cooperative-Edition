@@ -67,7 +67,7 @@ void CUIMMShniaga::CstRoomPoll(){
                 m_cst_room_pending=false;m_cst_room_sent=0;m_cst_room_message.clear();changed=true;
             }else if(line=="ENTER_OK"&&m_cst_room_pending&&m_cst_room_phase==1&&m_cst_room_view.released&&
                      m_cst_room_view.member(m_cst_room_view.self)&&m_cst_room_view.member(m_cst_room_view.self)->entered){
-                m_cst_room_message="Confirming session launch...";CstLabels();
+                m_cst_room_message="Preparing cooperative profile...";CstLabels();
                 DWORD sent=0;
                 if(!m_cst_room_in||!WriteFile(m_cst_room_in,"GO\n",3,&sent,nullptr)||sent!=3){
                     CstRoomStop();m_cst_room_message="Launch confirmation failed";CstLabels();return;
@@ -75,7 +75,7 @@ void CUIMMShniaga::CstRoomPoll(){
                 m_cst_room_phase=2;m_cst_room_sent=GetTickCount64();
             }else if(line=="COMMIT_OK"&&m_cst_room_pending&&m_cst_room_phase==2&&m_cst_room_view.released&&
                      m_cst_room_view.member(m_cst_room_view.self)&&m_cst_room_view.member(m_cst_room_view.self)->entered){
-                m_cst_room_message="Restarting into game";CstLabels();
+                m_cst_room_message="Profile ready - entering game";CstLabels();
                 CstRoomStop();Console->Execute("quit");return;
             }else if(line.rfind("ERR ",0)==0){
                 m_cst_room_pending=false;m_cst_room_phase=0;m_cst_room_sent=0;m_cst_room_message=line.substr(0,64);changed=true;
