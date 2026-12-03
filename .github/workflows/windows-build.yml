@@ -534,6 +534,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/pre_session_wire_test.py build/Debug/cst_server.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_lifecycle_wire_test.py build/Debug/cst_server.exe build/Debug/cst_coop_menu.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/actor_lifecycle_wire_test.py build/Debug/cst_server.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/shared_alife_wire_test.py build/Debug/cst_server.exe
