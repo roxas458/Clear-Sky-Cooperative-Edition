@@ -5,9 +5,9 @@
 #include <sstream>
 #include <vector>
 namespace cst_native {
-enum class Page { Home, Create, Continue, Join, Campaigns, Servers, ServerDetails, PreLobby, JoinSettings };
+enum class Page { Home, Create, Continue, Join, Campaigns, Servers, ServerDetails, PreLobby, JoinSettings, StopLocal };
 enum class Action { Create, Continue, Join, Campaign, Name, Address, Slots, BrowseCampaigns, BrowseServers,
-    SaveServer, Check, Start, Entry, Previous, Next, Refresh, ServerAddress, ServerCampaign, ServerMap, ServerPlayers, ServerPing, ServerState, SelectServer, RoomMember, RoomReady, RoomStart, RoomEnter, NpcSync, Back, Settings };
+    SaveServer, Check, Start, Entry, Previous, Next, Refresh, ServerAddress, ServerCampaign, ServerMap, ServerPlayers, ServerPing, ServerState, SelectServer, RoomMember, RoomReady, RoomStart, RoomEnter, NpcSync, Back, Settings, ManageLocal, ConfirmStop };
 struct Row { Action action; std::size_t index=0; };
 constexpr std::size_t page_size=5;
 inline bool name_ok(const std::string& s){
@@ -34,11 +34,12 @@ inline std::size_t last_page(std::size_t count){return count?(count-1)/page_size
 inline std::vector<Row> rows(Page page,std::size_t count=0,std::size_t offset=0){
     using A=Action;using P=Page;
     switch(page){
-    case P::Home:return {{A::BrowseServers},{A::Create},{A::Continue},{A::Join},{A::Back}};
+    case P::Home:return {{A::BrowseServers},{A::Create},{A::Continue},{A::Join},{A::ManageLocal},{A::Back}};
     case P::Create:return {{A::Campaign},{A::Name},{A::Address},{A::Slots},{A::Check},{A::Start},{A::Back}};
     case P::Continue:return {{A::BrowseCampaigns},{A::Campaign},{A::Address},{A::Check},{A::Start},{A::Back}};
     case P::Join:return {{A::Address},{A::Name},{A::BrowseServers},{A::SaveServer},{A::Settings},{A::Check},{A::Start},{A::Back}};
     case P::JoinSettings:return {{A::NpcSync},{A::Back}};
+    case P::StopLocal:return {{A::ConfirmStop},{A::Back}};
     case P::PreLobby:return {{A::RoomMember,0},{A::RoomMember,1},{A::RoomMember,2},{A::RoomMember,3},{A::RoomReady},{A::RoomStart},{A::RoomEnter},{A::Back}};
     case P::ServerDetails:return {{A::ServerAddress},{A::ServerCampaign},{A::ServerMap},{A::ServerPlayers},{A::ServerPing},{A::ServerState},{A::SelectServer},{A::Back}};
     case P::Servers:{
