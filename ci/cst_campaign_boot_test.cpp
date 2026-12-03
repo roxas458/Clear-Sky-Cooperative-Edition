@@ -41,5 +41,14 @@ int main(){
     assert(!append_chunk(transfer,first,received));
     assert(chunk_reply(payload,1)=="ERR campaign_chunk");
     received.back()^=1;assert(!matches(transfer,received));
+    // Exercise the configured maximum, including its final exact-size chunk.
+    std::string maximum(static_cast<std::size_t>(max_save),'Z'),assembled;
+    Plan full{"story_a",9,maximum.size(),checksum(maximum)};
+    assembled.reserve(maximum.size());
+    for(std::size_t offset=0;offset<maximum.size();offset+=transfer_chunk)
+        assert(append_chunk(full,chunk_reply(maximum,offset),assembled));
+    assert(matches(full,assembled)&&assembled==maximum);
+    assert(chunk_reply(maximum,maximum.size())=="ERR campaign_chunk");
+    ++full.size;assert(!full.valid()&&!matches(full,assembled));
     std::cout<<"PASS campaign boot descriptor, chunk assembly and content matching\n";
 }
