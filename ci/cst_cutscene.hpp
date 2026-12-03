@@ -47,8 +47,9 @@ inline std::uint64_t camera_key(const char* name,int id){
     if(!name||!*name)return 0;
     std::uint64_t h=14695981039346656037ULL;
     unsigned n=0;
-    for(;name[n]&&n<256;++n){unsigned char c=static_cast<unsigned char>(name[n]);
-        if(c=='\\')c='/';if(c>='A'&&c<='Z')c=static_cast<unsigned char>(c-'A'+'a');
+    for(;n<256&&name[n];++n){unsigned char c=static_cast<unsigned char>(name[n]);
+        if(c=='\\')c='/';
+        if(c>='A'&&c<='Z')c=static_cast<unsigned char>(c-'A'+'a');
         h^=c;h*=1099511628211ULL;
     }
     if(n==256)return 0;
