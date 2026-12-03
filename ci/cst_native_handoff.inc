@@ -25,10 +25,11 @@ static HANDLE cst_native_spawn_service(const wchar_t* binary,const std::wstring&
     auto command=L"\""+exe.wstring()+L"\" "+args;
     const bool ready=UpdateProcThreadAttribute(attrs,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,handles,sizeof(handles),nullptr,nullptr)!=FALSE;
     const bool is_server=std::wstring(binary)==L"cst_server.exe";
-    const bool configured=!is_server||SetEnvironmentVariableW(L"CST_NATIVE_MANAGED_SERVER",L"1")!=FALSE;
+    const wchar_t* marker=is_server?L"CST_NATIVE_MANAGED_SERVER":L"CST_NATIVE_TRANSITION";
+    const bool configured=SetEnvironmentVariableW(marker,L"1")!=FALSE;
     const bool started=ready&&configured&&CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,TRUE,
         CREATE_NO_WINDOW|EXTENDED_STARTUPINFO_PRESENT,nullptr,root.c_str(),&si.StartupInfo,&pi)!=FALSE;
-    if(is_server&&configured)SetEnvironmentVariableW(L"CST_NATIVE_MANAGED_SERVER",nullptr);
+    if(configured)SetEnvironmentVariableW(marker,nullptr);
     DeleteProcThreadAttributeList(attrs);CloseHandle(input);CloseHandle(output);
     if(!started)return nullptr;
     CloseHandle(pi.hThread);return pi.hProcess;
