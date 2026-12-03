@@ -6,12 +6,14 @@ struct CstSceneMailbox {
     Clock::time_point sampled{},received{},next{};
     unsigned self=0,host=0;
     bool enabled=false;
-    void reset(){*this={};}
+    std::uint64_t generation=0;
+    void reset(){const auto next_generation=generation+1;*this={};generation=next_generation;}
 } cst_scene;
 bool cst_scene_exchange(Sock fd){
     cst_cutscene::Sample sample;
     unsigned self=0,host=0;
     bool fresh=false;
+    std::uint64_t generation=0;
     {
         std::lock_guard<std::mutex> l(data);
         const auto now=Clock::now();
@@ -22,7 +24,7 @@ bool cst_scene_exchange(Sock fd){
         }
         if(now<cst_scene.next)return true;
         cst_scene.next=now+std::chrono::milliseconds(750);
-        self=current_self;host=current_host;sample=cst_scene.local;
+        self=current_self;host=current_host;sample=cst_scene.local;generation=cst_scene.generation;
         fresh=now-cst_scene.sampled<cst_cutscene::lifetime;
     }
     std::string reply;
@@ -34,7 +36,7 @@ bool cst_scene_exchange(Sock fd){
     if(!exchange(fd,"CUTSCENEREAD",reply))return false;
     cst_cutscene::View view;
     std::lock_guard<std::mutex> l(data);
-    if(self==current_self&&host==current_host&&cst_scene.enabled){
+    if(generation==cst_scene.generation&&self==current_self&&host==current_host&&cst_scene.enabled){
         cst_scene.remote=cst_cutscene::decode(reply,view)&&(!view.host||view.host==host)?view:cst_cutscene::View{};
         cst_scene.received=Clock::now();
     }
