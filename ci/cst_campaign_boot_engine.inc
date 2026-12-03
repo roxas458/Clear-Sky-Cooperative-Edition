@@ -1,0 +1,93 @@
+// Called once from the native main menu. Never remount a profile, download
+// a file, overwrite a save or start a new game here.
+#include "cst_campaign_boot.hpp"
+#include "cst_checkpoint.hpp"
+#include "saved_game_wrapper.h"
+#include <fstream>
+#include <filesystem>
+
+namespace {
+#if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
+static const char* cst_boot_result="No automatic checkpoint request";
+static bool cst_boot_finished=false;
+
+static bool cst_cached_save(const std::filesystem::path& path,const cst_boot::Plan& plan){
+    const DWORD attr=GetFileAttributesW(path.c_str());
+    if(attr==INVALID_FILE_ATTRIBUTES||
+       (attr&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)))return false;
+    std::error_code ec;
+    if(std::filesystem::file_size(path,ec)!=plan.size||ec)return false;
+    std::ifstream input(path,std::ios::binary);
+    std::string bytes(static_cast<std::size_t>(plan.size),'\0');
+    if(!input.read(bytes.data(),static_cast<std::streamsize>(bytes.size()))||
+       input.peek()!=std::char_traits<char>::eof())return false;
+    return cst_checkpoint::header_ok(bytes)&&cst_boot::matches(plan,bytes);
+}
+static bool cst_cached_engine_save(const std::string& name,const cst_boot::Plan& plan){
+    string_path filename{};
+    const std::string file=name+".sav";
+    if(!FS.update_path(filename,"$game_saves$",file.c_str(),false))return false;
+    // Confirm the engine's own indexed data matches the physical file.
+    // The existing save reader still decides whether the native header is valid.
+    IReader* reader=FS.r_open(filename);
+    if(!reader)return false;
+    struct Close{IReader*& r;~Close(){FS.r_close(r);}} close{reader};
+    if(reader->length()!=plan.size)return false;
+    const std::string bytes(reinterpret_cast<const char*>(reader->pointer()),reader->length());
+    return cst_checkpoint::header_ok(bytes)&&cst_boot::matches(plan,bytes)&&
+        CSavedGameWrapper::valid_saved_game(*reader);
+}
+#endif
+}
+
+const char* cst_boot_status(){
+#if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
+    return cst_boot_result;
+#else
+    return "Automatic checkpoint loading unavailable";
+#endif
+}
+bool cst_boot_cached_checkpoint(){
+#if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
+    if(cst_boot_finished||g_pGameLevel||GEnv.isDedicatedServer)return false;
+    const auto raw=cst_runtime::read_env("CST_BOOT_PLAN");
+    if(raw.empty())return false;
+    cst_boot_finished=true; // Never repeat after a failed or successful attempt.
+    cst_boot::Plan plan;
+    if(!cst_boot::decode(raw,plan)||!ClearSkyMode||
+       cst_runtime::controller().phase()!=cst_runtime::Phase::Armed||
+       !cst_profile_verified()){
+        cst_boot_result="Checkpoint startup refused - verify profile";
+    }else if(!plan.revision){
+        cst_boot_result="No published checkpoint - manual start";
+    }else{
+        try{
+            namespace fs=std::filesystem;
+            string_path directory{};
+            if(!FS.update_path(directory,"$game_saves$","",false)){
+                cst_boot_result="Save directory unavailable";return false;
+            }
+            unsigned entries=0,checked=0;
+            for(const auto& item:fs::directory_iterator(fs::path(directory))){
+                if(++entries>4096)break;
+                if(item.path().extension()!=L".sav")continue;
+                const auto name=item.path().stem().string();
+                if(!cst_boot::imported_name(name))continue;
+                if(++checked>32)break;
+                if(!cst_cached_save(item.path(),plan)||!cst_cached_engine_save(name,plan))continue;
+                cst_boot_result="Verified checkpoint loading";
+                Msg("[CST] Loading checkpoint for %s, revision %llu",plan.campaign.c_str(),
+                    static_cast<unsigned long long>(plan.revision));
+                // Names are restricted to our own cst_team_<digits> imports.
+                // Match the native LoadLastSave command path, not a custom loader.
+                const std::string command="start server("+name+"/single/alife/load)";
+                Console->Execute(command.c_str());
+                return true;
+            }
+            cst_boot_result="Matching checkpoint not cached - manual flow";
+        }catch(...){cst_boot_result="Checkpoint lookup failed - manual flow";}
+    }
+    Msg("[CST] %s",cst_boot_result);
+#endif
+    return false;
+}
