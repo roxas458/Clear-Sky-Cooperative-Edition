@@ -52,6 +52,35 @@ edit(server,'            }else if(id&&cst_access.denied(id)){',
                     else reply=cst_pre_room.request(pre.id,line);
                 }else reply="ERR pre_connection";
             }else if(id&&cst_access.denied(id)){''')
+# Native workers hold the isolated profile until the original engine exits.
+worker=Path("src/cst_launcher.cpp")
+edit(worker,'        if(prepare) return 0;', r"""        if(prepare) return 0;
+        wchar_t native_marker[2]={};
+        const bool supervised=isolated_lan&&!single&&
+            GetEnvironmentVariableW(L"CST_NATIVE_TRANSITION",native_marker,2)==1&&native_marker[0]==L'1';
+        std::wstring return_name;
+        if(supervised)return_name=L"Local\\CST.Return."+std::to_wstring(GetCurrentProcessId())+L"."+std::to_wstring(GetTickCount64());
+        Handle return_event(supervised?CreateEventW(nullptr,TRUE,FALSE,return_name.c_str()):nullptr);
+        if(supervised&&(!return_event.value||GetLastError()==ERROR_ALREADY_EXISTS))
+            throw std::runtime_error("Cannot initialize native return event");
+        SetEnvironmentVariableW(L"CST_NATIVE_RETURN_EVENT",nullptr);
+        if(supervised)setvar(L"CST_NATIVE_RETURN_EVENT",return_name.c_str());""")
+edit(worker,'        return static_cast<int>(code);',r"""        if(supervised&&code==0&&WaitForSingleObject(return_event.value,0)==WAIT_OBJECT_0){
+            // The previous engine has fully exited. A new single-player worker
+            // acquires the normal-profile lock and scrubs inherited CST_ variables.
+            CloseHandle(lock.value);lock.value=INVALID_HANDLE_VALUE;
+            const auto next=root/L"bin"/L"cst_launcher.exe";
+            auto command=L"\""+next.wstring()+L"\" --single";
+            STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
+            if(!CreateProcessW(next.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,root.c_str(),&si,&pi)){
+                std::cerr<<"[CST] Return to main menu failed"<<std::endl;return 1;
+            }
+            Handle child(pi.hProcess),child_thread(pi.hThread);
+            if(WaitForSingleObject(child.value,INFINITE)!=WAIT_OBJECT_0)return 1;
+            DWORD result=1;if(!GetExitCodeProcess(child.value,&result))return 1;
+            return static_cast<int>(result);
+        }
+        return static_cast<int>(code);""")
 # Managed native servers alone poll local stop requests at the accept boundary.
 edit(server,'        for(;;) {\n            Sock fd=accept(listener.fd,nullptr,nullptr);',
     '''#ifdef _WIN32
