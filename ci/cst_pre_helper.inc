@@ -21,6 +21,10 @@ struct PreLink {
         return true;
     }
     bool exchange(const std::string& cmd,std::string& reply,std::size_t capacity=cst_pre::capacity){
+        // Pace every control request, including ticket retries and the final
+        // commit checks. A transfer-only delay can still exhaust 12 credits/s
+        // during a burst immediately before the first or after the last chunk.
+        Sleep(110);
         auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
         auto remaining=[&](){auto n=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now()).count();return n>0?static_cast<int>(n):0;};
         const auto text=cmd+"\n";std::size_t sent=0;reply.clear();
@@ -173,7 +177,6 @@ static int native_room(int argc,wchar_t** argv){
                                 if(std::chrono::steady_clock::now()>=until||
                                    WaitForSingleObject(old,0)!=WAIT_TIMEOUT||
                                    !PeekNamedPipe(input,nullptr,0,nullptr,&available,nullptr)){ok=false;break;}
-                                Sleep(110); // stay below the existing control rate gate
                                 const auto cmd="PREGET "+ticket+" "+std::to_string(boot.revision)+" "+std::to_string(bytes.size());
                                 if(!link.exchange(cmd,reply,2*cst_boot::transfer_chunk+64)||
                                    !cst_boot::append_chunk(boot,reply,bytes)){ok=false;break;}
@@ -204,7 +207,6 @@ static int native_room(int argc,wchar_t** argv){
                         if(!game||!stage.prepared(game,old)||!running(game)){
                             link.exchange("PREABORT",reply);pre_output("ERR profile_preparation");return 5;
                         }
-                        Sleep(110);
                         if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot)){
                             link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
                         }
