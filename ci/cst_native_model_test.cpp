@@ -10,7 +10,8 @@ int main(){
     assert(rows(Page::Join)[4].action==Action::Settings);
     assert(rows(Page::JoinSettings).size()==2&&rows(Page::JoinSettings)[0].action==Action::NpcSync&&rows(Page::JoinSettings)[1].action==Action::Back);
     assert(rows(Page::StopLocal).size()==2&&rows(Page::StopLocal)[0].action==Action::ConfirmStop&&rows(Page::StopLocal)[1].action==Action::Back);
-    assert(rows(Page::Session).size()==3&&rows(Page::Session)[0].action==Action::RuntimeToggle&&rows(Page::Session)[1].action==Action::LeaveSession);
+    assert(rows(Page::Session).size()==4&&rows(Page::Session)[0].action==Action::RuntimeToggle&&rows(Page::Session)[1].action==Action::DeactivateNetwork&&rows(Page::Session)[2].action==Action::LeaveSession);
+    assert(rows(Page::Deactivate).size()==2&&rows(Page::Deactivate)[0].action==Action::ConfirmDeactivate);
     assert(rows(Page::ReturnSolo).size()==2&&rows(Page::ReturnSolo)[0].action==Action::ConfirmReturn);
     assert(rows(Page::Campaigns,0).size()==1);
     auto r=rows(Page::Servers,16,2);assert(r.size()==8&&r[0].index==8&&r[3].index==11);
@@ -20,7 +21,7 @@ int main(){
     PanelLayout panel;
     for(auto page:{Page::Home,Page::Create,Page::Continue,Page::Join,Page::Campaigns,
                    Page::Servers,Page::ServerDetails,Page::PreLobby,Page::JoinSettings,
-                   Page::StopLocal,Page::Session,Page::ReturnSolo}){
+                   Page::StopLocal,Page::Session,Page::ReturnSolo,Page::Deactivate}){
         const auto model=rows(page,8,0);
         const std::pair<float,float> sizes[]={{640,480},{800,600},{1024,768},{1920,1080}};
         for(const auto& size:sizes){
