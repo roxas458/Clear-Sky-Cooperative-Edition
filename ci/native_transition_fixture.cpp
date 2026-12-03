@@ -11,6 +11,8 @@ int wmain(){
     wchar_t event_name[128]={};
     const DWORD n=GetEnvironmentVariableW(L"CST_NATIVE_RETURN_EVENT",event_name,128);
     const auto command=std::wstring(GetCommandLineW());
+    wchar_t leaked_stage[128]={};
+    if(GetEnvironmentVariableW(L"CST_NATIVE_STAGE",leaked_stage,128))return 20;
     if(n&&n<128){
         if(command.find(L"-fsltx cst_lan_host.ltx")==std::wstring::npos)return 21;
         if(!fs::is_regular_file("cst_lan_host.ltx"))return 22;
