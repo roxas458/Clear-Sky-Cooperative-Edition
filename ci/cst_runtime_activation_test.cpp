@@ -43,6 +43,7 @@ int main(){
     assert(!session.permit(c,true)&&!session.can_toggle()&&!session.can_deactivate());
     session.initialize(true,c);
     assert(session.phase()==Phase::Inactive); // no reuse of the consumed ticket
+    assert(!session.deactivate(false,false)&&session.phase()==Phase::CleanupFault);
     assert(!legacy.deactivate(false,true)&&legacy.phase()==Phase::Legacy);
 
     Activation pre;pre.initialize(true,c);
@@ -56,5 +57,5 @@ int main(){
     Activation env;env.initialize(true,c);assert(env.deactivate(false,true));
     env.environment_cleanup_failed();assert(env.phase()==Phase::CleanupFault&&env.blocked());
 
-    std::cout<<"PASS runtime activation and deactivation: legacy, readiness, identity, clean teardown and restart lockout\\n";
+    std::cout<<"PASS runtime activation and deactivation: legacy, readiness, identity, clean teardown and restart lockout\n";
 }
