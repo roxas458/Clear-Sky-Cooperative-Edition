@@ -22,9 +22,18 @@ int wmain(){
     }else if(has_runtime||has_role)return 27;
     wchar_t boot[128]={};
     const DWORD boot_size=GetEnvironmentVariableW(L"CST_BOOT_PLAN",boot,128);
+    wchar_t transfer[2]={},selected[64]={},spool[4]={};
+    const bool expect_transfer=GetEnvironmentVariableW(L"TRANSITION_TEST_TRANSFER",transfer,2)==1&&transfer[0]==L'1';
+    const DWORD selected_size=GetEnvironmentVariableW(L"CST_BOOT_FILE",selected,64);
+    if(GetEnvironmentVariableW(L"CST_BOOT_SPOOL",spool,4))return 35;
     if(expect_runtime){
-        if(!boot_size||boot_size>=128||std::wstring(boot)!=L"BOOT1 fixture 0 0 0")return 28;
-    }else if(boot_size)return 29;
+        if(!boot_size||boot_size>=128)return 28;
+        if(expect_transfer){
+            if(std::wstring(boot).rfind(L"BOOT1 fixture 1 ",0)!=0||
+               !selected_size||selected_size>=64||std::wstring(selected).rfind(L"cst_team_",0)!=0||
+               !fs::is_regular_file(fs::path(L"cst_profiles\\lan_host\\savedgames")/(std::wstring(selected)+L".sav")))return 36;
+        }else if(std::wstring(boot)!=L"BOOT1 fixture 0 0 0"||selected_size)return 28;
+    }else if(boot_size||selected_size)return 29;
     if(n&&n<128){
         if(command.find(L"-fsltx cst_lan_host.ltx")==std::wstring::npos)return 21;
         if(!fs::is_regular_file("cst_lan_host.ltx"))return 22;
