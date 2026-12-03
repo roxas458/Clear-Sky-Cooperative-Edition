@@ -69,6 +69,11 @@ if "--generated" in sys.argv:
     assert "CstPageId::JoinSettings" in page and "CstAction::NpcSync" in page
     assert "CstAction::ConfirmStop" in page and "--native-stop" in page
     assert "CstAction::ConfirmReturn" in page and "CST_NATIVE_RETURN_EVENT" in page
+    runtime_hook = (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8")
+    assert "if(!cst_runtime::permit_start())return;" in runtime_hook
+    assert "cst_runtime::world_ready()=(gate==0);" in runtime_hook
+    assert "cst_runtime::controller().bridge_started();" in runtime_hook
+    assert "CstAction::RuntimeToggle" in page and "cst_runtime::controller().toggle()" in page
     panel = (root / "upstream/src/xrGame/ui/cst_native_panel.inc").read_text(encoding="utf-8")
     assert "CstPanelOpen()" in panel and "CstPanelMouse(" in panel and "CstPanelClose();" in menu
     assert "CstPanelLayout();" in page and "CstPanelRefresh();" in page
