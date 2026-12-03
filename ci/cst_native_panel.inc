@@ -40,16 +40,19 @@ bool CUIMMShniaga::CstPanelOpen(){
     if(!cst_native::panel_layout(m_cst_panel_available.x,m_cst_panel_available.y,8,layout))return false;
     auto* font=m_cst_buttons.front()->GetFont();if(!font)return false;
     m_cst_old_pos=GetWndPos();m_cst_old_size=GetWndSize();m_cst_old_alignment=GetAlignment();
+    m_cst_old_row_size=m_cst_buttons.front()->GetWndSize();
+    m_cst_old_row_color=m_cst_buttons.front()->GetTextColor();
     m_cst_old_view_shown=m_view->IsShown();m_cst_old_view_enabled=m_view->IsEnabled();
     m_cst_old_shniaga_shown=m_shniaga->IsShown();m_cst_old_shniaga_enabled=m_shniaga->IsEnabled();
     m_cst_old_mag=m_magnifier->GetWndPos();
     m_view->Clear();m_view->Show(false);m_shniaga->Show(false);
+    m_sound->whell_Stop();m_flags.set(fl_MovingStoped,TRUE);
     m_magnifier->SetWndPos(Fvector2().set(float(UI_BASE_WIDTH)+100.f,m_cst_old_mag.y));
     SetAlignment(waNone);
     SetWndPos(Fvector2().set(left-parent.x1+layout.outer.x,top-parent.y1+layout.outer.y));
     SetWndSize(Fvector2().set(layout.outer.w,layout.outer.h));
     m_cst_panel=xr_new<CUIWindow>("CST native cooperative panel");
-    AttachChild(m_cst_panel);m_cst_panel->Show(true);
+    m_cst_panel->SetAutoDelete(false);AttachChild(m_cst_panel);m_cst_panel->Show(true);
     cst_panel_rect(m_cst_panel,{0,0,layout.outer.w,layout.outer.h});
     m_cst_backdrop=cst_panel_item(m_cst_panel,font,true,0x151a17);
     m_cst_header_bg=cst_panel_item(m_cst_panel,font,true,0x2a352b);
@@ -71,7 +74,7 @@ void CUIMMShniaga::CstPanelClose(){
     for(auto* item:m_cst_buttons){
         if(item->GetParent()==m_cst_panel)m_cst_panel->DetachChild(item);
         item->SetTextAlignment(CGameFont::alCenter);item->SetTextOffset(0,0);
-        item->SetWndSize(m_cst_old_row_size);item->Show(true);
+        item->SetWndSize(m_cst_old_row_size);item->SetTextColor(m_cst_old_row_color);item->SetEllipsis(false);item->Show(true);
     }
     DetachChild(m_cst_panel);xr_delete(m_cst_panel);
     SetAlignment(m_cst_old_alignment);SetWndPos(m_cst_old_pos);SetWndSize(m_cst_old_size);
