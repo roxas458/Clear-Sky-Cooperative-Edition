@@ -255,6 +255,49 @@ void execUserScript()
     cst_capture_settings_owner();''')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_profile_consumers_test tests/cst_profile_consumers_test.cpp)\nadd_test(NAME profile_consumers COMMAND cst_profile_consumers_test)\n")
+# Automatic campaign loading: expose a read-only, ticket-bound boot plan.
+copyfile("ci/cst_campaign_boot.hpp","src/cst_campaign_boot.hpp")
+copyfile("ci/cst_campaign_boot.hpp",root/"cst_campaign_boot.hpp")
+copyfile("ci/cst_checkpoint.hpp",root/"cst_checkpoint.hpp")
+copyfile("ci/cst_campaign_boot_test.cpp","tests/cst_campaign_boot_test.cpp")
+edit(server,'#include "cst_world_archive.hpp"','#include "cst_world_archive.hpp"\n#include "cst_campaign_boot.hpp"')
+edit(server,'access_verb=="PRETICKET"||access_verb=="PREABORT"',
+    'access_verb=="PRETICKET"||access_verb=="PREPLAN"||access_verb=="PREABORT"',count=2)
+edit(server,'                        reply=cst_pre_room.request(pre.id,line);',
+    '''                        if(access_verb=="PREPLAN"){
+                            std::string ticket,extra;
+                            if(!(access_request>>ticket)||(access_request>>extra)||!cst_pre::ticket_ok(ticket)||
+                               !cst_pre_room.admission(pre.name,ticket).empty()||
+                               !world.campaign.enabled()||world.disk.fault)reply="ERR campaign_plan";
+                            else{
+                                const auto& save=world.checkpoint;
+                                cst_boot::Plan plan;
+                                plan.campaign=world.campaign.meta().campaign;
+                                if(!save.published.empty()){
+                                    plan.revision=save.revision;plan.size=save.published.size();
+                                    plan.sum=cst_boot::checksum(save.published);
+                                }
+                                reply=cst_boot::encode(plan);
+                                if(reply.empty())reply="ERR campaign_plan";
+                            }
+                        }else reply=cst_pre_room.request(pre.id,line);''')
+edit(gui,'#include "cst_pre_helper.inc"','#include "cst_campaign_boot.hpp"\n#include "cst_pre_helper.inc"')
+worker=Path("src/cst_launcher.cpp")
+edit(worker,'        if(stage.active&&!supervised)throw std::runtime_error("Native stage requires a supervised isolated profile");',
+    '''        if(stage.active&&!supervised)throw std::runtime_error("Native stage requires a supervised isolated profile");
+        if(!stage.active)SetEnvironmentVariableW(L"CST_BOOT_PLAN",nullptr);''')
+copyfile("ci/cst_campaign_boot_engine.inc",root/"cst_campaign_boot_engine.inc")
+with (root/"Level.cpp").open("a",encoding="utf-8") as f:
+    f.write('\n#include "cst_campaign_boot_engine.inc"\n')
+main_menu=root/"MainMenu.cpp"
+edit(main_menu,'void CMainMenu::OnFrame()\n{',
+    'bool cst_boot_cached_checkpoint();\nvoid CMainMenu::OnFrame()\n{')
+edit(main_menu,'    CDialogHolder::OnFrame();',
+    '''    CDialogHolder::OnFrame();
+    if(IsActive()&&!g_pGameLevel&&m_NeedErrDialog==ErrNoError&&
+        !m_Flags.test(flNeedUIRestart)&&cst_boot_cached_checkpoint())return;''')
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_campaign_boot_test tests/cst_campaign_boot_test.cpp)\nadd_test(NAME campaign_boot COMMAND cst_campaign_boot_test)\n")
 # Native panel uses the pinned engine's existing CUIWindow/CUIStatic APIs.
 # Keep the original menu and its resource layout intact when the panel closes.
 copyfile("ci/cst_native_panel.inc",root/"ui/cst_native_panel.inc")
