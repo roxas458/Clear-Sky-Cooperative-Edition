@@ -64,6 +64,7 @@ edit(worker,'        if(prepare) return 0;', r"""        if(prepare) return 0;
         wchar_t native_marker[2]={};
         const bool supervised=isolated_lan&&!single&&
             GetEnvironmentVariableW(L"CST_NATIVE_TRANSITION",native_marker,2)==1&&native_marker[0]==L'1';
+        if(stage.active&&!supervised)throw std::runtime_error("Native stage requires a supervised isolated profile");
         std::wstring return_name;
         if(supervised)return_name=L"Local\\CST.Return."+std::to_wstring(GetCurrentProcessId())+L"."+std::to_wstring(GetTickCount64());
         Handle return_event(supervised?CreateEventW(nullptr,TRUE,FALSE,return_name.c_str()):nullptr);
