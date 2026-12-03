@@ -105,13 +105,15 @@ void CUIMMShniaga::CstLabels(){
         label=cst_lobby_message(label);
         m_cst_buttons[i]->SetText(label.c_str());
     }
+    CstPanelRefresh();
 }
 void CUIMMShniaga::CstPage(CstPageId page){
     m_cst_page=page;m_cst_edit=-1;m_cst_status.clear();m_cst_start=false;
     if(page!=CstPageId::Campaigns&&page!=CstPageId::Servers&&page!=CstPageId::ServerDetails){m_cst_entries.clear();m_cst_offset=0;}
     m_cst_rows=cst_native::rows(page,m_cst_entries.size(),m_cst_offset);
     m_page=epi_cst;m_view->Clear();
-    for(std::size_t i=0;i<m_cst_rows.size();++i)m_view->AddWindow(m_cst_buttons[i],false);
+    if(CstPanelOpen())CstPanelLayout();
+    else for(std::size_t i=0;i<m_cst_rows.size();++i)m_view->AddWindow(m_cst_buttons[i],false);
     CstLabels();m_selected=nullptr;m_selected_btn=-1;
     if(!m_cst_rows.empty())SelectBtn(0);
 }
