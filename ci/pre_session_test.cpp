@@ -15,6 +15,11 @@ int main(){
         assert(connection.allow(start+std::chrono::seconds(1)));
         for(unsigned i=1;i<12;++i)assert(connection.allow(start+std::chrono::seconds(1)));
         assert(!connection.allow(start+std::chrono::seconds(1)));
+        Connection paced(rate_room);
+        const auto paced_start=paced.window;
+        // A maximum-size transfer needs 256 chunks plus the control handshake.
+        for(unsigned i=0;i<300;++i)
+            assert(paced.allow(paced_start+std::chrono::milliseconds(110*i)));
     }
     Room r;r.configure("Host",2);unsigned h=0,g=0,x=0;View v;
     const auto now=Clock::now();
