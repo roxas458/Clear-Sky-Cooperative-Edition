@@ -22,6 +22,11 @@ int wmain(){
     }else if(has_runtime||has_role)return 27;
     wchar_t boot[128]={};
     const DWORD boot_size=GetEnvironmentVariableW(L"CST_BOOT_PLAN",boot,128);
+    wchar_t fresh[4]={},expect_fresh[4]={};
+    const DWORD has_fresh=GetEnvironmentVariableW(L"CST_BOOT_NEW",fresh,4);
+    const bool expect_new=GetEnvironmentVariableW(L"TRANSITION_TEST_NEW",expect_fresh,4)==1&&expect_fresh[0]==L'1';
+    if(expect_new){if(!expect_runtime||has_fresh!=1||fresh[0]!=L'1')return 37;}
+    else if(has_fresh)return 38;
     wchar_t transfer[2]={},selected[64]={},spool[4]={};
     const bool expect_transfer=GetEnvironmentVariableW(L"TRANSITION_TEST_TRANSFER",transfer,2)==1&&transfer[0]==L'1';
     const DWORD selected_size=GetEnvironmentVariableW(L"CST_BOOT_FILE",selected,64);
