@@ -68,7 +68,7 @@ for decision in ("release", "cancel"):
                 handles.append(event)
             env = {k:v for k,v in os.environ.items() if not k.upper().startswith("CST_")}
             env.update(CST_NATIVE_TRANSITION="1", CST_NATIVE_STAGE=name,
-                       CST_HANDOFF_TICKET="a" * 64, TRANSITION_TEST_STAGE="1",
+                       CST_HANDOFF_TICKET="a" * 64, CST_BOOT_PLAN="BOOT1 fixture 0 0 0", TRANSITION_TEST_STAGE="1",
                        TRANSITION_TEST_MODE="quit")
             args = [str(bin_dir / "cst_launcher.exe"), "host", "127.0.0.1",
                     "--isolated-lan", "--name", "Host"]
