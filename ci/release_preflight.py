@@ -90,6 +90,24 @@ if "--generated" in sys.argv:
         assert operation not in locator_lab
     assert 'CMD1(CCC_CST_Filesystem,"cst_fs_lab");' in console
     assert "CLocatorAPI::cst_profile_alias_lab()" in level
+    consumer = (root / "upstream/src/xrGame/cst_save_consumer.inc").read_text(encoding="utf-8")
+    storage = (root / "upstream/src/xrGame/alife_storage_manager.cpp").read_text(encoding="utf-8")
+    wrapper = (root / "upstream/src/xrGame/saved_game_wrapper.cpp").read_text(encoding="utf-8")
+    settings = (root / "upstream/src/xrEngine/cst_settings_consumer.inc").read_text(encoding="utf-8")
+    startup = (root / "upstream/src/xrEngine/x_ray.cpp").read_text(encoding="utf-8")
+    config = (root / "upstream/src/xrEngine/xr_ioc_cmd.cpp").read_text(encoding="utf-8")
+    log = (root / "upstream/src/xrCore/log.cpp").read_text(encoding="utf-8")
+    assert 'cst_last_save_owner.reconcile(cst_consumer_alias("$game_saves$"),name)' in consumer
+    assert storage.count("    cst_remember_last_save();") == 2
+    assert "cst_reconcile_last_save();" in menu and console.count("cst_reconcile_last_save();") == 2
+    assert "cst_remember_last_save();" in console
+    assert "if (!stream)\n        return false;\n    bool result = valid_saved_game(*stream);" in wrapper
+    assert "cst_settings_owner.capture(cst_settings_root())" in settings
+    assert "cst_settings_owner.matches(cst_settings_root())" in settings
+    assert startup.index("    cst_capture_settings_owner();") < startup.index("Console->ExecuteScript(Console->ConfigFile)")
+    assert "if (!xr_strlen(args) && !cst_default_config_write_allowed())" in config
+    assert "cst_consumers::log_matches(directory,filename)" in log
+    assert "cst_log_profile_state()" in level
     assert "runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop)" in level
     assert "cst_runtime::controller().blocked())return;" in runtime_hook
     assert "cst_runtime::controller().note_shutdown(unloaded);" in runtime_hook
