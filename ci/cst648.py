@@ -76,7 +76,32 @@ edit(hook,'        attempted=true;',
 edit(hook,'        Msg("[CST] network bridge started");',
     '''        cst_runtime::controller().bridge_started();
         Msg("[CST] network bridge started");''')
-edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\n#include "cst_native_page.inc"')
+# Record the real bridge teardown result from the existing CLevel destructor.
+# cst_stop joins the worker before FreeLibrary; retain that order.
+edit(hook,'        if(module) FreeLibrary(module);',
+    '''        const bool unloaded=!module||FreeLibrary(module)!=FALSE;
+        cst_runtime::controller().note_shutdown(unloaded);''')
+edit(hook,'        if(!attempted) setup();',
+    '''        if(cst_runtime::controller().blocked())return;
+        if(!attempted) setup();''')
+# This wrapper lives in Level.cpp, the translation unit that owns Hook.
+# Never touch old-world objects from the main menu; verify teardown only.
+with (root/"Level.cpp").open("a",encoding="utf-8") as f:
+    f.write("""
+bool cst_runtime_deactivate() {
+#if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
+    if(g_pGameLevel||GEnv.isDedicatedServer)return false;
+    auto& runtime=cst_runtime::controller();
+    auto& hook=cst_engine::hook;
+    if(!runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop))return false;
+    cst_runtime::world_ready()=false;
+    return cst_runtime::clear_connection_environment();
+#else
+    return false;
+#endif
+}
+""")
+edit(menu,'#include "cst_native_page.inc"','#include "../cst_runtime_win.hpp"\nbool cst_runtime_deactivate();\n#include "cst_native_page.inc"')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_runtime_activation_test tests/cst_runtime_activation_test.cpp)\nadd_test(NAME runtime_activation COMMAND cst_runtime_activation_test)\n")
 # Native panel uses the pinned engine's existing CUIWindow/CUIStatic APIs.
