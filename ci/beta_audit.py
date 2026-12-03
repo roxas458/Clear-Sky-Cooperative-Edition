@@ -23,7 +23,7 @@ def audit():
             and not re.search(r"^  (pull_request|schedule|workflow_run):", triggers, re.M),
             "Unexpected build trigger policy")
     overlays = re.findall(r"^\s+python (ci/cst\d+\.py)\s*$", workflow, re.M)
-    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst651.py", "Overlay order or version mismatch")
+    require(len(overlays) == len(set(overlays)) and overlays[-1] == "ci/cst652.py", "Overlay order or version mismatch")
     sources = set()
     for name in overlays:
         tree = ast.parse(read(name), filename=name)
