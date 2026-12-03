@@ -67,6 +67,18 @@ bool cst_boot_cached_checkpoint(){
             if(!FS.update_path(directory,"$game_saves$","",false)){
                 cst_boot_result="Save directory unavailable";return false;
             }
+            const auto selected=cst_runtime::read_env("CST_BOOT_FILE");
+            if(!selected.empty()){
+                if(!cst_boot::imported_name(selected)||
+                   !cst_cached_save(fs::path(directory)/(selected+".sav"),plan)||
+                   !cst_cached_engine_save(selected,plan)){
+                    cst_boot_result="Transferred checkpoint invalid - manual flow";
+                    Msg("[CST] %s",cst_boot_result);return false;
+                }
+                cst_boot_result="Transferred checkpoint loading";
+                const std::string command="start server("+selected+"/single/alife/load)";
+                Console->Execute(command.c_str());return true;
+            }
             unsigned entries=0,checked=0;
             for(const auto& item:fs::directory_iterator(fs::path(directory))){
                 if(++entries>4096)break;
