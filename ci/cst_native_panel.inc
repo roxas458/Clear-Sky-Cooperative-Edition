@@ -106,7 +106,7 @@ void CUIMMShniaga::CstPanelRefresh(){
     m_cst_title->SetTextColor(cst_panel_color(0xe4e9d7));
     m_cst_subtitle->SetText("CLEAR SKY TOGETHER  /  EXPERIMENTAL");
     m_cst_subtitle->SetTextColor(cst_panel_color(0xb7c3a9));
-    m_cst_footer->SetText(m_cst_edit>=0?"TYPE OR PASTE   /   ENTER: CONFIRM   /   ESC: CANCEL":"MOUSE: SELECT   /   ENTER: ACCEPT   /   ESC: BACK");
+    m_cst_footer->SetText(m_cst_edit>=0?"TYPE / CTRL+V   |   ENTER OR TAB: CONFIRM   |   ESC: CANCEL":"CLICK TO EDIT   /   UP-DOWN: SELECT   /   ENTER: ACCEPT");
     m_cst_footer->SetTextColor(cst_panel_color(0xb7c3a9));
     for(std::size_t i=0;i<m_cst_rows.size()&&i<8;++i){
         const auto style=cst_native::row_style(m_cst_rows[i].action);
@@ -122,7 +122,7 @@ void CUIMMShniaga::CstPanelRefresh(){
     std::vector<std::string> details;
     switch(m_cst_page){
     case CstPageId::Home:details={"COOPERATIVE CAMPAIGN","Create a private server","or join a saved address.","Original campaign preserved.","Up to four players.","Experimental world sync."};break;
-    case CstPageId::Create:details={"NEW CAMPAIGN","Campaign: "+m_cst_campaign,"Host: "+m_cst_name,"Address: "+m_cst_ip,"Slots: "+std::to_string(m_cst_slots),"New host starts the story."};break;
+    case CstPageId::Create:details={"NEW CAMPAIGN","Campaign: "+m_cst_campaign,"Host: "+m_cst_name,"Address: "+m_cst_ip,"Slots: "+std::to_string(m_cst_slots),"Use a new ID; old saves are kept."};break;
     case CstPageId::Continue:details={"SAVED CAMPAIGN","Campaign: "+m_cst_campaign,"Address: "+m_cst_ip,"Select a saved campaign.","Shared checkpoint loads if available.","The original saves stay separate."};break;
     case CstPageId::Join:details={"DIRECT CONNECTION","Address: "+m_cst_ip,"Player: "+m_cst_guest_name,"NPC/world sync: automatic","Native replication enabled on join.","Join an idle or active campaign."};break;
     case CstPageId::Campaigns:details={"CAMPAIGN LIBRARY","Local named campaigns","Select a campaign to continue.","No save is loaded automatically."};break;
