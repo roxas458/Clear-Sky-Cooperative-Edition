@@ -177,7 +177,7 @@ public:
         // access policy without competing for the other members' reservations.
         // While a live entrant is preparing, do not allow a legacy join to
         // consume the reserved capacity (including a previously admitted name).
-        if(!live_name.empty())return "ERR handoff_reserved";
+        if(!live_name.empty())return name==owner?std::string{}:"ERR handoff_reserved";
         if(admitted.count(name))return {};
         if(!tickets.empty()||!state.members.empty())return "ERR handoff_reserved";
         return {};
