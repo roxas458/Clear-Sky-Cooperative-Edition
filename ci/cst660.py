@@ -711,6 +711,42 @@ edit(hook,'                if(proxy) proxy->move(peer);',
                 }''')
 edit(hook,'} else { proxies.clear(); player_failed.clear(); player_bindings.clear(); }',
     '} else { reset_native_players(); proxies.clear(); player_failed.clear(); player_bindings.clear(); }')
+# Native body query for the focused teammate. Keep the existing swept local
+# movement constraint, now driven by the actual registered remote transform.
+# No global collision-spatial flags or server physics ownership yet.
+edit(hook,'#include "cst_native_remote_object.inc"','#include "xrEngine/xr_collide_form.h"\n#include "cst_native_remote_object.inc"')
+edit(hook,'    bool player_target(const Fvector& eye,const Fvector& dir,float range,std::string& name,std::string& faction){',
+    '''    CstRemotePlayerObject* native_body_for(const Remote& p){
+        if(!g_pGameLevel)return nullptr;
+        const auto h=native_players.handle({p.id,p.binding,p.incarnation});
+        if(h.id==cst_native_player::no_object)return nullptr;
+        auto* object=cst_native_factory::find(Level(),static_cast<u16>(h.id),h.instance);
+        Fvector feet;unsigned motion;
+        return object&&object->body_pose(feet,motion)?object:nullptr;
+    }
+    bool player_target(const Fvector& eye,const Fvector& dir,float range,std::string& name,std::string& faction){''')
+edit(hook,'            if(cst_presence::aim(presence_vec(eye),presence_vec(dir),{p.x,p.y,p.z},p.motion,nearest,hit)){',
+    '''            auto* native=item.second->native_render?native_body_for(p):nullptr;
+            const bool picked=native?native->body_pick(eye,dir,nearest,hit):
+                cst_presence::aim(presence_vec(eye),presence_vec(dir),{p.x,p.y,p.z},p.motion,nearest,hit);
+            if(picked){''')
+edit(hook,'        const Remote* obstacle=nullptr;float earliest=1.f;',
+    '        bool obstacle=false;Fvector obstacle_feet;float earliest=1.f;')
+edit(hook,'''            float t=1.f;
+            if(cst_presence::clip(presence_vec(from),presence_vec(to),{p.x,p.y,p.z},h,p.motion,.62f,t)&&t<earliest){
+                earliest=t;obstacle=&p;
+            }''',
+    '''            Fvector feet;feet.set(p.x,p.y,p.z);unsigned motion=p.motion;
+            if(item.second->native_render){
+                auto* native=native_body_for(p);
+                if(native)native->body_pose(feet,motion);
+            }
+            float t=1.f;
+            if(cst_presence::clip(presence_vec(from),presence_vec(to),presence_vec(feet),h,motion,.62f,t)&&t<earliest){
+                earliest=t;obstacle=true;obstacle_feet=feet;
+            }''')
+edit(hook,'normal.set(to.x-obstacle->x,0.f,to.z-obstacle->z);',
+    'normal.set(to.x-obstacle_feet.x,0.f,to.z-obstacle_feet.z);')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
