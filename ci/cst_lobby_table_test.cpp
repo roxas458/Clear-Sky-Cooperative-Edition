@@ -27,5 +27,12 @@ int main(){
         }
     }
     if(layout(true,80,24).count||layout(false,300,0).count)return 10;
-    std::cout<<"PASS lobby table data and adaptive column geometry\n";
+    for(std::size_t count=0;count<=8;++count)for(bool flip:{false,true}){
+        for(std::size_t visual=0;visual<count;++visual){
+            const auto physical=flip?count-1-visual:visual;
+            if(insertion_index(physical,count,flip)!=visual)return 11;
+        }
+        if(insertion_index(count,count,flip)!=count)return 12;
+    }
+    std::cout<<"PASS lobby table data, adaptive column geometry and native visual row order\n";
 }

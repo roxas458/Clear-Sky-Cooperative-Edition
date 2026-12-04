@@ -2650,7 +2650,7 @@ edit(hook,'static_cast<unsigned>(confirmed.states.size()),confirmed.state_change
 # 0.76.3: native Clear Sky menu list instead of custom dashboard.
 # Source includes were installed by earlier overlays; keep original XML.
 edit(menu_header,'    bool CstPanelOpen();',
-    '    bool m_cst_native_capture=false;\n    Fvector2 m_cst_native_row_size{};\n    u32 m_cst_native_row_color=0;\n    bool CstPanelOpen();')
+    '    bool m_cst_native_capture=false;\n    bool m_cst_native_active=false,m_cst_native_old_shniaga=false;\n    Fvector2 m_cst_native_row_size{};\n    u32 m_cst_native_row_color=0;\n    bool CstPanelOpen();')
 edit(menu,'''    if(m_page==epi_cst&&m_cst_panel){
         if(btn<0||static_cast<std::size_t>(btn)>=m_cst_rows.size())return;
         m_selected=m_cst_buttons[btn];m_selected_btn=btn;CstPanelRefresh();return;
@@ -2664,29 +2664,27 @@ edit(menu,'''    if(m_page==epi_cst&&m_cst_panel){
             m_view->ScrollToWindow(m_selected);
             m_view->ForceUpdate();
         }
-        ProcessEvent(E_Begin);
-        // Original native magnifier calculation assumes no list scrolling.
-        // Compensate for the actual visible position when an eight-row page scrolls.
-        m_view->GetAbsoluteRect(view);m_selected->GetAbsoluteRect(row);
-        m_destination+=row.y1-view.y1-m_selected->GetWndPos().y;
+        // No animated magnifier over the CST text. Selection and click
+        // use the same logical row index, independent of XML list direction.
+        m_sound->whell_Click();
+        CstPanelRefresh();
         return;
     }''')
 edit(menu,'''    if(m_page==epi_cst&&m_cst_panel){
         m_sound->music_Update();CUIWindow::Update();return;
-    }''','''    if(m_page==epi_cst&&!m_selected){m_sound->music_Update();CUIWindow::Update();return;}''')
-# Capture size and color from a real original native menu button, after the
-# main list has been created. The cooperative font is already native.
-edit(root/"ui/cst_native_panel.inc",'''    m_view->Show(true);m_view->Enable(true);
-    m_shniaga->Show(true);''','''    m_view->Show(true);m_view->Enable(true);
-    m_shniaga->Show(true);
+    }''','''    if(m_page==epi_cst){m_sound->music_Update();CUIWindow::Update();return;}''')
+# Capture size and color from a real original native menu button.
+edit(root/"ui/cst_native_panel.inc",'''    m_view->Show(true);m_view->Enable(true);''','''    m_view->Show(true);m_view->Enable(true);
     if(!m_buttons.empty()&&m_buttons.front()){
         m_cst_native_row_size=m_buttons.front()->GetWndSize();
         m_cst_native_row_color=m_buttons.front()->GetTextColor();
         for(auto* item:m_cst_buttons)item->SetFont(m_buttons.front()->GetFont());
-    }else if(!m_cst_buttons.empty()){
+    }else if(!m_cst_buttons.empty()&&m_cst_native_row_size.y<=0.f){
         m_cst_native_row_size=m_cst_buttons.front()->GetWndSize();
         m_cst_native_row_color=m_cst_buttons.front()->GetTextColor();
-    }''')
+    }
+    if(!std::isfinite(m_cst_native_row_size.y)||m_cst_native_row_size.y<12.f)
+        m_cst_native_row_size.y=24.f;''')
 # 0.76.4: data-only lobby/server columns within the original native scroll list.
 copyfile("ci/cst_lobby_table.hpp",root/"ui/cst_lobby_table.hpp")
 copyfile("ci/cst_lobby_table.hpp","src/cst_lobby_table.hpp")
@@ -2709,19 +2707,19 @@ edit(menu_header,'    bool m_cst_native_capture=false;',
 menu_source=menu.read_text(encoding="utf-8")
 if menu_source.count('else if(m_page==epi_cst)return static_cast<int>(m_cst_rows.size());')!=1 or 'else if(m_page==epi_cst)return static_cast<int>(m_cst_buttons.size());' in menu_source:
     raise RuntimeError("Native cooperative menu active-row count mismatch")
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.4"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.4",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.4",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.4] frame hook active:")
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.5"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.5",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.5",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.5] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.4")
+    edit(path,"0.65.5","0.76.5")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.4_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.4 - Native Multiplayer Lobby",1)+"""
+new=old.with_name("CST_0.76.5_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.5 - Native Menu Repair",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2789,7 +2787,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.4",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.5",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2826,6 +2824,10 @@ copyfile("ci/UNIFIED_NPC_STATE_MACHINE_0761.md","ci-runtime/UNIFIED_NPC_STATE_MA
 copyfile("ci/UNIFIED_NPC_LIFECYCLE_0762.md","ci-runtime/UNIFIED_NPC_LIFECYCLE_0762.md")
 copyfile("ci/NATIVE_CLEAR_SKY_MENU_0763.md","ci-runtime/NATIVE_CLEAR_SKY_MENU_0763.md")
 copyfile("ci/NATIVE_MULTIPLAYER_LOBBY_0764.md","ci-runtime/NATIVE_MULTIPLAYER_LOBBY_0764.md")
+copyfile("ci/NATIVE_MENU_REPAIR_0765.md","ci-runtime/NATIVE_MENU_REPAIR_0765.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.5: native menu repair, XML-aware top-down row order, original uniform text rows, simple selection marker, no magnifier overlap or nested table cells. See NATIVE_MENU_REPAIR_0765.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.76.4: native lobby and saved-server columns, adaptive narrow layout, localized labels, live readiness summary and existing connection actions. See NATIVE_MULTIPLAYER_LOBBY_0764.md.\n")
@@ -2865,4 +2867,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.4 Native Multiplayer Lobby overlay applied")
+print("CST 0.76.5 Native Menu Repair overlay applied")

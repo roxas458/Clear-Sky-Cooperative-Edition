@@ -5,7 +5,15 @@ bool CUIMMShniaga::CstPanelOpen(){
     // Returning false deliberately selects the native scroll-list path
     // in CstPage. Do not resize/reparent original menu widgets.
     m_view->Show(true);m_view->Enable(true);
-    m_shniaga->Show(true);
+    if(!m_cst_native_active){
+        m_cst_native_active=true;
+        m_cst_native_old_shniaga=m_shniaga->IsShown();
+    }
+    // The rotating native magnifier is not sized for arbitrary CST pages.
+    // Leave the original background/music, but don't draw it over the text.
+    m_shniaga->Show(false);
+    m_sound->whell_Stop();
+    m_flags.set(fl_MovingStoped,TRUE);
     if(auto* parent=GetParent();parent&&!parent->GetKeyboardCapturer()){
         parent->SetKeyboardCapture(this,true);
         m_cst_native_capture=true;
@@ -13,6 +21,10 @@ bool CUIMMShniaga::CstPanelOpen(){
     for(auto* item:m_cst_buttons){
         item->SetAutoDelete(false);
         item->SetWndSize(Fvector2().set(m_view->GetDesiredChildWidth(),m_cst_native_row_size.y));
+        item->SetTextComplexMode(false);
+        item->SetVTextAlignment(valCenter);
+        item->EnableHeading(false);
+        item->TextureOff();
         item->SetTextAlignment(CGameFont::alCenter);
         item->SetTextOffset(0,0);
         item->SetTextColor(m_cst_native_row_color);
@@ -22,6 +34,10 @@ bool CUIMMShniaga::CstPanelOpen(){
     return false;
 }
 void CUIMMShniaga::CstPanelClose(){
+    if(m_cst_native_active){
+        m_shniaga->Show(m_cst_native_old_shniaga);
+        m_cst_native_active=false;
+    }
     if(m_cst_native_capture){
         if(auto* parent=GetParent();parent&&parent->GetKeyboardCapturer()==this)
             parent->SetKeyboardCapture(this,false);
@@ -49,7 +65,19 @@ void CUIMMShniaga::CstPrepareShutdown(){
     cst_shutdown::write("CST menu quiesce complete");
 }
 void CUIMMShniaga::CstPanelLayout(){}
-void CUIMMShniaga::CstPanelRefresh(){}
+void CUIMMShniaga::CstPanelRefresh(){
+    if(m_page!=epi_cst)return;
+    for(std::size_t i=0;i<m_cst_rows.size()&&i<m_cst_buttons.size();++i){
+        auto* item=m_cst_buttons[i];
+        const auto* text=item->GetText();
+        std::string label=text?text:"";
+        if(label.compare(0,2,"> ")==0)label.erase(0,2);
+        const bool selected=m_selected_btn==static_cast<int>(i);
+        if(selected)label="> "+label;
+        if(!text||label!=text)item->SetText(label.c_str());
+        item->SetTextColor(m_cst_native_row_color);
+    }
+}
 bool CUIMMShniaga::CstPanelMouse(EUIMessages action){
     if(m_page!=epi_cst)return false;
     const auto cursor=UI().GetUICursor().GetCursorPosition();

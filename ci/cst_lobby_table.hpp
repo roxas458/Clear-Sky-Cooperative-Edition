@@ -7,6 +7,11 @@
 
 namespace cst_lobby_table {
 using Cells=std::array<std::string,4>;
+// CUIScrollView traverses children backwards when its original XML
+// enables vertical flip. Reverse insertion, not logical action indices.
+inline std::size_t insertion_index(std::size_t i,std::size_t count,bool flip){
+    return i<count&&flip?count-1-i:i;
+}
 struct Rect {float x=0,y=0,w=0,h=0;};
 struct Layout {std::array<Rect,4> cells{};float height=0;unsigned count=0;};
 // Measured in original game UI coordinates. Narrow menus use two lines

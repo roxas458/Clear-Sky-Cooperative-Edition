@@ -187,95 +187,29 @@ static std::string cst_table_text(const std::string& value,UINT cp){
     for(const auto& item:translations)if(value==item.en)return cst_menu_encode(item.ru,cp);
     return value;
 }
-static CUIStatic* cst_table_static(CUIStatic* parent,CGameFont* font,u32 color){
-    auto* item=xr_new<CUIStatic>("CST table cell");
-    item->SetFont(font);item->SetTextColor(color);
-    item->SetTextComplexMode(false);item->SetEllipsis(true);
-    item->SetTextAlignment(CGameFont::alLeft);item->SetVTextAlignment(valCenter);
-    item->TextureOff();item->Enable(false);
-    if(parent){item->SetAutoDelete(true);parent->AttachChild(item);}
-    return item;
-}
-void CUIMMShniaga::CstTableReset(){
-    // Header and summary are owned by the native scroll view.
-    // Invalidate pointers BEFORE Clear deletes the temporary rows.
-    m_cst_table_header=nullptr;m_cst_table_summary=nullptr;
-    for(auto& cell:m_cst_table_head)cell=nullptr;
-    for(std::size_t i=0;i<m_cst_buttons.size()&&i<8;++i){
-        for(auto* cell:m_cst_table_cells[i])if(cell)cell->Show(false);
-    }
-}
-void CUIMMShniaga::CstTableSetup(){
-    if(m_cst_page!=CstPageId::PreLobby&&m_cst_page!=CstPageId::Servers)return;
-    if(m_cst_buttons.empty()||!m_cst_buttons.front()->GetFont())return;
-    const bool servers=m_cst_page==CstPageId::Servers;
-    const float width=m_view->GetDesiredChildWidth(),row=m_cst_native_row_size.y;
-    const auto layout=cst_lobby_table::layout(servers,width,row);
-    if(!layout.count)return;
-    auto* font=m_cst_buttons.front()->GetFont();
-    m_cst_table_summary=cst_table_static(nullptr,font,m_cst_native_row_color);
-    m_cst_table_summary->SetWndSize(Fvector2().set(width,row*2));
-    m_cst_table_summary->SetTextComplexMode(true);
-    m_view->AddWindow(m_cst_table_summary,true);
-    m_cst_table_header=cst_table_static(nullptr,font,m_cst_native_row_color);
-    m_cst_table_header->SetWndSize(Fvector2().set(width,layout.height));
-    m_view->AddWindow(m_cst_table_header,true);
-    for(unsigned i=0;i<layout.count;++i){
-        const auto& r=layout.cells[i];
-        auto* cell=cst_table_static(m_cst_table_header,font,m_cst_native_row_color);
-        m_cst_table_head[i]=cell;
-        cell->SetWndPos(Fvector2().set(r.x,r.y));cell->SetWndSize(Fvector2().set(r.w,r.h));cell->Show(true);
-    }
-    for(std::size_t i=0;i<m_cst_rows.size()&&i<m_cst_buttons.size()&&i<8;++i){
-        const auto action=m_cst_rows[i].action;
-        if(!(servers?action==CstAction::Entry:action==CstAction::RoomMember))continue;
-        auto* button=m_cst_buttons[i];
-        button->SetWndSize(Fvector2().set(width,layout.height));
-        for(unsigned j=0;j<layout.count;++j){
-            auto*& cell=m_cst_table_cells[i][j];
-            if(!cell)cell=cst_table_static(button,font,m_cst_native_row_color);
-            cell->SetFont(font);cell->SetTextColor(m_cst_native_row_color);
-            const auto& r=layout.cells[j];
-            cell->SetWndPos(Fvector2().set(r.x,r.y));cell->SetWndSize(Fvector2().set(r.w,r.h));cell->Show(true);
-        }
-    }
-}
+// Repair: no nested cells, extra scroll rows or variable-height rows.
+void CUIMMShniaga::CstTableReset(){}
+void CUIMMShniaga::CstTableSetup(){}
 void CUIMMShniaga::CstTableRefresh(){
-    if(m_page!=epi_cst||!m_cst_table_header||!m_cst_table_summary)return;
+    if(m_page!=epi_cst)return;
     const bool servers=m_cst_page==CstPageId::Servers;
     if(!servers&&m_cst_page!=CstPageId::PreLobby)return;
     const auto cp=cst_menu_language(m_buttons);
-    const cst_lobby_table::Cells head=servers?
-        cst_lobby_table::Cells{"Address","Campaign","Players","Ping / status"}:
-        cst_lobby_table::Cells{"Player","Role","Status",""};
-    for(unsigned j=0;j<4;++j)if(m_cst_table_head[j])
-        m_cst_table_head[j]->SetText(cst_table_text(head[j],cp).c_str());
-    std::string summary;
-    if(servers)summary=cst_table_text("Saved servers",cp)+": "+std::to_string(m_cst_entries.size());
-    else{
-        // Join arguments contain a placeholder campaign ID. Never display
-        // that as the guest's real campaign. Use it only for create/resume.
-        summary=cst_table_text("Server",cp)+": "+m_cst_ip;
-        std::istringstream args(m_cst_room_args);unsigned mode=2;std::string ip,name,campaign;
-        if(args>>mode>>ip>>name>>campaign&&mode<2&&cst_native::campaign_ok(campaign))
-            summary+=" | "+campaign;
-        summary+="\n"+cst_table_text("Players / ready",cp)+": "+cst_lobby_table::room_summary(m_cst_room_view);
-    }
-    m_cst_table_summary->SetText(summary.c_str());
-    for(std::size_t i=0;i<m_cst_rows.size()&&i<m_cst_buttons.size()&&i<8;++i){
+    for(std::size_t i=0;i<m_cst_rows.size()&&i<m_cst_buttons.size();++i){
         const auto r=m_cst_rows[i];
         if(!(servers?r.action==CstAction::Entry:r.action==CstAction::RoomMember))continue;
-        cst_lobby_table::Cells values;
+        std::string label;
         if(servers){
             const auto ip=r.index<m_cst_entries.size()?m_cst_entries[r.index]:"-";
-            values=cst_lobby_table::server(ip,CstServer(ip),m_cst_probe!=nullptr);
-        }else values=cst_lobby_table::member(m_cst_room_view,r.index);
-        m_cst_buttons[i]->SetText("");
-        for(unsigned j=0;j<4;++j)if(auto* cell=m_cst_table_cells[i][j]){
-            // Names, addresses and campaign IDs are data, not translation keys.
-            const bool literal=servers?j<3:j==0&&r.index<m_cst_room_view.members.size();
-            cell->SetText((literal?values[j]:cst_table_text(values[j],cp)).c_str());
+            const auto values=cst_lobby_table::server(ip,CstServer(ip),m_cst_probe!=nullptr);
+            label=values[0]+" | "+values[2]+" | "+cst_table_text(values[3],cp);
+        }else{
+            const auto values=cst_lobby_table::member(m_cst_room_view,r.index);
+            if(r.index>=m_cst_room_view.members.size())
+                label=cst_table_text(values[0],cp);
+            else label=values[0]+" | "+cst_table_text(values[1],cp)+" | "+cst_table_text(values[2],cp);
         }
+        m_cst_buttons[i]->SetText(label.c_str());
     }
 }
 void CUIMMShniaga::CstLabels(){
@@ -366,8 +300,14 @@ void CUIMMShniaga::CstPage(CstPageId page){
     if(CstPanelOpen())CstPanelLayout();
     else {
         CstTableSetup();
-        for(std::size_t i=0;i<m_cst_rows.size();++i)m_view->AddWindow(m_cst_buttons[i],false);
-        m_view->ScrollToBegin();m_view->ForceUpdate();
+        const auto count=(std::min)(m_cst_rows.size(),m_cst_buttons.size());
+        const bool reverse=m_view->GetVertFlip();
+        for(std::size_t i=0;i<count;++i)
+            m_view->AddWindow(m_cst_buttons[cst_lobby_table::insertion_index(i,count,reverse)],false);
+        m_view->ForceUpdate();m_view->ScrollToBegin();m_view->ForceUpdate();
+        Msg("[CST menu] page=%u rows=%u flip=%u width=%.1f height=%.1f",
+            static_cast<unsigned>(page),static_cast<unsigned>(count),reverse?1u:0u,
+            m_cst_native_row_size.x,m_cst_native_row_size.y);
     }
     CstLabels();m_selected=nullptr;m_selected_btn=-1;
     if(!m_cst_rows.empty())SelectBtn(0);
