@@ -3243,14 +3243,21 @@ authority_mail=root/"cst_zone_mailbox.hpp"
 edit(authority_mail,'    Clock::time_point refreshed{},captured{};',
     '    Clock::time_point refreshed{},captured{},authority_deadline{};')
 edit(authority_mail,'bool enabled,const Snapshot& snap,bool entity_enabled=false){',
-    'bool enabled,const Snapshot& snap,bool entity_enabled=false,Clock::time_point deadline=Clock::time_point::max()){')
+    'bool enabled,const Snapshot& snap,bool entity_enabled=false,Clock::time_point deadline=(Clock::time_point::max)()){')
 edit(authority_mail,'role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;',
     'role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;authority_deadline=deadline;')
+edit(authority_mail,'std::string map;Snapshot remote;bool entities=false;};',
+    'std::string map;Snapshot remote;bool entities=false;Clock::time_point authority_deadline{};};')
 edit(authority_mail,'        return {role,reconcile,generation,map,remote,entities};',
     '''        if(reconcile&&now>authority_deadline)return {};
-        return {role,reconcile,generation,map,remote,entities};''')
+        return {role,reconcile,generation,map,remote,entities,authority_deadline};''')
 edit(authority_mail,'reconcile==r.reconcile&&entities==r.entities&&Clock::now()',
-    'reconcile==r.reconcile&&entities==r.entities&&(!r.reconcile||Clock::now()<=authority_deadline)&&Clock::now()')
+    'reconcile==r.reconcile&&entities==r.entities&&(!r.reconcile||(Clock::now()<=authority_deadline&&Clock::now()<=r.authority_deadline))&&Clock::now()')
+# Test the generated native mailbox header using only standard C++ types.
+# Keep the source in the repo; the overlay already generated census.hpp.
+copyfile("ci/authority_mailbox_test.cpp","tests/authority_mailbox_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_authority_mailbox_test tests/authority_mailbox_test.cpp)\nadd_test(NAME authority_mailbox COMMAND cst_authority_mailbox_test)\n")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")

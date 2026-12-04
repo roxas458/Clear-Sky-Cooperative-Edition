@@ -53,7 +53,9 @@ if "--generated" in sys.argv:
     assert "unified_offline&&entity_replication,unified_authority.deadline()" in population_hook
     authority_mail=(root / "upstream/src/xrGame/cst_zone_mailbox.hpp").read_text(encoding="utf-8")
     assert "if(reconcile&&now>authority_deadline)return {};" in authority_mail
-    assert "(!r.reconcile||Clock::now()<=authority_deadline)" in authority_mail
+    assert "Clock::now()<=authority_deadline&&Clock::now()<=r.authority_deadline" in authority_mail
+    assert "remote,entities,authority_deadline}" in authority_mail
+    assert "authority_mailbox COMMAND cst_authority_mailbox_test" in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "if(unified_authority.clear())cst_zone::mailbox.reset();" in population_hook
     entity_policy=(root / "upstream/src/xrGame/cst_entity_replication.hpp").read_text(encoding="utf-8")
     entity_engine=(root / "upstream/src/xrGame/cst_entity_engine.inc").read_text(encoding="utf-8")
