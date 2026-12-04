@@ -38,6 +38,17 @@ old.unlink()
 p=Path("ci-runtime/CST_README.txt")
 p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.66.0",1)+
     "\n0.66.0: стабилизация допуска в активную кампанию и проверка накопленных изменений.\n",encoding="utf-8")
+# The current instructions override legacy instructions retained in historical overlays.
+entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
+Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
+Keep bin/cst_launcher.exe and bin/cst_coop_menu.exe: they are internal services.
+Do not start a separate local game in each profile.
+No automated build without an explicit request; use manual CI only when approved.
+Historical sections below are not current installation instructions.
+
+"""
+for doc in (new, p):
+    doc.write_text(entry + doc.read_text(encoding="utf-8"), encoding="utf-8")
 copyfile("ci/CAMPAIGN_STABILIZATION_0660.md","ci-runtime/CAMPAIGN_STABILIZATION_0660.md")
 copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
 copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
