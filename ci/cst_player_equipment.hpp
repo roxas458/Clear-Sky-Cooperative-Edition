@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 #include <array>
+#include <vector>
+#include <set>
 #include <map>
 #include <utility>
 #include <cmath>
@@ -123,8 +125,36 @@ inline bool decode_state(const std::string& encoded,ActorState& output){
     output={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2]),unsigned(v[3]),uint32_t(v[4]),static_cast<Grounding>(v[5]),look,effects};
     return true;
 }
+constexpr unsigned attachment_limit=3;
+using Attachments=std::vector<std::string>;
+inline bool parse_attachments(const std::string& value,Attachments& output){
+    Attachments next;std::set<std::string> seen;
+    size_t pos=0;
+    for(;;){
+        const auto end=value.find(',',pos);
+        auto section=value.substr(pos,end-pos);
+        if(section=="-"||!valid_section(section)||!seen.insert(section).second||
+           next.size()>=attachment_limit)return false;
+        next.push_back(std::move(section));
+        if(end==std::string::npos)break;
+        pos=end+1;
+    }
+    output=std::move(next);return true;
+}
+inline std::string attachment_list(const Attachments& sections){
+    std::string out;std::set<std::string> seen;
+    for(const auto& section:sections){
+        if(section=="-"||!valid_section(section)||seen.count(section))continue;
+        if(seen.size()>=attachment_limit)break;
+        seen.insert(section);
+        if(!out.empty())out+=',';
+        out+=section;
+    }
+    return out.empty()?"-":out;
+}
 struct Presentation {
     std::string mesh="-",attachment="-";
+    Attachments attachments;
     ActorState actor;
 };
 inline bool parse_presentation(const std::string& value,Presentation& output){
@@ -137,8 +167,8 @@ inline bool parse_presentation(const std::string& value,Presentation& output){
     next.mesh=visual.substr(0,at);
     if(!valid_wire(next.mesh))return false;
     if(at!=std::string::npos){
-        next.attachment=visual.substr(at+1);
-        if(next.attachment=="-"||!valid_section(next.attachment))return false;
+        if(!parse_attachments(visual.substr(at+1),next.attachments))return false;
+        next.attachment=next.attachments.front();
     }
     output=std::move(next);return true;
 }
@@ -147,8 +177,14 @@ inline bool valid_presentation(const std::string& value){
 }
 inline std::string presentation(const std::string& mesh,const std::string& section){
     const auto base=valid_wire(mesh)?mesh:std::string("-");
-    if(section=="-"||!valid_section(section)||base.size()+1+section.size()>160)return base;
-    return base+"@"+section;
+    Attachments attachments;
+    if(section=="-"||!parse_attachments(section,attachments))return base;
+    auto result=base;
+    for(const auto& item:attachments){
+        if(result.size()+1+item.size()>160)break;
+        result+=(result==base?"@":",")+item;
+    }
+    return result;
 }
 inline std::string actor_presentation(const std::string& mesh,const std::string& section,const ActorState& s){
     const auto visual=presentation(mesh,section);
@@ -169,6 +205,12 @@ inline std::string actor_presentation(const std::string& mesh,const std::string&
         return out;
     };
     if(visual.size()+suffix.size()<=160)return finish(visual);
+    // Drop only whole trailing attachments when the ABI budget is tight.
+    auto reduced=visual;
+    while(reduced.find('@')!=std::string::npos){
+        reduced.resize(reduced.find_last_of("@,"));
+        if(reduced.size()+suffix.size()<=160)return finish(reduced);
+    }
     const auto base=presentation(mesh,"-");
     if(base.size()+suffix.size()<=160)return finish(base);
     return finish("-");
