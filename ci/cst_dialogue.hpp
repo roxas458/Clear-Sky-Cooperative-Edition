@@ -8,7 +8,7 @@
 namespace cst_dialogue {
 using Clock=std::chrono::steady_clock;
 constexpr auto lease=std::chrono::seconds(5);
-constexpr std::size_t wire_limit=384;
+constexpr std::size_t wire_limit=512;
 inline bool token(const std::string& s,std::size_t limit=96){
     return !s.empty()&&s.size()<=limit&&s.find_first_not_of(
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:")==std::string::npos;
@@ -27,21 +27,22 @@ struct Sample {
     std::uint64_t revision=0;
     bool active=false;
     unsigned npc=0,speaker=0; // 0 none, 1 host actor, 2 NPC
-    std::string map="-",dialog="-",phrase="-";
+    std::string map="-",dialog="-",phrase="-",choice_dialog="-",choice="-";
     bool valid()const{
-        if(!active)return !npc&&!speaker&&map=="-"&&dialog=="-"&&phrase=="-";
+        if(!active)return !npc&&!speaker&&map=="-"&&dialog=="-"&&phrase=="-"&&choice_dialog=="-"&&choice=="-";
         return revision&&npc<=65535&&speaker<=2&&token(map,64)&&map!="-"&&
-            token(dialog)&&token(phrase)&&((speaker==0)==(phrase=="-"));
+            token(dialog)&&token(phrase)&&((speaker==0)==(phrase=="-"))&&
+            token(choice_dialog,64)&&token(choice,48)&&((choice_dialog=="-")== (choice=="-"));
     }
 };
 struct View {unsigned host=0;Sample talk;};
 inline std::string fields(const Sample& s){
     return std::to_string(s.revision)+" "+std::to_string(s.active?1:0)+" "+
-        std::to_string(s.npc)+" "+std::to_string(s.speaker)+" "+s.map+" "+s.dialog+" "+s.phrase;
+        std::to_string(s.npc)+" "+std::to_string(s.speaker)+" "+s.map+" "+s.dialog+" "+s.phrase+" "+s.choice_dialog+" "+s.choice;
 }
 inline bool parse(std::istream& in,Sample& out){
     std::string r,a,n,w,extra;Sample s;std::uint64_t active=0,npc=0,speaker=0;
-    if(!(in>>r>>a>>n>>w>>s.map>>s.dialog>>s.phrase)||(in>>extra)||
+    if(!(in>>r>>a>>n>>w>>s.map>>s.dialog>>s.phrase>>s.choice_dialog>>s.choice)||(in>>extra)||
        !number(r,s.revision)||!number(a,active)||!number(n,npc)||!number(w,speaker)||
        active>1||npc>65535||speaker>2)return false;
     s.active=active!=0;s.npc=static_cast<unsigned>(npc);s.speaker=static_cast<unsigned>(speaker);
@@ -67,6 +68,12 @@ public:
     bool line(unsigned speaker,const std::string& dialog,const std::string& phrase){
         if(!sample_.active||speaker<1||speaker>2||phrase=="-")return false;
         auto s=sample_;++s.revision;s.speaker=speaker;s.dialog=dialog;s.phrase=phrase;
+        if(!s.valid())return false;
+        sample_=s;return true;
+    }
+    bool choose(const std::string& dialog,const std::string& choice){
+        if(!sample_.active||dialog=="-"||choice=="-")return false;
+        auto s=sample_;++s.revision;s.choice_dialog=dialog;s.choice=choice;
         if(!s.valid())return false;
         sample_=s;return true;
     }
