@@ -1552,6 +1552,40 @@ edit("src/server.cpp",'    if(op=="STORYREAD" && end(in)) return world.story.vie
     }
     if(op=="STORYREAD" && end(in)) return world.story.view(world.host,(unsigned)world.players.size());''')
 edit("src/server.cpp",'#include "cst_story.hpp"','#include "cst_story.hpp"\n#include "cst_quest_progress.hpp"')
+# Version 2 snapshot splicing is negotiated per connection. NETCAPS 1
+# remains byte-for-byte compatible; never cache mutation or pose commands.
+edit("src/server.cpp",'        bool negotiated=false;',
+    '        bool negotiated=false,delta_negotiated=false;')
+edit("src/server.cpp",'}else if(id&&line=="NETCAPS"){',
+    '}else if(id&&(line=="NETCAPS"||line=="NETCAPS2")){')
+edit("src/server.cpp",'cache.clear();negotiated=true;reply="NETCAPS 1";',
+    'cache.clear();negotiated=true;delta_negotiated=line=="NETCAPS2";reply=delta_negotiated?"NETCAPS 2":"NETCAPS 1";')
+edit("src/server.cpp",'cache.encode(index,process(id,cmd))',
+    'cache.encode(index,process(id,cmd),delta_negotiated)')
+edit(bridge,'thread_local bool net_negotiated=false;',
+    'thread_local bool net_negotiated=false,net_delta=false;')
+edit(bridge,'net_cache.clear();net_negotiated=false;net_active=false;',
+    'net_cache.clear();net_negotiated=false;net_delta=false;net_active=false;')
+edit(bridge,'''            if(!exchange(s.fd,"NETCAPS",reply)){report("ERROR network capabilities");return;}
+            net_negotiated=reply=="NETCAPS 1";net_active=net_negotiated;''',
+    '''            if(!exchange(s.fd,"NETCAPS2",reply)){report("ERROR network capabilities");return;}
+            net_delta=reply=="NETCAPS 2";
+            if(!net_delta&&!exchange(s.fd,"NETCAPS",reply)){report("ERROR network capabilities");return;}
+            net_negotiated=net_delta||reply=="NETCAPS 1";net_active=net_negotiated;''')
+edit(bridge,'''        const bool same=reply=="NETSAME";
+        if(!net_cache.decode(index,reply))return false; // never invent a baseline
+        if(same){
+            net_hits.fetch_add(1,std::memory_order_relaxed);
+            if(reply.size()>7)net_saved.fetch_add(reply.size()-7,std::memory_order_relaxed);
+        }''',
+    '''        const bool same=reply=="NETSAME";
+        const bool delta=reply.rfind("NETDELTA ",0)==0;
+        const auto received=reply.size();
+        if(!net_cache.decode(index,reply,net_delta))return false; // never invent a baseline
+        if(same||delta){
+            net_hits.fetch_add(1,std::memory_order_relaxed);
+            if(reply.size()>received)net_saved.fetch_add(reply.size()-received,std::memory_order_relaxed);
+        }''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
