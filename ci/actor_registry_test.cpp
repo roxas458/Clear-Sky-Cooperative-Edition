@@ -17,6 +17,8 @@ int main(){
     assert(r.observe(2,2,0,1,"marsh",1,t)); // same native ID on two engines
     const auto a=r.current(1,t)->binding,b=r.current(2,t)->binding;
     assert(a!=b);
+    assert(!r.current(1,t-std::chrono::milliseconds(1)));
+    assert(r.lifecycle(t-std::chrono::milliseconds(1)).find("marsh stale")!=std::string::npos);
     assert(r.observe(1,1,0,1,"marsh",0,t)&&r.current(1,t)->binding!=a);
     const auto dead=r.current(1,t)->binding;
     assert(r.lifecycle(t).find("marsh dead")!=std::string::npos);
