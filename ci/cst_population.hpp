@@ -5,11 +5,18 @@ namespace cst_population {
 struct Counts {
     unsigned host=0,guest=0,matched=0,missing=0,extra=0,ambiguous=0;
 };
+struct AreaCounts {
+    unsigned host_alive=0,guest_alive=0,host_dead=0,guest_dead=0;
+};
 struct Report {
     bool ready=false;
     std::array<Counts,3> kinds{};
     unsigned life_mismatch=0,location_mismatch=0,team_mismatch=0,
         squad_mismatch=0,site_mismatch=0,online_only=0;
+    unsigned name_mismatch=0,model_mismatch=0,profile_mismatch=0,
+        faction_mismatch=0,profile_unavailable=0,profile_compared=0,area_mismatch=0;
+    // Alive/dead humans grouped by actual level and native team.
+    std::map<std::pair<std::string,unsigned>,AreaCounts> areas;
 };
 inline unsigned kind(const cst_zone::Row& r){return r.kind=="npc"?0:r.kind=="mutant"?1:2;}
 struct Index {
@@ -43,8 +50,24 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
         !cst_zone::valid(guest)||!cst_zone::valid(host)||
         !cst_zone::compatible(guest,host)||!coherent(guest)||!coherent(host))return out;
     Index a,b;
-    for(const auto& r:host.rows){a.add(r);++out.kinds[kind(r)].host;}
-    for(const auto& r:guest.rows){b.add(r);++out.kinds[kind(r)].guest;}
+    for(const auto& r:host.rows){
+        a.add(r);++out.kinds[kind(r)].host;
+        if(r.kind=="npc"){
+            auto& area=out.areas[{r.level,r.team}];
+            if(r.alive)++area.host_alive;else ++area.host_dead;
+        }
+    }
+    for(const auto& r:guest.rows){
+        b.add(r);++out.kinds[kind(r)].guest;
+        if(r.kind=="npc"){
+            auto& area=out.areas[{r.level,r.team}];
+            if(r.alive)++area.guest_alive;else ++area.guest_dead;
+        }
+    }
+    for(const auto& item:out.areas){
+        const auto& area=item.second;
+        if(area.host_alive!=area.guest_alive||area.host_dead!=area.guest_dead)++out.area_mismatch;
+    }
     for(const auto& item:a.keys){
         const auto& rows=item.second;const auto& h=*rows.front();auto& c=out.kinds[kind(h)];
         auto it=b.keys.find(item.first);
@@ -63,6 +86,18 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
         if(h.squad!=g.squad||(h.kind=="squad"&&h.members!=g.members))++out.squad_mismatch;
         if(h.site!=g.site)++out.site_mismatch;
         if(h.online!=g.online)++out.online_only;
+        if(h.kind=="npc"){
+            const auto& hd=h.appearance;const auto& gd=g.appearance;
+            // R rows have no appearance data. Missing metadata is unknown,
+            // never evidence of a match or a different model.
+            if(cst_zone::human_appearance(h)&&cst_zone::human_appearance(g)){
+                ++out.profile_compared;
+                if(hd.display_name!=gd.display_name)++out.name_mismatch;
+                if(hd.model!=gd.model)++out.model_mismatch;
+                if(!cst_detail::same_profile(hd.profile,gd.profile))++out.profile_mismatch;
+                if(hd.profile.community!=gd.profile.community)++out.faction_mismatch;
+            }else ++out.profile_unavailable;
+        }
     }
     for(const auto& item:b.keys)if(!a.keys.count(item.first)){
         const auto& rows=item.second;auto& c=out.kinds[kind(*rows.front())];
@@ -79,6 +114,13 @@ inline std::string hud(const Report& r){
         " ambiguous "+std::to_string(n.ambiguous)+
         " | Mutants missing/extra "+std::to_string(m.missing)+"/"+std::to_string(m.extra)+
         " | Squads missing/extra "+std::to_string(s.missing)+"/"+std::to_string(s.extra)+
-        " links "+std::to_string(r.squad_mismatch);
+        " links "+std::to_string(r.squad_mismatch)+
+        " | NPC areas diff "+std::to_string(r.area_mismatch)+
+        " teams diff "+std::to_string(r.team_mismatch)+
+        " | NPC profiles "+std::to_string(r.profile_compared)+
+        " unknown "+std::to_string(r.profile_unavailable)+
+        " names/models/factions "+std::to_string(r.name_mismatch)+"/"+
+        std::to_string(r.model_mismatch)+"/"+std::to_string(r.faction_mismatch)+
+        " profile diff "+std::to_string(r.profile_mismatch);
 }
 }
