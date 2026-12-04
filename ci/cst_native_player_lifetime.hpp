@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 #include <cmath>
+#include <chrono>
+#include <algorithm>
 
 namespace cst_native_player {
 constexpr unsigned no_object=65535;
@@ -30,6 +32,47 @@ public:
     }
     bool matches(const Peer& p)const{return valid(peer_)&&same(peer_,p);}
     void clear(){peer_={};}
+};
+// Frame-rate independent smoothing of observed remote transforms. Do not
+// predict through walls or infer a floor from the receiving client's world.
+struct Transform {float x=0,y=0,z=0,yaw=0;};
+inline bool valid_transform(const Transform& p){
+    return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&std::isfinite(p.yaw)&&
+        std::abs(p.x)<=100000.f&&std::abs(p.y)<=100000.f&&std::abs(p.z)<=100000.f&&std::abs(p.yaw)<=100.f;
+}
+class MotionFilter {
+public:
+    using Clock=std::chrono::steady_clock;
+private:
+    bool ready_=false;
+    Transform current_{};
+    Clock::time_point last_{};
+    static constexpr float tau=6.283185307179586f;
+public:
+    void clear(){ready_=false;current_={};last_={};}
+    const Transform& current()const{return current_;}
+    bool update(const Transform& target,Clock::time_point now=Clock::now()){
+        if(!valid_transform(target)||(ready_&&now<last_))return false;
+        const float dx=target.x-current_.x,dy=target.y-current_.y,dz=target.z-current_.z;
+        const float dt=ready_?std::chrono::duration<float>(now-last_).count():0.f;
+        // A new actor, long frame gap or large discontinuity is a rebase,
+        // not an interpolated walk through the intervening geometry.
+        if(!ready_||dt>.35f||dx*dx+dz*dz>9.f||std::abs(dy)>.85f){
+            current_=target;current_.yaw=std::remainder(target.yaw,tau);
+        }else{
+            const float a=1.f-std::exp(-dt/.08f);
+            const float av=1.f-std::exp(-dt/.025f);
+            current_.x+=dx*a;current_.y+=dy*av;current_.z+=dz*a;
+            current_.yaw=std::remainder(current_.yaw+
+                std::remainder(target.yaw-current_.yaw,tau)*a,tau);
+            if(std::abs(target.x-current_.x)<.005f)current_.x=target.x;
+            if(std::abs(target.y-current_.y)<.005f)current_.y=target.y;
+            if(std::abs(target.z-current_.z)<.005f)current_.z=target.z;
+            if(std::abs(std::remainder(target.yaw-current_.yaw,tau))<.005f)
+                current_.yaw=std::remainder(target.yaw,tau);
+        }
+        ready_=true;last_=now;return true;
+    }
 };
 struct Handle {
     unsigned id=no_object;
