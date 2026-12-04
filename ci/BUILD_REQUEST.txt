@@ -9,3 +9,5 @@ Retry after #51: verify replay rejection after disconnect and a new valid reserv
 Fixture commit: 49d8875dd1671e6dd20f905d59d44d54509ed68a
 
 Manual full validation of campaign startup recovery hotfix (first checkpoint on resumed empty campaign, optional manual startup; preserve default auto-start). Source: 9c45b9600a635c41c43357c28be106eb3de653ff. Crash cause unconfirmed; gameplay acceptance required.
+
+Manual full Windows build requested by the user: validate the accumulated 0.67.0–0.74.0 source milestones in the current branch. Package version remains 0.66.0. Generate sources, run source audits, compile and run regressions, build patched OpenXRay, verify experimental ZIP. No gameplay certification.
