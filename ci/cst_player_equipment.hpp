@@ -3,6 +3,8 @@
 #include <array>
 #include <map>
 #include <utility>
+#include <cmath>
+#include <cstdint>
 namespace cst_equipment {
 // Compare known local mesh names only. Do not send arbitrary asset paths.
 inline std::string mesh_key(std::string name){
@@ -26,17 +28,55 @@ inline bool valid_section(const std::string& value){
     return !value.empty()&&value.size()<=80&&value.find_first_not_of(
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")==std::string::npos;
 }
+// Quantized observed native actor condition; not a damage or item command.
+struct ActorState {
+    bool present=false;
+    unsigned health=0,power=0,radiation=0,items=0;
+    uint32_t money=0;
+};
+inline unsigned quantize(float value){
+    if(!std::isfinite(value)||value<=0.f)return 0;
+    if(value>=1.f)return 1000;
+    return static_cast<unsigned>(value*1000.f+.5f);
+}
+inline bool number(const std::string& value,uint64_t limit,uint64_t& out){
+    if(value.empty()||value.size()>10||(value.size()>1&&value.front()=='0'))return false;
+    uint64_t n=0;
+    for(char c:value){
+        if(c<'0'||c>'9')return false;
+        n=n*10+unsigned(c-'0');if(n>limit)return false;
+    }
+    out=n;return true;
+}
+inline bool valid_state(const ActorState& s){
+    return s.present&&s.health<=1000&&s.power<=1000&&s.radiation<=1000&&s.items<=65535;
+}
+inline bool decode_state(const std::string& wire,ActorState& output){
+    uint64_t v[5]={};const uint64_t limits[5]={1000,1000,1000,65535,4294967295ULL};
+    size_t pos=0;
+    for(unsigned i=0;i<5;++i){
+        const auto end=wire.find(':',pos);
+        if((i==4)!=(end==std::string::npos)||!number(wire.substr(pos,end-pos),limits[i],v[i]))return false;
+        if(end!=std::string::npos)pos=end+1;
+    }
+    output={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2]),unsigned(v[3]),uint32_t(v[4])};
+    return true;
+}
 struct Presentation {
     std::string mesh="-",attachment="-";
+    ActorState actor;
 };
 inline bool parse_presentation(const std::string& value,Presentation& output){
     if(value.size()>160)return false;
     Presentation next;
-    const auto at=value.find('@');
-    next.mesh=value.substr(0,at);
+    const auto separator=value.find('~');
+    const auto visual=value.substr(0,separator);
+    if(separator!=std::string::npos&&!decode_state(value.substr(separator+1),next.actor))return false;
+    const auto at=visual.find('@');
+    next.mesh=visual.substr(0,at);
     if(!valid_wire(next.mesh))return false;
     if(at!=std::string::npos){
-        next.attachment=value.substr(at+1);
+        next.attachment=visual.substr(at+1);
         if(next.attachment=="-"||!valid_section(next.attachment))return false;
     }
     output=std::move(next);return true;
@@ -48,6 +88,18 @@ inline std::string presentation(const std::string& mesh,const std::string& secti
     const auto base=valid_wire(mesh)?mesh:std::string("-");
     if(section=="-"||!valid_section(section)||base.size()+1+section.size()>160)return base;
     return base+"@"+section;
+}
+inline std::string actor_presentation(const std::string& mesh,const std::string& section,const ActorState& s){
+    const auto visual=presentation(mesh,section);
+    if(!valid_state(s))return visual;
+    const auto suffix="~"+std::to_string(s.health)+":"+std::to_string(s.power)+":"+
+        std::to_string(s.radiation)+":"+std::to_string(s.items)+":"+std::to_string(s.money);
+    if(visual.size()+suffix.size()<=160)return visual+suffix;
+    // Keep an intact observation within the fixed-size bridge ABI. Prefer
+    // the configured model, then fall back to the existing outfit slot.
+    const auto base=presentation(mesh,"-");
+    if(base.size()+suffix.size()<=160)return base+suffix;
+    return "-"+suffix;
 }
 class Catalog {
     std::map<std::string,std::string> meshes_;
