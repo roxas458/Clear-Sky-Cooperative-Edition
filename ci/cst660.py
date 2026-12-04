@@ -2529,17 +2529,18 @@ edit(hook,'activity_applied,props_applied);','activity_applied,props_applied,aud
 # movement updates running while the competing guest planner is paused.
 # Do not skip the full schedule branch: it also emits native network updates.
 stalker_cpp=root/"ai/stalker/ai_stalker.cpp"
-edit(stalker_cpp,'    if (Remote() || cst_idle_lease_active())',
-    '    if (Remote())')
-edit(stalker_cpp,'''        else
-#ifdef DEBUG
-            if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
-#endif
-            Think();''','''        else if (!cst_idle_lease_active())
-#ifdef DEBUG
-            if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
-#endif
-            Think();''')
+# Earlier overlays already moved the idle lease inside the native local
+# schedule branch (Build 75 source diagnostics, lines 980-983). Preserve it
+# and the native networking/feel-touch updates, rather than patching the
+# obsolete outer Remote() predicate or the already-gated Think branch.
+edit(stalker_cpp,'''        if (cst_idle_lease_active())
+        {
+            // Host idle lease: only suppress local decision making.
+        }''','''        if (cst_idle_lease_active())
+        {
+            // Host idle lease: suppress only local decision making.
+            // Native scheduled object updates below must still execute.
+        }''')
 edit(stalker_cpp,'#include "ai_stalker.h"','#include "ai_stalker.h"\n#include "cst_ai_authority.hpp"')
 edit(stalker_cpp,'    brain().update(update_delta);',
     '''    // Keep movement().update below. Only the independent decision

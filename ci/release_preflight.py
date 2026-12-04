@@ -243,7 +243,9 @@ if "--generated" in sys.argv:
     assert "presentation_eligible(local,remote,scripted)" in movement_hook
     stalker_native = (root / "upstream/src/xrGame/ai/stalker/ai_stalker.cpp").read_text(encoding="utf-8")
     assert "planner_owned(cst_can_follow(),movement().cst_follow_active(),false)" in stalker_native
-    assert "else if (!cst_idle_lease_active())" in stalker_native
+    assert "if (cst_idle_lease_active())" in stalker_native
+    assert "Host idle lease: suppress only local decision making." in stalker_native
+    assert "if (Remote() || cst_idle_lease_active())" not in stalker_native
     assert "movement().update(update_delta);" in stalker_native
     assert (root / "ci-runtime/UNIFIED_NPC_AUTHORITY_0760.md").is_file()
     assert "clone(*chosen,st_Effect,sg_Undefined)" in audio_native and "play_at_pos(nullptr,position)" in audio_native
