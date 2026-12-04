@@ -23,6 +23,8 @@ int main(){
     assert(a.capture(2,1,1,1,save,"marsh",z,d,t)=="ERR host_only");
     assert(a.capture(1,1,2,1,save,"marsh",z,d,t)=="ERR stale_checkpoint");
     assert(a.capture(1,1,1,1,save,"marsh",z,d,t+std::chrono::seconds(4))=="ERR archive_wait_world");
+    z.census.rows[0].native_community=4;
+    z.census.rows[0].site="base";z.census.rows[0].native_task=2;
     assert(a.capture(1,1,1,1,save,"marsh",z,d,t)=="OK WORLDARCHIVE 1");
     assert(a.status(1,save)=="WORLDARCHIVE 1 BOUND 1 marsh 1 0 0 1 1 1");
     assert(a.capture(1,1,1,1,save,"marsh",z,d,t)=="ERR archive_already_saved");
@@ -30,7 +32,11 @@ int main(){
     assert(b.status(1,save)==a.status(1,save));
     assert(b.compare(1,save,0,z,d,t)=="ERR archive_wait_world");
     assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 1 0 0 1 0 0 1");
-    z.census.rows[0].alive=0;d.current.rows[0].phase=.5f;
+    z.census.rows[0].native_community=5;
+    assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 1 1 0 1 0 0 1");
+    z.census.rows[0].native_community=4;z.census.rows[0].native_task=1;
+    assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 1 1 0 1 0 0 1");
+    z.census.rows[0].alive=0;z.census.rows[0].native_task=0;d.current.rows[0].phase=.5f;
     assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 1 1 0 1 1 0 1");
     // Archive recovery preserves the saved life state and map; the
     // comparison is not allowed to claim an ambiguous native identity.
@@ -50,7 +56,7 @@ int main(){
     const auto before=disk.bytes;disk.fault=true;
     assert(b.capture(1,1,2,2,changed,"marsh",z,d,t)=="ERR persistence_failed");
     assert(disk.bytes==before&&b.status(1,save)==a.status(1,save));
-    Record r;assert(decode(before,r));assert(r.zone.rows[0].alive&&r.zone.rows[0].level=="marsh");assert(!decode(before+" junk",r));
+    Record r;assert(decode(before,r));assert(r.zone.rows[0].alive&&r.zone.rows[0].level=="marsh"&&r.zone.rows[0].native_community==4&&r.zone.rows[0].native_task==2);assert(!decode(before+" junk",r));
     bool bad=false;try{Archive<MemoryDisk> other;other.attach(disk,"other","Host");}catch(...){bad=true;}
     assert(bad);
     std::cout<<"PASS archive checkpoint binding, recovery, comparison and failed commit\n";
