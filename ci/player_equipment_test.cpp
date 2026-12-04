@@ -42,5 +42,20 @@ int main(){
     assert(!valid_presentation(extra+"@"+std::string(81,'a')));
     assert(presentation(extra,"bad/path")==extra);
     assert(presentation(extra,"-")==extra);
-    std::cout<<"PASS appearance catalogue, wire keys, slots and attachment validation\n";
+    ActorState actor{true,825,500,35,27,12000};
+    const auto combined=actor_presentation(extra,"torch",actor);
+    assert(parse_presentation(combined,state)&&state.actor.present&&state.actor.health==825&&
+        state.actor.power==500&&state.actor.radiation==35&&state.actor.items==27&&state.actor.money==12000);
+    assert(state.mesh==extra&&state.attachment=="torch");
+    assert(parse_presentation(extra,state)&&!state.actor.present);
+    assert(!valid_presentation("-~1001:0:0:0:0"));
+    assert(!valid_presentation("-~1:2:3:4:4294967296"));
+    assert(!valid_presentation("-~1:2:3:4"));
+    assert(!valid_presentation("-~01:2:3:4:5"));
+    assert(!valid_presentation("-~1:2:3:4:5:6"));
+    assert(!valid_presentation("-~1:2:3:4:-5"));
+    const auto compact=actor_presentation("actors\\ "+std::string(145,'a'),"torch",actor);
+    assert(parse_presentation(compact,state)&&state.actor.present&&compact.size()<=160);
+    assert(quantize(.825f)==825&&quantize(-1.f)==0&&quantize(2.f)==1000);
+    std::cout<<"PASS appearance, attachments and bounded native actor conditions\n";
 }
