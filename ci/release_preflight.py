@@ -58,6 +58,8 @@ if "--generated" in sys.argv:
     assert "reset_ground_previews();" in dynamic_hook
     assert "GroundPreview final: SpatialBase,RenderableBase" in preview
     assert "ground_view.update(" in preview and "ground_local_near(" in preview
+    assert "const auto nearby_items=" in preview and "ground_view.update(host,nearby_items," in preview
+    assert "const auto near=" not in preview, "Windows SDK macro collision in ground preview"
     assert "DestroyObject(" not in preview and "spawn_item(" not in preview
     assert "world_items_preview" in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     for folder in ("src", "upstream/src/xrGame"):
