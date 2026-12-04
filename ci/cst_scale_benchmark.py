@@ -47,7 +47,7 @@ def wait_ready(port,proc):
         if proc.poll() is not None:raise RuntimeError("Server exited during startup")
         try:
             with peer(port) as cmd:
-                if cmd("SERVERINFO 1")[0].startswith("SERVERINFO 1 0.65.3 "):return
+                if cmd("SERVERINFO 1")[0].startswith("SERVERINFO 1 0.65.4 "):return
         except (OSError,RuntimeError):pass
         time.sleep(.05)
     raise RuntimeError("Server did not become ready")
@@ -114,7 +114,7 @@ def run(exe, rounds):
                         if line.split()[7:9]==["0","4"]:break
                     if time.monotonic()>=deadline:raise RuntimeError("Joined peers did not clean up")
                     time.sleep(.05)
-            return {"version":"0.65.3","scope":"loopback TCP only; four synthetic joined peers, up to 32 status observers",
+            return {"version":"0.65.4","scope":"loopback TCP only; four synthetic joined peers, up to 32 status observers",
                     "rounds_per_peer":rounds,"gameplay_validated":False,"results":results}
         finally:
             if proc.poll() is None:proc.kill()
