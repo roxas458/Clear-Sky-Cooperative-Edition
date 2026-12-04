@@ -1,4 +1,4 @@
-"""CST 0.74.4: Shared Quest Execution.
+"""CST 0.74.5: Cooperative Stabilization.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -1835,6 +1835,12 @@ edit(root/"cst_npc_follow.inc",'''    m_cst_until = Device.dwTimeGlobal + 1500;
         level_path().set_dest_vertex(vertex);''')
 edit(hook,'        unsigned routed=0, outside=0, close=0;',
     '        unsigned routed=0, outside=0, close=0, managed_routed=0, managed_parked=0, managed_deferred=0;')
+# The previous managed hold is retained for mutants only. Ordinary
+# humans must pass through the route-preserving parked branch below.
+edit(hook,'if(confirmed.stationary.count(match.host_id)&&cst_npc_binding::position_aligned(here,host)&&cst_exp::idle_lease(here,host)&&npc->cst_host_idle(true)){',
+    'if(host.kind!="npc"&&confirmed.stationary.count(match.host_id)&&cst_npc_binding::position_aligned(here,host)&&cst_exp::idle_lease(here,host)&&npc->cst_host_idle(true)){')
+edit(root/"CustomMonster.h",'    void cst_release_idle(){cst_idle_until=0;}',
+    '    void cst_release_idle(){cst_clear_idle();}')
 edit(hook,'            cst_native::Step step;',
     '''            // One native path owns human locomotion, including at the
             // old distance deadband. Protected or unavailable goals defer;
@@ -1954,19 +1960,31 @@ edit(manager,'''                if ((state == eTaskStateFail) || (state == eTask
                         Msg("[CST quest] Confirmed host objective %s:%u",t->m_ID.c_str(),unsigned(i));
                     SetTaskState(t, state, i);
                 }''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.4"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.4",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.4",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.4] frame hook active:")
+# 0.74.5: keep journal observation available even when the stricter
+# quest transport is temporarily stale. The fallback cannot grant remote
+# completion or refresh an expired proof.
+edit(hook,'''        const int read_result=story_fresh_read?
+            story_fresh_read(buf.data(),capacity,&quest_sample):story_read(buf.data(),capacity);''',
+    '''        int read_result=story_fresh_read?
+            story_fresh_read(buf.data(),capacity,&quest_sample):0;
+        if(read_result<=0){
+            quest_sample=0;
+            cst_quest_execution::gate.clear();
+            read_result=story_read(buf.data(),capacity);
+        }''')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.5"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.5",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.5",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.5] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.4")
+    edit(path,"0.65.5","0.74.5")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.4_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.4 - Shared Quest Execution",1)+"""
+new=old.with_name("CST_0.74.5_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.5 - Cooperative Stabilization",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2006,14 +2024,22 @@ The ordinary global task-state notification still runs; test profiles
 and playtesting are required. No new task creation, forced root tasks,
 rewards, failure mirroring, flag writes or arbitrary Lua replication.
 Disable with cst_story execution off; enable with execution on.
+
+0.74.5 Cooperative Stabilization: keep ordinary humans on a single
+route-preserving hold path, clear all idle grants together, separate
+journal reporting from fresh objective execution, reject inconsistent
+cached samples, and validate ground-preview lifetime and identity.
+See COOPERATIVE_STABILIZATION_0745.md for the two-player acceptance test.
+This is a candidate, not proof of full campaign or inventory replication.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.4",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.5",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
-    "0.74.4: подтверждённое завершение существующих простых целей хоста через штатный менеджер задач гостя.\n",encoding="utf-8")
+    "0.74.4: подтверждённое завершение существующих простых целей хоста через штатный менеджер задач гостя.\n"
+    "0.74.5: проверка совместимости, единое удержание маршрута NPC, защита от устаревших подтверждений и инструкция совместного тестирования.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
 Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
@@ -2029,7 +2055,8 @@ copyfile("ci/CAMPAIGN_STABILIZATION_0660.md","ci-runtime/CAMPAIGN_STABILIZATION_
 copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
 copyfile("ci/MULTIPLAYER_PLAYTEST_0670.md","ci-runtime/MULTIPLAYER_PLAYTEST_0670.md")
 copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
+copyfile("ci/COOPERATIVE_STABILIZATION_0745.md","ci-runtime/COOPERATIVE_STABILIZATION_0745.md")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.4 Shared Quest Execution overlay applied")
+print("CST 0.74.5 Cooperative Stabilization overlay applied")
