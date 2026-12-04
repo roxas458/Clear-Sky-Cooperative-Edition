@@ -17,6 +17,13 @@ int main(){
     sample(1);assert(!find().owner);
     sample(2);auto g=find();assert(g.owner&&c.current(g,now));
     assert(g.entity.detail.profile.specific_id=="stalker_nebo_1");
+    auto forged=g;forged.entity.detail.profile.community=2;
+    assert(!c.current(forged,now));
+    forged=g;forged.entity.detail.model="actors\\stalker_nebo\\stalker_nebo_2.ogf";
+    assert(!c.current(forged,now));
+    forged=g;forged.entity.detail.name="stalker9999";
+    assert(!c.current(forged,now));
+    assert(c.current(g,now));
     assert(!c.find("cordon","stalker","stalker0007",now).owner);
     assert(!c.find("marsh","another","stalker0007",now).owner);
     host.detail.profile.specific_id="stalker_nebo_2";
