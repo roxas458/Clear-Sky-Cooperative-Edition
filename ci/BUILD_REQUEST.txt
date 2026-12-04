@@ -13,3 +13,5 @@ Manual full validation of campaign startup recovery hotfix (first checkpoint on 
 Manual full Windows build requested by the user: validate the accumulated 0.67.0–0.74.0 source milestones in the current branch. Package version remains 0.66.0. Generate sources, run source audits, compile and run regressions, build patched OpenXRay, verify experimental ZIP. No gameplay certification.
 
 Manual retry after Build #54: repair obsolete NPC policy overlay anchor. Current candidate version 0.74.0, including all accumulated source milestones. Full Windows compilation, tests and experimental ZIP packaging. Source baseline: 40b1d2c518f49b7b997dec49369559482115c921.
+
+Retry after Build #55: NPC appearance overlay now preserves existing A locomotion extension; canonical X/A/N/P parsing and regression fixtures. 24 literal header edits replayed successfully; full compile/test pending. Source 0381f13bf15a6b77f7bccc895502254b41ed2555.
