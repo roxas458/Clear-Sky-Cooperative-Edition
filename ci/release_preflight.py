@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.66.0",
-        "src/server.cpp": "Clear Sky Together 0.66.0",
-        "src/cst_gui.cpp": "0.66.0",
-        "src/cst_launcher.cpp": "0.66.0",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.66.0] frame hook active:",
-        "ci-runtime/CST_0.66.0_README.txt": "0.66.0",
+        "CMakeLists.txt": "VERSION 0.74.0",
+        "src/server.cpp": "Clear Sky Together 0.74.0",
+        "src/cst_gui.cpp": "0.74.0",
+        "src/cst_launcher.cpp": "0.74.0",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.0] frame hook active:",
+        "ci-runtime/CST_0.74.0_README.txt": "0.74.0",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -54,7 +54,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.66.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.74.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
