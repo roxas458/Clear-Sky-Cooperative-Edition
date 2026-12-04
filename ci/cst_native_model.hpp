@@ -16,6 +16,20 @@ inline bool name_ok(const std::string& s){
 inline bool campaign_ok(const std::string& s){
     return name_ok(s)&&s.size()<=32&&s.front()!='-'&&s.front()!='_'&&s.find_first_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ")==std::string::npos;
 }
+// Read-only suggestion; the server independently validates creation.
+template<class Available>
+std::string suggest_campaign(Available available){
+    for(unsigned i=1;i<=999;++i){
+        const auto candidate=std::string("story_")+(i<10?"0":"")+std::to_string(i);
+        if(available(candidate))return candidate;
+    }
+    return {};
+}
+inline int move_selection(int selected,std::size_t count,bool forward){
+    if(!count)return -1;
+    if(selected<0||static_cast<std::size_t>(selected)>=count)return forward?0:static_cast<int>(count-1);
+    return forward?(selected+1)%static_cast<int>(count):(selected+static_cast<int>(count)-1)%static_cast<int>(count);
+}
 inline bool ipv4(const std::string& s){
     if(s.empty()||s.size()>15||s=="0.0.0.0"||s=="255.255.255.255")return false;
     unsigned parts=0;std::size_t at=0;
@@ -162,7 +176,7 @@ struct Editor {
     }
     void backspace(std::string& s){if(all){clear(s);return;}if(cursor){s.erase(cursor-1,1);--cursor;}}
     void remove(std::string& s){if(all){clear(s);return;}if(cursor<s.size())s.erase(cursor,1);}
-    void left(){if(cursor)--cursor;all=false;}
-    void right(const std::string& s){if(cursor<s.size())++cursor;all=false;}
+    void left(){if(all){cursor=0;all=false;return;}if(cursor)--cursor;}
+    void right(const std::string& s){if(all){cursor=s.size();all=false;return;}if(cursor<s.size())++cursor;}
 };
 }
