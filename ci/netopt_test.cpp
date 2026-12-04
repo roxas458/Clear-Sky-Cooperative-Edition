@@ -38,5 +38,32 @@ int main(){
     CHECK(choose_bulk(100,due)==0);
     CHECK(sleep_ms(0)==50&&sleep_ms(10)==40&&sleep_ms(45)==5&&sleep_ms(1000)==5);
     CHECK(update_rtt(0,10000)==10000&&update_rtt(10000,18000)==11000);
-    std::cout<<"PASS: exact cache, independent channels and sockets, invalidation, no mutation replay, fair bulk scheduling and timing\n";
+    Cache v2server,v2client;
+    reply=v2server.encode(0,first,true);
+    CHECK(reply==first&&v2client.decode(0,reply,true));
+    reply=v2server.encode(0,second,true);
+    CHECK(reply.rfind("NETDELTA ",0)==0&&reply.size()<100);
+    const auto patch=reply;
+    CHECK(v2client.decode(0,reply,true)&&reply==second);
+    reply=v2server.encode(0,second,true);
+    CHECK(reply=="NETSAME"&&v2client.decode(0,reply,true)&&reply==second);
+    reply=patch;CHECK(!v2client.decode(0,reply,true)); // stale generation
+    reply="NETSAME";CHECK(!v2client.decode(0,reply,true));
+    Cache v1;reply=first;CHECK(v1.decode(0,reply));
+    reply=patch;CHECK(!v1.decode(0,reply)); // no unnegotiated patches
+    reply=first;CHECK(v1.decode(0,reply,true));
+    reply="NETDELTA 1 1 999 0 999 abc";CHECK(!v1.decode(0,reply,true));
+    reply=first;CHECK(v1.decode(0,reply,true));
+    reply="NETDELTA 18446744073709551616 0 0 0 0 ";CHECK(!v1.decode(0,reply,true));
+    v2server.clear();v2client.clear();
+    reply=v2server.encode(0,first,true);CHECK(v2client.decode(0,reply,true));
+    const auto shorter=first.substr(0,first.size()-2000);
+    reply=v2server.encode(0,shorter,true);
+    CHECK(reply.rfind("NETDELTA ",0)==0&&v2client.decode(0,reply,true)&&reply==shorter);
+    reply=v2server.encode(0,first,true);
+    CHECK(v2client.decode(0,reply,true)&&reply==first);
+    CHECK(v2server.encode(0,"ERR expired",true)=="ERR expired");
+    reply="ERR expired";CHECK(v2client.decode(0,reply,true));
+    CHECK(v2server.encode(0,second,true)==second);
+    std::cout<<"PASS: negotiated bounded delta, generation checks, cache reset and bulk scheduling\n";
 }
