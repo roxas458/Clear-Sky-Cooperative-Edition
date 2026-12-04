@@ -1,0 +1,36 @@
+#include "../engine/cst_entity_replication.hpp"
+#include <cassert>
+#include <iostream>
+using namespace cst_zone;
+int main(){
+    Census local;local.scope="marsh";local.guid0=1;local.guid1=2;local.vertices=50;local.complete=true;
+    Row n{"npc","stalker","stalker0007","cordon","-","-",0,10,1,0,1,0,0};
+    auto& d=n.appearance;
+    d.present=d.extended=true;d.section=n.section;d.name=n.name;
+    d.model="actors\\stalker_nebo\\stalker_nebo_1.ogf";
+    d.display_name="Alex Test";
+    d.profile={true,"stalker_template","stalker_nebo_1","ui_icon_nebo","voice_nebo",150,-20,1};
+    assert(valid(n)&&human_appearance(n)&&cst_entity::candidate(n,"marsh"));
+    Snapshot h;h.owner=1;h.revision=1;h.census=local;h.census.rows={n};h.census.total=1;
+    std::ostringstream wire;write(wire,h.census);
+    Census decoded;std::istringstream input(wire.str());
+    assert(read(input,decoded)&&decoded.rows.size()==1&&cst_detail::equal(decoded.rows[0].appearance,d));
+    auto legacy=n;legacy.appearance={};assert(valid(legacy)&&!cst_entity::candidate(legacy,"marsh"));
+    auto bad=n;bad.online=1;assert(!valid(bad));
+    bad=n;bad.squad="squad0001";assert(!valid(bad));
+    bad=n;bad.story=1;assert(!valid(bad));
+    bad=n;bad.level="marsh";assert(!cst_entity::candidate(bad,"marsh"));
+    bad=n;bad.appearance.name="other";assert(!valid(bad));
+    bad=n;bad.appearance.profile.specific_id="../wrong";assert(!valid(bad));
+    cst_entity::Tracker t;const auto k=key(n);
+    assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    t.clear();h.revision=1;assert(t.update(local,h,{}).create.empty());
+    h.census.rows[0].appearance.profile.specific_id="stalker_nebo_2";
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    t.mark_created(k);++h.revision;assert(t.update(local,h,{}).create.empty());
+    local.rows={n};local.total=1;h.census.rows.clear();h.census.total=0;
+    for(int i=0;i<5;++i){++h.revision;assert(t.update(local,h,{k}).withdraw.empty());}
+    std::cout<<"PASS human roster metadata, profile confirmation, legacy and non-withdrawal guards\n";
+}
