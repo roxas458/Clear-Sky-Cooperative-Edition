@@ -222,6 +222,7 @@ public:
                    (prefix!="A"&&scope!=map)))clear();
         const bool baseline=!owner;
         if(baseline){++epoch;owner=host;guid0=g0;guid1=g1;}
+        if(scope!=map){reset_site_sample();reset_faction_sample();}
         scope=map;suspended=false;
         at=now;++revision;duplicates=0;overflow=false;
         std::map<std::string,const Observation*> unique;
@@ -231,6 +232,13 @@ public:
             if(row.key.empty()){full=false;continue;}
             if(prefix=="A")++native_names[row.name];
             if(!unique.emplace(row.key,&row).second)ambiguous.insert(row.key);
+        }
+        // A native name is registry-wide, even when keys, sections or
+        // story IDs differ. Hide every aliased row rather than publishing
+        // competing identities as authoritative NPCs.
+        if(prefix=="A")for(const auto& item:unique){
+            const auto& name=item.second->name;
+            if(name.empty()||name=="unknown"||native_names[name]!=1)ambiguous.insert(item.first);
         }
         duplicates=static_cast<unsigned>(ambiguous.size());
         for(const auto& key:ambiguous)unique.erase(key);
