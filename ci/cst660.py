@@ -1,4 +1,4 @@
-"""CST 0.74.2: NPC Authority & Movement.
+"""CST 0.74.3: World Item Replication.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -1867,19 +1867,29 @@ edit(hook,'matched=%u corrected=%u skipped=%u routed=%u close=%u outside=%u',
     'matched=%u corrected=%u skipped=%u routed=%u close=%u outside=%u human_routes=%u parked=%u deferred=%u')
 edit(hook,'native_matched,native_applied,native_skipped,routed,close,outside);',
     'native_matched,native_applied,native_skipped,routed,close,outside,managed_routed,managed_parked,managed_deferred);')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.2"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.2",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.2",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.2] frame hook active:")
+# 0.74.3: render-only ground item replication from existing host census.
+# No gameplay objects are spawned: pickup and transfer remain separate.
+for folder in (Path("engine"),root):
+    copyfile("ci/cst_world_items.hpp",folder/"cst_world_items.hpp")
+copyfile("ci/cst_ground_preview.inc",root/"cst_ground_preview.inc")
+copyfile("ci/world_items_test.cpp","tests/world_items_test.cpp")
+edit(hook,'#include "cst_dynamic_world.hpp"',
+    '#include "cst_dynamic_world.hpp"\n#include "cst_world_items.hpp"')
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_world_items_test tests/world_items_test.cpp)\nadd_test(NAME world_items_preview COMMAND cst_world_items_test)\n")
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.3"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.3",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.3",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.3] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.2")
+    edit(path,"0.65.5","0.74.3")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.2_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.2 - NPC Authority & Movement",1)+"""
+new=old.with_name("CST_0.74.3_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.3 - World Item Replication",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -1902,12 +1912,20 @@ does not compete for human locomotion. Protected or inaccessible goals
 defer, and new logs report human_routes, parked and deferred. Mutant
 reconciliation remains on the existing path. This is bounded movement
 authority, not full scripted, combat or A-Life ownership. Playtest needed.
+
+0.74.3 World Item Replication: guests render up to 24 missing nearby
+host ground items using local installed meshes, confirmed identity,
+fresh snapshots and duplicate suppression. Movement and disappearance
+update the render-only replicas. Native pickup, ammo, item orientation,
+guest-to-host drops and shared inventory transfer are NOT implemented
+by these previews. Never treat a preview as an owned game object.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.2",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.3",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
-    "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n",encoding="utf-8")
+    "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
+    "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
 Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
@@ -1926,4 +1944,4 @@ copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.2 NPC Authority & Movement overlay applied")
+print("CST 0.74.3 World Item Replication overlay applied")
