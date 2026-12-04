@@ -805,15 +805,17 @@ edit(hook,'normal.set(to.x-obstacle->x,0.f,to.z-obstacle->z);',
 # stable non-story doors. No guest-side script commands or lock changes.
 edit(hook,'    cst_inter::Snapshot inter_view;',
     '    cst_inter::Snapshot inter_view;\n    cst_inter::DoorConfirmations door_confirmations;')
-edit(hook,'void reset_interactions(){inter_view={};',
-    'void reset_interactions(){door_confirmations.clear();inter_view={};')
+# Preserve the dynamic world reset and its priority over legacy door data.
+edit(hook,'void reset_interactions(){reset_dynamic_view();inter_view={};',
+    'void reset_interactions(){reset_dynamic_view();door_confirmations.clear();inter_view={};')
 edit(hook,'inter_view={};inter_hud=" | objects: waiting";return;',
     'door_confirmations.clear();inter_view={};inter_hud=" | objects: waiting";return;')
 edit(hook,'        unsigned matched=0,different=0,applied=0;',
-    '''        const bool door_sample=role==1&&doors_enabled&&
+    '''        if(role!=1||!doors_enabled||dynamic_read)door_confirmations.clear();
+        const bool door_sample=role==1&&doors_enabled&&!dynamic_read&&
             door_confirmations.observe(snapshot,map,now);
         unsigned matched=0,different=0,applied=0;''')
-edit(hook,'            if(doors_enabled&&cst_inter::may_apply(here,host)){',
+edit(hook,'            if(doors_enabled&&!dynamic_read&&cst_inter::may_apply(here,host)){',
     '            if(door_sample&&door_confirmations.allows(here,host)){')
 edit(hook,'''                if(auto* door=smart_cast<CPhysicObject*>(candidate->object)){
                     door->anim_time_set(host.phase);++applied;
