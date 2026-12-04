@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.75.3",
-        "src/server.cpp": "Clear Sky Together 0.75.3",
-        "src/cst_gui.cpp": "0.75.3",
-        "src/cst_launcher.cpp": "0.75.3",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.75.3] frame hook active:",
-        "ci-runtime/CST_0.75.3_README.txt": "0.75.3",
+        "CMakeLists.txt": "VERSION 0.75.4",
+        "src/server.cpp": "Clear Sky Together 0.75.4",
+        "src/cst_gui.cpp": "0.75.4",
+        "src/cst_launcher.cpp": "0.75.4",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.75.4] frame hook active:",
+        "ci-runtime/CST_0.75.4_README.txt": "0.75.4",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.75.3"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.75.4"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -218,6 +218,12 @@ if "--generated" in sys.argv:
     assert "cst_prop_permitted(section)" in props_native and "LL_GetTransform(row.bone)" in props_native
     assert "model_Delete(row.visual)" in props_native and "if(duplicate)continue;" in props_native
     assert (root / "ci-runtime/NATIVE_NPC_ATTACHMENTS_0753.md").is_file()
+    audio_native = (root / "upstream/src/xrGame/cst_npc_audio_native.inc").read_text(encoding="utf-8")
+    assert "cst_audio_observe()" in movement_hook and "audio_visual=%u" in movement_hook
+    assert "cst_audio_grant(replica.owner,remote.detail.audio)" in movement_hook
+    assert "clone(*chosen,st_Effect,sg_Undefined)" in audio_native and "play_at_pos(nullptr,position)" in audio_native
+    assert "m_cst_audio_events.observe" in audio_native and "set_time(elapsed)" in audio_native
+    assert (root / "ci-runtime/NATIVE_NPC_AUDIO_0754.md").is_file()
     assert (root / "ci-runtime/NATIVE_NPC_ACTIVITY_0752.md").is_file()
     assert (root / "ci-runtime/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md").is_file()
     assert "cst_ai_authority::valid" in animation

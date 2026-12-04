@@ -1,4 +1,4 @@
-"""CST 0.75.3: Native NPC Attachment Synchronization.
+"""CST 0.75.4: Native NPC Audio Synchronization.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2454,19 +2454,89 @@ edit(hook,'        unsigned activity_applied=0;',
         }''')
 edit(hook,'deferred=%u activity_visual=%u','deferred=%u activity_visual=%u props_visual=%u')
 edit(hook,'managed_deferred,activity_applied);','managed_deferred,activity_applied,props_applied);')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.75.3"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.75.3",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.75.3",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.75.3] frame hook active:")
+# 0.75.4: optional sound observation S, following R/T/J metadata.
+for folder in (Path("src"),Path("engine"),root):
+    detail=folder/"cst_npc_detail.hpp"
+    copyfile("ci/cst_npc_audio.hpp",folder/"cst_npc_audio.hpp")
+    edit(detail,'#include "cst_npc_props.hpp"','#include "cst_npc_props.hpp"\n#include "cst_npc_audio.hpp"')
+    edit(detail,'    std::string props={};','    std::string props={};\n    std::string audio={};')
+    edit(detail,'    cst_npc_props::Sections props;\n    if(!d.props.empty()',
+        '    cst_npc_audio::Sample audio;\n    if(!d.audio.empty()&&(!d.present||!d.extended||!cst_npc_audio::decode(d.audio,audio)))return false;\n    cst_npc_props::Sections props;\n    if(!d.props.empty()')
+    edit(detail,'''            if(!field.empty()){
+                cst_npc_props::Sections props;
+                if(field!="J"||!(in>>d.props)||!cst_npc_props::decode(d.props,props))return false;
+            }''','''            if(field=="J"){
+                cst_npc_props::Sections props;
+                if(!(in>>d.props)||!cst_npc_props::decode(d.props,props))return false;
+                in>>std::ws;
+                if(!in.eof()){if(!(in>>field))return false;}else field.clear();
+            }
+            if(!field.empty()){
+                cst_npc_audio::Sample audio;
+                if(field!="S"||!(in>>d.audio)||!cst_npc_audio::decode(d.audio,audio))return false;
+            }''')
+    edit(detail,'a.props==b.props;','a.props==b.props&&a.audio==b.audio;')
+    edit(detail,'out<<" J "<<d.props;','out<<" J "<<d.props;\n    if(d.present&&d.extended&&!d.audio.empty())out<<" S "<<d.audio;')
+copyfile("ci/cst_npc_audio_native.inc",root/"cst_npc_audio_native.inc")
+sound=root/"sound_player.h"
+sound_cpp=root/"sound_player.cpp"
+edit(sound,'#include "Random.hpp"','#include "Random.hpp"\n#include "cst_npc_audio.hpp"')
+edit(sound,'        bool m_started;','        bool m_started;\n        u64 m_cst_event=0;\n        u32 m_cst_started=0;')
+edit(sound,'            m_started = true;','            m_started = true;\n            m_cst_event=++cst_npc_audio::sequence;\n            m_cst_started=Device.dwTimeGlobal;')
+edit(sound,'    shared_str m_sound_prefix;\n\n    IC Fvector',
+    '''    shared_str m_sound_prefix;
+    ref_sound m_cst_audio_sound;
+    cst_npc_audio::Events m_cst_audio_events;
+    u64 m_cst_audio_epoch=0;
+    u32 m_cst_audio_until=0;
+    void cst_audio_stop();
+    void cst_audio_tick();
+    IC Fvector''')
+edit(sound,'    virtual ~CSoundPlayer();','    virtual ~CSoundPlayer();\n    std::string cst_audio_observe() const;\n    bool cst_audio_grant(unsigned host,const std::string& wire);\n    void cst_audio_clear();')
+edit(sound_cpp,'CSoundPlayer::CSoundPlayer(IGameObject* object)',
+    '#include "cst_npc_audio_native.inc"\n\nCSoundPlayer::CSoundPlayer(IGameObject* object)')
+edit(sound_cpp,'void CSoundPlayer::clear()\n{','void CSoundPlayer::clear()\n{\n    cst_audio_clear();')
+edit(sound_cpp,'void CSoundPlayer::unload()\n{','void CSoundPlayer::unload()\n{\n    cst_audio_clear();')
+edit(sound_cpp,'void CSoundPlayer::reinit() {}','void CSoundPlayer::reinit() {cst_audio_clear();}')
+edit(sound_cpp,'    update_playing_sounds();','    update_playing_sounds();\n    cst_audio_tick();')
+edit(hook,'#include "stalker_animation_manager.h"','#include "stalker_animation_manager.h"\n#include "sound_player.h"')
+edit(hook,'                    if(!d.story&&stalker->g_Alive())d.props=stalker->cst_props_observe();',
+    '''                    if(!d.story&&stalker->g_Alive()){
+                        d.props=stalker->cst_props_observe();
+                        d.audio=stalker->sound().cst_audio_observe();
+                    }''')
+edit(hook,'        unsigned activity_applied=0,props_applied=0;',
+    '''        unsigned activity_applied=0,props_applied=0,audio_applied=0;
+        auto audio_frame=[&](const cst_native::Match& match,bool scripted){
+            if(audio_applied>=16||!match.local_id||match.local_id>65536)return;
+            const auto& remote=replica.records.at(match.host_id);
+            if(remote.detail.audio.empty())return;
+            auto* object=level.Objects.net_Find(static_cast<u16>(match.local_id-1));
+            auto* stalker=smart_cast<CAI_Stalker*>(object);
+            if(!stalker||!stalker->g_Alive()||stalker->getDestroy()||stalker->H_Parent()||
+                stalker->Position().distance_to_sqr(actor.Position())>1600.f)return;
+            const auto local=describe(*stalker,map);
+            if(scripted?!cst_npc_binding::activity_eligible(local,remote):
+                !cst_npc_binding::eligible(local,remote))return;
+            if(stalker->sound().cst_audio_grant(replica.owner,remote.detail.audio))++audio_applied;
+        };
+        for(const auto& match:matches)audio_frame(match,false);
+        for(const auto& match:confirmed.script_visual)audio_frame(match,true);''')
+edit(hook,'activity_visual=%u props_visual=%u','activity_visual=%u props_visual=%u audio_visual=%u')
+edit(hook,'activity_applied,props_applied);','activity_applied,props_applied,audio_applied);')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.75.4"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.75.4",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.75.4",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.75.4] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.75.3")
+    edit(path,"0.65.5","0.75.4")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.75.3_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.75.3 - Native NPC Attachment Synchronization",1)+"""
+new=old.with_name("CST_0.75.4_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.75.4 - Native NPC Audio Synchronization",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2534,7 +2604,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.75.3",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.75.4",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2565,6 +2635,10 @@ copyfile("ci/NATIVE_NPC_ANIMATION_0750.md","ci-runtime/NATIVE_NPC_ANIMATION_0750
 copyfile("ci/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md","ci-runtime/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md")
 copyfile("ci/NATIVE_NPC_ACTIVITY_0752.md","ci-runtime/NATIVE_NPC_ACTIVITY_0752.md")
 copyfile("ci/NATIVE_NPC_ATTACHMENTS_0753.md","ci-runtime/NATIVE_NPC_ATTACHMENTS_0753.md")
+copyfile("ci/NATIVE_NPC_AUDIO_0754.md","ci-runtime/NATIVE_NPC_AUDIO_0754.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.75.4: native NPC sound observation, local registered clip matching, one-shot deduplication and spatial presentation without AI sound events. Script-only sounds remain separate. See NATIVE_NPC_AUDIO_0754.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.75.3: bounded native attached-prop observations and visual-only missing accessories, local configured bones and offsets, lifetime and duplicate checks. Not shared inventory. See NATIVE_NPC_ATTACHMENTS_0753.md.\n")
@@ -2586,4 +2660,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.75.3 Native NPC Attachment Synchronization overlay applied")
+print("CST 0.75.4 Native NPC Audio Synchronization overlay applied")
