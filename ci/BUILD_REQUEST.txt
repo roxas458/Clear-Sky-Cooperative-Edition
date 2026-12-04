@@ -45,3 +45,5 @@ Build 69: retain successful Build 68 transition changes. Native campaign creatio
 Build 70: explicitly requested Windows x64 build of CST 0.74.5 Cooperative Stabilization, including 0.74.1–0.74.4 changes, updated regression tests and two-player acceptance guide. Source 0b725b70795c43970a71e1eeb04d9cfa2c9c436e. Actual gameplay not yet validated.
 
 Build 71: fix Build 70 C1083 in world_items_test.cpp. Generate cst_world_items.hpp beside cst_dynamic_world.hpp and cst_interactions.hpp in src and upstream/src/xrGame; use the src include in the regression test, and assert the dependency closure during preflight. Retain all CST 0.74.5 features and tests. Source cec2a805066ed6683d00aad6048f42f37f40b4a4.
+
+Build 72: Build 71 passed all 72 CTests and CST build/wire validation, then failed OpenXRay compilation in cst_ground_preview.inc line 73 because the Windows SDK near macro collides with a local variable. Rename it to nearby_items, preserve ground previews and all tests, and add preflight regression guard. Source a5a40ee15e8b57bdd41116331c7e57e4d10a173d.
