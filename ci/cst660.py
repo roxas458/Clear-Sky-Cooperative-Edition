@@ -1355,6 +1355,74 @@ static luabind::object cst_npc_players(unsigned observer_id,float radius)
 LPCSTR command_line() { return Core.Params; }''')
 edit(level_script,'        def("get_target_obj", &g_get_target_obj),',
     '        def("cst_npc_players", &cst_npc_players),\n        def("get_target_obj", &g_get_target_obj),')
+# Automatic native inventory observations, independently of the test
+# cache ledger. No item creation, removal, or ownership transfer.
+for folder in (Path("src"),Path("engine"),root):
+    copyfile("ci/cst_native_inventory.hpp",folder/"cst_native_inventory.hpp")
+edit("src/server.cpp",'    if(op=="INVREAD" && end(in))',
+    '''    if(op=="NATIVEINVPUT")return world.actor_registry.inventory_submit(id,in);
+    if(op=="NATIVEINVREAD"){
+        unsigned target=0;
+        if(!(in>>target)||!target||!end(in))return "ERR native_inventory_request";
+        return world.actor_registry.inventory_view(id,target);
+    }
+    if(op=="INVREAD" && end(in))''')
+# Keep a separate latest-only mailbox, so a ground observation cannot
+# overwrite a personal inventory observation or vice versa.
+edit(bridge,'std::string inv_pending,inv_result,inv_scan;',
+    'std::string inv_pending,inv_result,inv_scan,native_inv_scan;')
+edit(bridge,'inv_pending.clear();inv_scan.clear();inv_busy=false;',
+    'inv_pending.clear();inv_scan.clear();native_inv_scan.clear();inv_busy=false;')
+edit(bridge,'std::string inv_cmd,ground_scan;','std::string inv_cmd,ground_scan,personal_scan;')
+edit(bridge,'ground_scan.swap(inv_scan);','ground_scan.swap(inv_scan);personal_scan.swap(native_inv_scan);')
+edit(bridge,'            if(!ground_scan.empty()&&self==host){',
+    '''            if(!personal_scan.empty()){
+                if(!exchange(s.fd,personal_scan,reply)){report("ERROR native inventory exchange");return;}
+            }
+            if(!ground_scan.empty()&&self==host){''')
+edit(bridge,'s.rfind("INVSCAN ",0)!=0','(s.rfind("INVSCAN ",0)!=0&&s.rfind("NATIVEINVPUT ",0)!=0)')
+edit(bridge,'''        if(stop||!current_self||current_self!=current_host)return 0;
+        inv_scan=std::move(s);return 1;''',
+    '''        if(stop||!current_self)return 0;
+        if(s.rfind("NATIVEINVPUT ",0)==0){native_inv_scan=std::move(s);return 1;}
+        if(current_self!=current_host)return 0;
+        inv_scan=std::move(s);return 1;''')
+edit(hook,'#include "Inventory.h"','#include "Inventory.h"\n#include "inventory_item.h"\n#include "cst_native_inventory.hpp"')
+edit(hook,'    void configure_appearance(CActor& actor){',
+    '''    std::chrono::steady_clock::time_point next_native_inventory{};
+    void native_inventory_frame(CActor& actor,const char* map,uint64_t incarnation,
+            std::chrono::steady_clock::time_point now){
+        if(!inv_scan_submit||!world_role||!world_role()||!actor.g_Alive()||!incarnation||
+           now<next_native_inventory)return;
+        next_native_inventory=now+std::chrono::seconds(1);
+        cst_native_inventory::Snapshot scan;
+        scan.native=actor.ID();scan.incarnation=incarnation;scan.map=map;
+        const auto& all=actor.inventory().m_all;
+        scan.total=static_cast<unsigned>(std::min<std::size_t>(all.size(),65535));
+        scan.complete=all.size()<=cst_native_inventory::limit;
+        for(auto* item:all){
+            if(scan.items.size()>=cst_native_inventory::limit){scan.complete=false;break;}
+            if(!item){scan.complete=false;continue;}
+            const auto& object=item->object();
+            const auto section=object.cNameSect();
+            const auto condition=item->GetCondition();
+            if(object.H_Parent()!=&actor||object.getDestroy()||object.ID()==u16(-1)||
+               !section.c_str()||!std::isfinite(condition)||condition<0.f||condition>1.f){
+                scan.complete=false;continue;
+            }
+            cst_native_inventory::Item row{section.c_str(),cst_equipment::quantize(condition),
+                item->CurrPlace(),item->CurrSlot()};
+            if(!cst_native_inventory::valid(row)||object.ID()==scan.native||
+                !scan.items.emplace(object.ID(),std::move(row)).second)scan.complete=false;
+        }
+        if(!cst_native_inventory::valid(scan))return;
+        std::ostringstream wire;wire<<"NATIVEINVPUT ";cst_native_inventory::write(wire,scan);
+        inv_scan_submit(wire.str().c_str());
+    }
+    void configure_appearance(CActor& actor){''')
+edit(hook,'actor->get_money(),observe_grounding(*actor),observe_player_look(*actor)}).c_str());',
+    '''actor->get_money(),observe_grounding(*actor),observe_player_look(*actor)}).c_str());
+            native_inventory_frame(*actor,map.c_str(),incarnation,now);''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
