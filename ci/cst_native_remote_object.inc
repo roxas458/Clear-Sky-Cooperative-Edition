@@ -1,5 +1,8 @@
 // Included in the Windows xrGame frame integration after engine headers.
 #include "cst_player_equipment.hpp"
+#include "Inventory.h"
+#include "inventory_item.h"
+#include "HudItem.h"
 #include "cst_native_player_lifetime.hpp"
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
@@ -13,6 +16,18 @@ inline bool configured(const std::string& section){
         pSettings->line_exist(section.c_str(),"attach_bone_name")&&
         pSettings->line_exist(section.c_str(),"attach_angle_offset")&&
         pSettings->line_exist(section.c_str(),"attach_position_offset");
+}
+// Observe only the selected visible HUD item, not its gameplay actions.
+inline std::string held(const CActor& actor){
+    if(!actor.g_Alive())return "-";
+    const auto* active=actor.inventory().ActiveItem();
+    if(!active)return "-";
+    auto& object=active->object();
+    const auto* hud=smart_cast<CHudItem*>(&object);
+    if(!hud||hud->IsHidden()||object.getDestroy()||object.H_Parent()!=&actor)return "-";
+    const auto section=object.cNameSect();
+    if(!section.c_str()||!cst_equipment::valid_held(section.c_str()))return "-";
+    return section.c_str();
 }
 inline std::string observe(const CActor& actor){
     if(!actor.g_Alive())return "-";
@@ -50,13 +65,44 @@ class CstRemotePlayerObject final : public CGameObject {
         bool ready=false;
     };
     std::map<std::string,AttachmentVisual> attachments_;
+    AttachmentVisual held_;
+    std::string held_section_="-";
+    void clear_held(){
+        release_attachment(held_);held_section_="-";
+    }
+    void update_held(const std::string& section){
+        auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
+        if(!skeleton||section=="-"){clear_held();return;}
+        if(section!=held_section_){
+            clear_held();held_section_=section;
+            // Accept only an installed item section and local world mesh.
+            // No asset path comes from the peer; no inventory object is spawned.
+            if(!cst_equipment::valid_held(section)||!pSettings||
+               !pSettings->section_exist(section.c_str())||
+               !pSettings->line_exist(section.c_str(),"visual"))return;
+            const auto* mesh=pSettings->r_string(section.c_str(),"visual");
+            if(!mesh||!*mesh||!FS.exist("$game_meshes$",mesh))return;
+            const char* bone="bip01_r_hand";
+            if(pSettings->section_exist("actor")&&pSettings->line_exist("actor","weapon_bone0"))
+                bone=pSettings->r_string("actor","weapon_bone0");
+            if(!bone||!*bone)return;
+            held_.bone=skeleton->LL_BoneID(bone);
+            if(held_.bone==u16(-1))return;
+            held_.visual=GEnv.Render->model_Create(mesh);
+            Msg("[CST held visual] peer=%u section=%s loaded=%u",ID(),section.c_str(),held_.visual?1u:0u);
+        }
+        held_.ready=false;
+        if(!held_.visual||held_.bone==u16(-1))return;
+        held_.transform.set(skeleton->LL_GetTransform(held_.bone));
+        held_.transform.mulA_43(XFORM());held_.ready=true;
+    }
     static void release_attachment(AttachmentVisual& item){
         if(item.visual)GEnv.Render->model_Delete(item.visual);
         item.visual=nullptr;item.ready=false;item.bone=u16(-1);
     }
     void clear_attachment(){
         for(auto& row:attachments_)release_attachment(row.second);
-        attachments_.clear();
+        attachments_.clear();clear_held();
     }
     void update_attachment(const cst_equipment::Attachments& desired){
         auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
@@ -166,10 +212,11 @@ public:
     void renderable_Render(u32 context,IRenderable* root) override {
         if(Visual()&&getVisible()&&!getDestroy()){
             GEnv.Render->add_Visual(context,root,Visual(),XFORM());
+            if(held_.ready&&held_.visual)GEnv.Render->add_Visual(context,root,held_.visual,held_.transform);
             // OpenXRay IRender_interface::add_Visual takes Fmatrix&.
             for(auto& row:attachments_){
                 auto& item=row.second;
-                if(item.ready&&item.visual)GEnv.Render->add_Visual(context,root,item.visual,item.transform);
+                if(row.first!=held_section_&&item.ready&&item.visual)GEnv.Render->add_Visual(context,root,item.visual,item.transform);
             }
         }
     }
@@ -292,7 +339,10 @@ public:
         actor_state_=observed.actor;
         peer_name_=p.name;peer_faction_=p.faction;
         if(p.alive)interaction_fresh_.observe();else interaction_fresh_.clear();
-        if(p.alive)update_attachment(observed.attachments);else clear_attachment();
+        if(p.alive){
+            update_attachment(observed.attachments);
+            update_held(observed.held);
+        }else clear_attachment();
         // A prepared object is not yet a registered world participant.
         // Publication occurs only after successful object-list adoption.
         if(adopted_){

@@ -2774,19 +2774,23 @@ edit(hook,'authority=host_state_machine states=%u changes=%u activated=%u retire
     'authority=host_state_machine states=%u changes=%u activated=%u retired=%u rebound=%u rest_braked=%u rest_granted=%u rest_rejected=%u rest_waiting=%u')
 edit(hook,'confirmed.state_changed,confirmed.activated,confirmed.retired,confirmed.rebound);',
     'confirmed.state_changed,confirmed.activated,confirmed.retired,confirmed.rebound,rest_braked,rest_granted,rest_rejected,rest_waiting);')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.6"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.6",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.6",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.6] frame hook active:")
+# 0.76.7: held item is an optional visual observation in the existing
+# bounded presentation token, never an inventory/action command.
+edit(hook,'observe_player_effects(*actor)}).c_str()))',
+    'observe_player_effects(*actor)},cst_attachment::held(*actor)).c_str()))')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.7"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.7",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.7",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.7] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.6")
+    edit(path,"0.65.5","0.76.7")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.6_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.6 - NPC Behavior Stabilization",1)+"""
+new=old.with_name("CST_0.76.7_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.7 - Native Player Equipment Fix",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2854,7 +2858,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.6",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.7",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2893,6 +2897,10 @@ copyfile("ci/NATIVE_CLEAR_SKY_MENU_0763.md","ci-runtime/NATIVE_CLEAR_SKY_MENU_07
 copyfile("ci/NATIVE_MULTIPLAYER_LOBBY_0764.md","ci-runtime/NATIVE_MULTIPLAYER_LOBBY_0764.md")
 copyfile("ci/NATIVE_MENU_REPAIR_0765.md","ci-runtime/NATIVE_MENU_REPAIR_0765.md")
 copyfile("ci/NPC_BEHAVIOR_STABILIZATION_0766.md","ci-runtime/NPC_BEHAVIOR_STABILIZATION_0766.md")
+copyfile("ci/NATIVE_PLAYER_EQUIPMENT_FIX_0767.md","ci-runtime/NATIVE_PLAYER_EQUIPMENT_FIX_0767.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.7: selected visible native item section in bounded player presentation, local world mesh and hand-bone visual, hide/switch/retirement cleanup. See NATIVE_PLAYER_EQUIPMENT_FIX_0767.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.76.6: stationary activity evidence takes priority over stale gait, current-vertex parking with explicit Stand, native movement update and loop recovery, rest diagnostics. See NPC_BEHAVIOR_STABILIZATION_0766.md.\n")
@@ -2938,4 +2946,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.6 NPC Behavior Stabilization overlay applied")
+print("CST 0.76.7 Native Player Equipment Fix overlay applied")

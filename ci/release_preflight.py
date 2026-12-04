@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.76.6",
-        "src/server.cpp": "Clear Sky Together 0.76.6",
-        "src/cst_gui.cpp": "0.76.6",
-        "src/cst_launcher.cpp": "0.76.6",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.76.6] frame hook active:",
-        "ci-runtime/CST_0.76.6_README.txt": "0.76.6",
+        "CMakeLists.txt": "VERSION 0.76.7",
+        "src/server.cpp": "Clear Sky Together 0.76.7",
+        "src/cst_gui.cpp": "0.76.7",
+        "src/cst_launcher.cpp": "0.76.7",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.76.7] frame hook active:",
+        "ci-runtime/CST_0.76.7_README.txt": "0.76.7",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.76.6"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.76.7"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -224,6 +224,12 @@ if "--generated" in sys.argv:
     assert "++rest_braked;" in movement_hook and "++rest_rejected;" in movement_hook
     assert "host.detail.locomotion?host.detail.stance:0,1,true);" in movement_hook
     assert (root / "ci-runtime/NPC_BEHAVIOR_STABILIZATION_0766.md").is_file()
+    remote_visual = (root / "upstream/src/xrGame/cst_native_remote_object.inc").read_text(encoding="utf-8")
+    assert "actor.inventory().ActiveItem()" in remote_visual and "hud->IsHidden()" in remote_visual
+    assert "update_held(observed.held);" in remote_visual and "attachments_.clear();clear_held();" in remote_visual
+    assert "row.first!=held_section_" in remote_visual
+    assert "cst_attachment::held(*actor)" in movement_hook
+    assert (root / "ci-runtime/NATIVE_PLAYER_EQUIPMENT_FIX_0767.md").is_file()
     assert "confirmed.rest_confirmed.count(match.host_id)" in movement_hook
     animation = (root / "upstream/src/xrGame/cst_stalker_rest_animation.inc").read_text(encoding="utf-8")
     assert "ID_Cycle_Safe" in animation and "esmFX|esmRootMover|esmNoMix" in animation

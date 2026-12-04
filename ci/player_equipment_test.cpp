@@ -104,5 +104,15 @@ int main(){
     const auto bounded=actor_presentation(extra,std::string(45,'a')+","+std::string(45,'b')+",pda",actor);
     assert(bounded.size()<=160&&parse_presentation(bounded,state)&&state.actor.present);
     assert(!state.attachments.empty()&&state.attachments.front()==std::string(45,'a'));
-    std::cout<<"PASS appearance, multi-attachment visuals and native condition observations\n";
+    const auto selected=actor_presentation(extra,"torch",actor,"item_example");
+    assert(selected.size()<=160&&parse_presentation(selected,state)&&state.held=="item_example"&&state.mesh==extra);
+    assert(parse_presentation(actor_presentation(extra,"torch",actor,"-"),state)&&state.held=="-");
+    assert(parse_presentation(actor_presentation(extra,"-",actor,"item_other"),state)&&state.held=="item_other");
+    assert(parse_presentation(combined,state)&&state.held=="-");
+    assert(!valid_presentation("-+../bad")&&!valid_presentation("-+item+other"));
+    assert(!valid_presentation("-+")&&!valid_presentation("-+-")&&!valid_presentation("-+"+std::string(81,'a')));
+    const auto held_bounded=actor_presentation(long_mesh,"torch,detector,pda",actor,std::string(80,'a'));
+    assert(held_bounded.size()<=160&&parse_presentation(held_bounded,state)&&state.held==std::string(80,'a')&&state.actor.present);
+    assert(parse_presentation(actor_presentation(extra,"-",ActorState{},"item_example"),state)&&state.held=="item_example");
+    std::cout<<"PASS appearance, active item, multi-attachment visuals and native condition observations\n";
 }

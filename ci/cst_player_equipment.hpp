@@ -156,12 +156,22 @@ struct Presentation {
     std::string mesh="-",attachment="-";
     Attachments attachments;
     ActorState actor;
+    std::string held="-";
 };
+inline bool valid_held(const std::string& value){
+    return value=="-"||valid_section(value);
+}
 inline bool parse_presentation(const std::string& value,Presentation& output){
     if(value.size()>160)return false;
     Presentation next;
     const auto separator=value.find('~');
-    const auto visual=value.substr(0,separator);
+    auto visual=value.substr(0,separator);
+    const auto held_pos=visual.find('+');
+    if(held_pos!=std::string::npos){
+        next.held=visual.substr(held_pos+1);
+        if(!valid_held(next.held)||next.held=="-")return false;
+        visual.resize(held_pos);
+    }
     if(separator!=std::string::npos&&!decode_state(value.substr(separator+1),next.actor))return false;
     const auto at=visual.find('@');
     next.mesh=visual.substr(0,at);
@@ -186,9 +196,15 @@ inline std::string presentation(const std::string& mesh,const std::string& secti
     }
     return result;
 }
-inline std::string actor_presentation(const std::string& mesh,const std::string& section,const ActorState& s){
+inline std::string actor_presentation(const std::string& mesh,const std::string& section,const ActorState& s,
+                                      const std::string& held="-"){
     const auto visual=presentation(mesh,section);
-    if(!valid_state(s))return visual;
+    const std::string active=valid_held(held)&&held!="-"?"+"+held:std::string{};
+    if(!valid_state(s)){
+        if(visual.size()+active.size()<=160)return visual+active;
+        const auto model=presentation(mesh,"-");
+        return model.size()+active.size()<=160?model+active:"-"+active;
+    }
     const auto suffix="~"+std::to_string(s.health)+":"+std::to_string(s.power)+":"+
         std::to_string(s.radiation)+":"+std::to_string(s.items)+":"+std::to_string(s.money)+
         (s.grounding==Grounding::unknown?std::string{}:":"+std::to_string(static_cast<unsigned>(s.grounding)));
@@ -204,16 +220,17 @@ inline std::string actor_presentation(const std::string& mesh,const std::string&
         if(out.size()+look.size()<=160)return out+look;
         return out;
     };
-    if(visual.size()+suffix.size()<=160)return finish(visual);
-    // Drop only whole trailing attachments when the ABI budget is tight.
+    if(visual.size()+active.size()+suffix.size()<=160)return finish(visual+active);
+    // Keep the active item before optional trailing accessories. Never
+    // truncate a section identifier or exceed the existing ABI capacity.
     auto reduced=visual;
     while(reduced.find('@')!=std::string::npos){
         reduced.resize(reduced.find_last_of("@,"));
-        if(reduced.size()+suffix.size()<=160)return finish(reduced);
+        if(reduced.size()+active.size()+suffix.size()<=160)return finish(reduced+active);
     }
     const auto base=presentation(mesh,"-");
-    if(base.size()+suffix.size()<=160)return finish(base);
-    return finish("-");
+    if(base.size()+active.size()+suffix.size()<=160)return finish(base+active);
+    return finish("-"+active);
 }
 class Catalog {
     std::map<std::string,std::string> meshes_;
