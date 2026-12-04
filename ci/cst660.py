@@ -1597,6 +1597,10 @@ edit("src/server.cpp",'    if(op=="STORYREAD" && end(in)) return world.story.vie
     }
     if(op=="STORYREAD" && end(in)) return world.story.view(world.host,(unsigned)world.players.size());''')
 edit("src/server.cpp",'#include "cst_story.hpp"','#include "cst_story.hpp"\n#include "cst_quest_progress.hpp"')
+# The 0.24.0 overlay replaces both historical network files. Install the
+# merged current implementation and its regression fixture last.
+copyfile("ci/cst_netopt.hpp","src/cst_netopt.hpp")
+copyfile("ci/netopt_test.cpp","tests/netopt_test.cpp")
 # Version 2 snapshot splicing is negotiated per connection. NETCAPS 1
 # remains byte-for-byte compatible; never cache mutation or pose commands.
 edit("src/server.cpp",'        bool negotiated=false;',
