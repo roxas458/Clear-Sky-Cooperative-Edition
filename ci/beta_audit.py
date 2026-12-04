@@ -21,13 +21,30 @@ def expected_patched_header(source, target, expected_edits):
     result = read(source)
     overlay = ast.parse(read("ci/cst660.py"), filename="ci/cst660.py")
     applied = 0
+    # Explicitly recognize the two-folder entity overlay and root-relative
+    # native include; all other audited paths use literal top-level edits.
+    calls = []
     for node in overlay.body:
-        if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
-            continue
-        call = node.value
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            calls.append(node.value)
+        elif isinstance(node, ast.For) and source == "ci/cst_entity_replication.hpp":
+            for stmt in node.body:
+                if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id == "entity":
+                    if ast.unparse(stmt.value) == "folder / 'cst_entity_replication.hpp'":
+                        require(ast.unparse(node.target) == "folder" and
+                                ast.unparse(node.iter) == "(Path('engine'), root)",
+                                "Unexpected entity overlay target folders")
+                        calls.extend(s.value for s in node.body if isinstance(s, ast.Expr) and isinstance(s.value, ast.Call))
+    for call in calls:
         if not isinstance(call.func, ast.Name) or call.func.id != "edit" or not call.args:
             continue
-        if not isinstance(call.args[0], ast.Constant) or call.args[0].value != target:
+        path = call.args[0]
+        matches = isinstance(path, ast.Constant) and path.value == target
+        if source == "ci/cst_entity_replication.hpp":
+            matches = isinstance(path, ast.Name) and path.id == "entity"
+        elif source == "ci/cst_entity_engine.inc":
+            matches = ast.unparse(path) == "root / 'cst_entity_engine.inc'"
+        if not matches:
             continue
         require(len(call.args) == 3 and not call.keywords, "Unexpected header edit signature: " + target)
         old, new = (ast.literal_eval(arg) for arg in call.args[1:])
@@ -75,8 +92,6 @@ def audit():
         "ci/combat_journal_test.cpp": "tests/combat_journal_test.cpp",
         "ci/cst_ai_authority.hpp": "engine/cst_ai_authority.hpp",
         "ci/ai_authority_test.cpp": "tests/ai_authority_test.cpp",
-        "ci/cst_entity_replication.hpp": "engine/cst_entity_replication.hpp",
-        "ci/cst_entity_engine.inc": "upstream/src/xrGame/cst_entity_engine.inc",
         "ci/entity_replication_test.cpp": "tests/entity_replication_test.cpp",
         "ci/shared_alife_test.cpp": "tests/shared_alife_test.cpp",
         "ci/cst_npc_binding.hpp": "engine/cst_npc_binding.hpp",
@@ -118,12 +133,15 @@ def audit():
     }
     for source, target in pairs.items():
         require(digest(source) == digest(target), "Stale generated file: " + target)
-    # These three headers intentionally differ from their copied templates.
+    # These files intentionally differ from their copied templates.
     # Require the exact final text after every declared edit, not mere presence.
     patched = {
         "src/cst_actor_registry.hpp": ("ci/cst_actor_registry.hpp", 7),
         "src/cst_unified_alife.hpp": ("ci/cst_unified_alife.hpp", 1),
         "src/cst_world_archive.hpp": ("ci/cst_world_archive.hpp", 1),
+        "engine/cst_entity_replication.hpp": ("ci/cst_entity_replication.hpp", 3),
+        "upstream/src/xrGame/cst_entity_replication.hpp": ("ci/cst_entity_replication.hpp", 3),
+        "upstream/src/xrGame/cst_entity_engine.inc": ("ci/cst_entity_engine.inc", 2),
     }
     for target, (source, count) in patched.items():
         require(read(target) == expected_patched_header(source, target, count),
