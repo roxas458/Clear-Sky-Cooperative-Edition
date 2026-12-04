@@ -31,5 +31,29 @@ int main(){
     g=h;g.complete=false;assert(!cst_population::compare(g,h).ready);
     g=h;g.guid1=3;assert(!cst_population::compare(g,h).ready);
     g=h;g.scope="cordon";assert(!cst_population::compare(g,h).ready);
-    std::cout<<"PASS population comparison, online/offline distinction, squad consistency and ambiguity guards\n";
+    // Equal global headcounts can conceal different levels and factions.
+    g=h;g.rows[0].level="cordon";g.rows[0].team=2;
+    r=cst_population::compare(g,h);
+    assert(r.ready&&r.kinds[0].matched==1&&r.area_mismatch==2&&r.team_mismatch==1);
+    g=h;g.rows[0].alive=0;
+    r=cst_population::compare(g,h);assert(r.ready&&r.area_mismatch==1&&r.life_mismatch==1);
+    // Only the supported offline free human subset carries R2 metadata.
+    Census host=h;host.rows={n};host.total=1;
+    auto& human=host.rows[0];human.squad="-";human.level="cordon";human.online=0;
+    auto& d=human.appearance;
+    d.present=d.extended=true;d.section=human.section;d.name=human.name;
+    d.display_name="Host NPC";d.model="actors\\stalker_nebo\\stalker_nebo_1.ogf";
+    d.profile={true,"stalker_template","stalker_nebo_1","ui_icon_nebo","voice_nebo",150,-20,1};
+    assert(human_appearance(human));
+    g=host;r=cst_population::compare(g,host);
+    assert(r.ready&&r.profile_compared==1&&!r.profile_mismatch&&!r.area_mismatch);
+    auto& gd=g.rows[0].appearance;gd.display_name="Guest NPC";
+    gd.model="actors\\stalker_nebo\\stalker_nebo_2.ogf";gd.profile.community=2;
+    r=cst_population::compare(g,host);
+    assert(r.ready&&r.profile_compared==1&&r.name_mismatch==1&&r.model_mismatch==1&&
+        r.profile_mismatch==1&&r.faction_mismatch==1);
+    g.rows[0].appearance={};
+    r=cst_population::compare(g,host);
+    assert(r.ready&&r.profile_unavailable==1&&!r.profile_compared&&!r.model_mismatch);
+    std::cout<<"PASS population comparison, area/faction counts, profile coverage and ambiguity guards\n";
 }
