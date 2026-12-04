@@ -240,5 +240,27 @@ int main(){
     assert(!cst_rest_animation::allowed(std::string(65,'a')));
     assert(!cst_rest_animation::allowed("walk_fwd_0"));
     assert(cst_rest_animation::allowed("campfire_idle_0"));
+    assert(cst_rest_animation::transition_allowed("sit_begin_0"));
+    assert(!cst_rest_animation::transition_allowed("sit_attack_begin"));
+    assert(!cst_rest_animation::transition_allowed("run_start"));
+    assert(cst_rest_animation::sample_phase(2.f,4.f,false)==500);
+    assert(cst_rest_animation::sample_phase(4.f,4.f,false)==0);
+    assert(cst_rest_animation::sample_phase(4.f,4.f,true)==999);
+    assert(cst_rest_animation::sample_phase(1.f,0.f,true)==1000);
+    assert(std::abs(cst_rest_animation::correction(.95f,50,false,false)-.08f)<.001f);
+    assert(cst_rest_animation::correction(.8f,200,true,false)==0.f);
+    assert(!cst_rest_animation::confirmed("sit_begin_0","sit_begin_0",500,200));
+    assert(!cst_rest_animation::confirmed("sit_begin_0","sit_begin_0",1000,200));
+    assert(cst_rest_animation::confirmed("sit_begin_0","sit_begin_0",100,200));
+    b.clear();host.detail.rest_cycle="sit_begin_0";host.detail.rest_phase=100;
+    assert(sample(1).rest_confirmed.empty());host.detail.rest_phase=250;
+    assert(sample(2).rest_confirmed.count(7)==1);host.detail.rest_phase=50;
+    assert(sample(3).rest_confirmed.empty());
+    auto phased=host.detail;
+    std::ostringstream phase_wire;cst_detail::write(phase_wire,phased);
+    std::istringstream phase_read(phase_wire.str());cst_detail::Detail phase_decoded;
+    assert(cst_detail::read(phase_read,phase_decoded)&&cst_detail::equal(phased,phase_decoded));
+    auto invalid_phase=phased;invalid_phase.rest_phase=1001;
+    assert(!cst_detail::valid(invalid_phase));
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }

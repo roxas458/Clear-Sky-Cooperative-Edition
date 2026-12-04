@@ -68,6 +68,7 @@ struct Binding {
     bool locomotion=false;
     unsigned stance=0,gait=0;
     std::string rest_cycle;
+    unsigned rest_phase=cst_rest_animation::unknown_phase;
 };
 // Locomotion observations are diagnostics and a conservative idle guard.
 // They do not execute an animation, script, or NPC behavior graph.
@@ -168,7 +169,7 @@ public:
             if(!state_eligible(*b,a)){++result.excluded;continue;}
             const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
                 a.detail.health,a.detail.display_name,a.detail.profile,
-                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle};
+                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase};
             next.emplace(key,binding);
             const auto old=prior.find(key);
             if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive&&
@@ -198,7 +199,7 @@ public:
                    cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z))
                     result.stationary.insert(binding.host_id);
                 if(a.kind=="npc"&&result.stationary.count(binding.host_id)&&
-                   cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle)&&
+                   cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase)&&
                    cst_rest_animation::stationary(a.detail.speed))
                     result.rest_confirmed.insert(binding.host_id);
             }else ++result.pending;

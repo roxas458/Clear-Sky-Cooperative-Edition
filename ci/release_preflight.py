@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.75.0",
-        "src/server.cpp": "Clear Sky Together 0.75.0",
-        "src/cst_gui.cpp": "0.75.0",
-        "src/cst_launcher.cpp": "0.75.0",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.75.0] frame hook active:",
-        "ci-runtime/CST_0.75.0_README.txt": "0.75.0",
+        "CMakeLists.txt": "VERSION 0.75.1",
+        "src/server.cpp": "Clear Sky Together 0.75.1",
+        "src/cst_gui.cpp": "0.75.1",
+        "src/cst_launcher.cpp": "0.75.1",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.75.1] frame hook active:",
+        "ci-runtime/CST_0.75.1_README.txt": "0.75.1",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.75.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.75.1"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -206,7 +206,12 @@ if "--generated" in sys.argv:
     assert "if(settled&&npc->cst_host_idle(true))" in movement_hook
     assert "confirmed.rest_confirmed.count(match.host_id)" in movement_hook
     animation = (root / "upstream/src/xrGame/cst_stalker_rest_animation.inc").read_text(encoding="utf-8")
-    assert "ID_Cycle_Safe" in animation and "esmFX|esmStopAtEnd|esmRootMover" in animation
+    assert "ID_Cycle_Safe" in animation and "esmFX|esmRootMover|esmNoMix" in animation
+    assert "LL_MotionsSlot(" in animation and "slot.motion_map()" in animation
+    assert "->LL_MotionDefName_dbg(" not in animation
+    assert "cst_rest_animation::correction" in animation and "m_cst_rest_phase_pending=false" in animation
+    assert "cst_live_rest_blend" in animation
+    assert (root / "ci-runtime/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md").is_file()
     assert "cst_ai_authority::valid" in animation
     assert "cst_rest_play()" in (root / "upstream/src/xrGame/stalker_animation_manager_update.cpp").read_text(encoding="utf-8")
     assert (root / "ci-runtime/NATIVE_NPC_ANIMATION_0750.md").is_file()
