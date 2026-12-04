@@ -77,5 +77,12 @@ int main(){
     assert(motion.current().x>11&&motion.current().x<12);
     motion.clear();
     assert(motion.update({-5,-2,7,0},t)&&motion.current().x==-5);
-    std::cout<<"PASS native player lifecycle, identity, smooth movement and discontinuity guards\n";
+    motion.clear();
+    assert(motion.update({0,0,0,0},t));
+    assert(motion.update({1,.4f,0,0},t+std::chrono::milliseconds(16),true));
+    assert(motion.current().y==.4f&&motion.current().x>0&&motion.current().x<1);
+    assert(motion.update({1,.8f,0,0},t+std::chrono::milliseconds(32),false));
+    assert(motion.current().y>.4f&&motion.current().y<.8f);
+    assert(motion.update({1,.5f,0,0},t+std::chrono::milliseconds(48),true)&&motion.current().y==.5f);
+    std::cout<<"PASS native player lifecycle, smooth movement, surface height and discontinuity guards\n";
 }
