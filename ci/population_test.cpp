@@ -76,5 +76,22 @@ int main(){
     guest.rows[0].native_community=-1;guest.rows[0].native_task=0;
     r=cst_population::compare(guest,stationed);
     assert(r.ready&&r.native_faction_unknown==1&&!r.native_faction_diff&&!r.native_task_compared);
-    std::cout<<"PASS population comparison, exact rosters and native community/task coverage\n";
+    // Partial detailed scans can still compare independently complete area
+    // summaries, but never assert missing entities or authorize changes.
+    Census partial=h;partial.complete=false;partial.areas_complete=true;
+    partial.areas={{"marsh",1,1,1,0,1},{"cordon",2,1,0,0,0}};
+    Census local=partial;local.rows.pop_back();local.rows[0].graph=11;
+    r=cst_population::compare(local,partial);
+    assert(!r.ready&&r.sample_ready&&r.area_ready&&r.summary_mismatch==0);
+    assert(r.sample_matched==2&&r.sample_conflicts==1&&r.sample_host_only==1);
+    assert(!r.kinds[1].missing&&!r.kinds[1].extra);
+    local.areas[1].online=1;r=cst_population::compare(local,partial);
+    assert(r.area_ready&&r.summary_mismatch==1);
+    local.guid0=99;r=cst_population::compare(local,partial);
+    assert(!r.ready&&!r.sample_ready&&!r.area_ready);
+    g=h;g.rows[0].graph=11;r=cst_population::compare(g,h);
+    assert(r.ready&&r.graph_mismatch==1);
+    g=stationed;g.rows[0].site="-";r=cst_population::compare(g,stationed);
+    assert(r.ready&&r.sites_mismatch==1&&r.guest_sites.empty());
+    std::cout<<"PASS population comparison, partial diagnostics and exact roster coverage\n";
 }
