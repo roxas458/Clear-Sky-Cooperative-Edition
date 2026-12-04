@@ -91,6 +91,9 @@ class Room {
     struct Ticket {unsigned member;std::string name,token;Clock::time_point expires;bool waiting=false,sealed=false;};
     std::map<std::string,Ticket> tickets;
     std::set<std::string> admitted;
+    unsigned live_host=0;
+    uint64_t live_revision=0;
+    std::string live_name;
     void advance(){if(++state.revision==0)state.revision=1;}
     void reset_ready(){state.released=false;released_at={};committed.clear();for(auto& m:state.members){m.ready=false;m.entered=false;}advance();}
     void remove_locked(unsigned id){
@@ -110,12 +113,13 @@ class Room {
         std::vector<unsigned> stale;
         for(const auto& entry:seen)if(now-entry.second>lease_duration)stale.push_back(entry.first);
         for(unsigned id:stale)remove_locked(id);
+        if(state.members.empty()&&tickets.empty()){live_host=0;live_revision=0;live_name.clear();}
     }
     View view(unsigned id)const{auto v=state;v.self=id;return v;}
 public:
     void configure(std::string host,unsigned slots){
         std::lock_guard<std::mutex> l(mutex);owner=std::move(host);state={};
-        state.slots=name_ok(owner)&&slots&&slots<=max_slots?slots:0;next=1;seen.clear();committed.clear();tickets.clear();admitted.clear();released_at={};advance();
+        state.slots=name_ok(owner)&&slots&&slots<=max_slots?slots:0;next=1;seen.clear();committed.clear();tickets.clear();admitted.clear();live_host=0;live_revision=0;live_name.clear();released_at={};advance();
     }
     std::string join(unsigned& id,const std::string& name,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
@@ -129,6 +133,26 @@ public:
         state.members.push_back({next,name,false,false});id=next++;seen[id]=now;
         if(name==owner)state.host=id;
         reset_ready();return encode(view(id));
+    }
+    // One late entrant at a time; the existing idle lobby is never replaced.
+    std::string join_live(unsigned& id,const std::string& name,unsigned host,uint64_t revision,
+                          unsigned online,bool loaded,Clock::time_point now=Clock::now()){
+        std::lock_guard<std::mutex> l(mutex);expire(now);
+        if(id||!state.slots||!name_ok(name)||canonical(name)==canonical(owner)||
+           !host||!revision||!loaded||!online)return "ERR live_unavailable";
+        if(online>=state.slots)return "ERR pre_full";
+        if(!state.members.empty()||!tickets.empty()||state.released)return "ERR live_busy";
+        if(!next)return "ERR pre_id";
+        live_host=host;live_revision=revision;live_name=name;
+        id=next++;state.members.push_back({id,name,true,false});state.host=0;
+        state.released=true;released_at=now;seen[id]=now;advance();
+        return encode(view(id));
+    }
+    bool live_context(const std::string& name,unsigned host,uint64_t revision,bool loaded,
+                      Clock::time_point now=Clock::now()){
+        std::lock_guard<std::mutex> l(mutex);expire(now);
+        return live_name.empty()||canonical(name)!=canonical(live_name)||
+            (loaded&&host==live_host&&revision==live_revision);
     }
     bool idle(Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
@@ -160,7 +184,7 @@ public:
     bool wait_first(unsigned id,const std::string& name,const std::string& token,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
         auto t=tickets.find(canonical(name));const auto* member=state.member(id);
-        if(name==owner||!member||!state.released||!member->entered||!committed.count(id)||
+        if(live_host||name==owner||!member||!state.released||!member->entered||!committed.count(id)||
            t==tickets.end()||t->second.member!=id||t->second.name!=name||t->second.token!=token||
            t->second.waiting)return false;
         t->second.waiting=true;t->second.expires=now+first_wait_duration;
@@ -241,7 +265,7 @@ public:
                 std::string token;
                 try{token=new_ticket();}catch(...){return "ERR handoff_unavailable";}
                 for(const auto& row:tickets)if(row.second.token==token)return "ERR handoff_unavailable";
-                tickets.emplace(key,Ticket{id,it->name,token,now+ticket_duration});
+                tickets.emplace(key,Ticket{id,it->name,token,now+ticket_duration,live_host!=0,false});
                 seen[id]=now;return "TICKET1 "+token;
             }else return "ERR pre_arguments";
         }
