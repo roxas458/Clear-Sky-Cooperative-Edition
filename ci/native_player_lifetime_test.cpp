@@ -1,0 +1,38 @@
+#include "../engine/cst_native_player_lifetime.hpp"
+#include <cassert>
+#include <iostream>
+using namespace cst_native_player;
+int main(){
+    Registry r;
+    Peer a{2,11,1},b{3,12,1};
+    assert(r.update("marsh",{a,b}));
+    assert(r.contains(a)&&r.contains(b)&&r.native_count()==0);
+    assert(!r.attach(a,{1,123},1)); // local story actor
+    assert(!r.attach(a,{no_object,123},1));
+    assert(!r.attach(a,{4,0},1));
+    assert(r.attach(a,{4,123},1));
+    assert(!r.attach(b,{4,456},1));
+    assert(!r.attach(b,{5,123},1));
+    assert(r.attach(b,{5,456},1));
+    assert(r.update("marsh",{a,b})&&r.native_count()==2);
+    auto next=a;next.binding=13;next.incarnation=2;
+    assert(r.update("marsh",{next,b}));
+    assert(!r.contains(a)&&r.contains(next)&&r.native_count()==1);
+    assert(!r.attach(next,{4,789},1)); // old ID not yet retired
+    auto retired=r.take_retired();
+    assert(retired.size()==1&&retired[0].id==4&&retired[0].instance==123);
+    assert(r.attach(next,{6,789},1));
+    assert(r.update("cordon",{next}));
+    retired=r.take_retired();
+    assert(retired.size()==2&&r.native_count()==0);
+    auto duplicate=next;duplicate.connection=3;
+    assert(!r.update("cordon",{next,duplicate}));
+    assert(!r.contains(next));
+    assert(r.update("cordon",{next}));
+    assert(r.attach(next,{6,987},1));
+    r.clear();
+    assert(!r.contains(next)&&r.native_count()==0);
+    retired=r.take_retired();
+    assert(retired.size()==1&&retired[0].instance==987);
+    std::cout<<"PASS native player lifetime ownership, map, reconnect and ID reuse\n";
+}
