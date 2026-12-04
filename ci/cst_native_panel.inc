@@ -88,6 +88,20 @@ void CUIMMShniaga::CstPanelClose(){
     m_shniaga->SetVisible(m_cst_old_shniaga_shown);m_shniaga->Enable(m_cst_old_shniaga_enabled);
     m_magnifier->SetWndPos(m_cst_old_mag);
 }
+// Only called for an explicit committed profile transition, on the UI
+// thread. Keep the normal engine shutdown; never terminate the process.
+void CUIMMShniaga::CstPrepareShutdown(){
+    if(m_cst_shutdown_requested)return;
+    m_cst_shutdown_requested=true;
+    cst_shutdown::write("CST menu quiesce begin");
+    CstRoomStop();CstStopProbe();
+    CstPanelClose();
+    m_cst_edit=-1;m_cst_start=false;m_cst_abandoned=true;
+    m_view->Clear();
+    m_selected=nullptr;m_selected_btn=-1;m_page=epi_none;
+    Show(false);Enable(false);
+    cst_shutdown::write("CST menu quiesce complete");
+}
 void CUIMMShniaga::CstPanelLayout(){
     if(!m_cst_panel)return;
     cst_native::PanelLayout l;
