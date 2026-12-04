@@ -1,6 +1,7 @@
 #pragma once
 #include "cst_zone_census.hpp"
 #include <array>
+#include <tuple>
 namespace cst_population {
 struct Counts {
     unsigned host=0,guest=0,matched=0,missing=0,extra=0,ambiguous=0;
@@ -17,6 +18,11 @@ struct Report {
         faction_mismatch=0,profile_unavailable=0,profile_compared=0,area_mismatch=0;
     // Alive/dead humans grouped by actual level and native team.
     std::map<std::pair<std::string,unsigned>,AreaCounts> areas;
+    // Observed living NPC affiliation at a named smart terrain, not legal
+    // ownership or control of a base. Identity sets catch equal-size swaps.
+    using SiteKey=std::tuple<std::string,std::string,unsigned>;
+    std::map<SiteKey,std::set<std::string>> host_sites,guest_sites;
+    unsigned sites_mismatch=0,rosters_mismatch=0;
 };
 inline unsigned kind(const cst_zone::Row& r){return r.kind=="npc"?0:r.kind=="mutant"?1:2;}
 struct Index {
@@ -50,7 +56,10 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
         !cst_zone::valid(guest)||!cst_zone::valid(host)||
         !cst_zone::compatible(guest,host)||!coherent(guest)||!coherent(host))return out;
     Index a,b;
+    std::map<std::string,std::set<std::string>> host_rosters,guest_rosters;
     for(const auto& r:host.rows){
+        if(r.kind!="squad"&&r.squad!="-")host_rosters[r.squad].insert(cst_zone::key(r));
+        if(r.kind=="npc"&&r.alive&&r.site!="-")out.host_sites[{r.level,r.site,r.team}].insert(cst_zone::key(r));
         a.add(r);++out.kinds[kind(r)].host;
         if(r.kind=="npc"){
             auto& area=out.areas[{r.level,r.team}];
@@ -58,12 +67,18 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
         }
     }
     for(const auto& r:guest.rows){
+        if(r.kind!="squad"&&r.squad!="-")guest_rosters[r.squad].insert(cst_zone::key(r));
+        if(r.kind=="npc"&&r.alive&&r.site!="-")out.guest_sites[{r.level,r.site,r.team}].insert(cst_zone::key(r));
         b.add(r);++out.kinds[kind(r)].guest;
         if(r.kind=="npc"){
             auto& area=out.areas[{r.level,r.team}];
             if(r.alive)++area.guest_alive;else ++area.guest_dead;
         }
     }
+    for(const auto& item:host_rosters)if(guest_rosters[item.first]!=item.second)++out.rosters_mismatch;
+    for(const auto& item:guest_rosters)if(!host_rosters.count(item.first))++out.rosters_mismatch;
+    for(const auto& item:out.host_sites)if(out.guest_sites[item.first]!=item.second)++out.sites_mismatch;
+    for(const auto& item:out.guest_sites)if(!out.host_sites.count(item.first))++out.sites_mismatch;
     for(const auto& item:out.areas){
         const auto& area=item.second;
         if(area.host_alive!=area.guest_alive||area.host_dead!=area.guest_dead)++out.area_mismatch;
@@ -115,6 +130,8 @@ inline std::string hud(const Report& r){
         " | Mutants missing/extra "+std::to_string(m.missing)+"/"+std::to_string(m.extra)+
         " | Squads missing/extra "+std::to_string(s.missing)+"/"+std::to_string(s.extra)+
         " links "+std::to_string(r.squad_mismatch)+
+        " rosters diff "+std::to_string(r.rosters_mismatch)+
+        " | Site affiliation diff "+std::to_string(r.sites_mismatch)+
         " | NPC areas diff "+std::to_string(r.area_mismatch)+
         " teams diff "+std::to_string(r.team_mismatch)+
         " | NPC profiles "+std::to_string(r.profile_compared)+
