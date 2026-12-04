@@ -254,3 +254,11 @@ CST наблюдает открытие и закрытие оригинальн
 - [ ] Repeat on map transitions and after disconnect. Do not claim shared native spawning or a unified A-Life simulation from these changes.
 
 No build requested. These corrections and added regression cases remain uncompiled and untested in actual gameplay.
+
+## 0.66.0 — NPC identity and display names
+
+Host snapshots now carry optional N + hex-encoded localized display-name bytes (up to 96 bytes, no control bytes). Existing records without N remain readable by the new parser; old clients are not guaranteed to read new records. Both clients and the server must use identical new package manifests. The existing native NPC mode can assign the host's displayed name to an already loaded guest inventory owner after two consecutive, uniquely bound, agreeing observations. Revalidation, same model, living ordinary NPC, matching section/group, and existing script/dialog/lifecycle guards remain mandatory. No change to native object IDs, shared character definitions, or server trader profiles. A fresh spawn may restore the local name until the next eligible reconciliation.
+
+The F9 model mismatch count compares unique stable native identities independently of the model path. Duplicate identities with different visuals now block state confirmation rather than allowing a model to disambiguate them. Actual model switching is NOT implemented: live visual replacement can invalidate animations/physics; future implementation must use a validated native spawn/profile path. Names of story NPCs and missing/ambiguous objects are not overwritten. No rank, portrait, voice, or equipment synchronization is claimed by this patch.
+
+Acceptance: use a common checkpoint and two identical packages; verify a different display name on the same uniquely identified ordinary NPC converges, including localized names; verify differently modeled and ambiguous objects remain unchanged and model mismatch is visible. Verify old snapshots without N, rejected malformed/oversize name data, and no mutations during dialogue. Compile and run regression tests only when explicitly requested. No build requested or gameplay test performed for this change.
