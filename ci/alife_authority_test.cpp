@@ -69,6 +69,37 @@ int main(){
     ++s.revision;s.census.guid1=999;CHECK(h.observe(s)&&h.confirmed.empty());
     CHECK(!compare(a,s.census,h).complete);
 
+    History authority;Snapshot newest{20,1,a};
+    CHECK(authority.observe(newest));
+    ++newest.revision;CHECK(authority.observe(newest)&&authority.confirmed.size()==4);
+    auto partial=newest;partial.revision++;partial.census.complete=false;
+    CHECK(!authority.observe(partial)&&authority.confirmed.empty());
+    CHECK(!authority.observe(newest)); // delayed full snapshot
+    newest.revision=23;CHECK(authority.observe(newest)&&authority.confirmed.empty());
+    ++newest.revision;CHECK(authority.observe(newest)&&authority.confirmed.size()==4);
+    auto alias=newest;alias.revision++;alias.census.rows[1].name="one";
+    alias.census.rows[1].section="other_stalker";
+    CHECK(!authority.observe(alias)&&authority.confirmed.empty());
+    CHECK(!compare(a,alias.census,authority).complete);
+    CHECK(!authority.observe(newest));
+    newest.owner=2;newest.revision=26;
+    CHECK(authority.observe(newest)&&authority.confirmed.empty());
+    ++newest.revision;CHECK(authority.observe(newest)&&authority.confirmed.size()==4);
+    auto previous=newest;previous.owner=1;--previous.revision;
+    CHECK(!authority.observe(previous)&&authority.owner==2);
+    authority.clear();CHECK(authority.observe(Snapshot{1,1,a}));
+    cst_zone::Store world;
+    std::ostringstream wire_zone;cst_zone::write(wire_zone,a);
+    std::istringstream input1(wire_zone.str());
+    CHECK(world.submit(1,1,"marsh",input1)=="OK ZONEPUT");
+    const auto rev=world.revision;
+    world.at-=std::chrono::seconds(6);
+    std::istringstream input2(wire_zone.str());
+    CHECK(world.submit(1,1,"marsh",input2)=="OK ZONEPUT"&&world.revision==rev+2);
+    const auto renewed=world.revision;
+    std::istringstream forbidden(wire_zone.str());
+    CHECK(world.submit(2,1,"marsh",forbidden)=="ERR host_only"&&world.revision==renewed);
+
     std::map<unsigned,std::vector<unsigned>> graph{{0,{1,2}},{1,{0,3}},{2,{4}},{3,{5}},{4,{5}}};
     auto neighbors=[&](unsigned v){return graph[v];};
     auto allowed=[](unsigned v){return v!=1&&v<=5;};
