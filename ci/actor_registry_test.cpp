@@ -129,7 +129,8 @@ int main(){
     campaign.players={{"host",1},{"guest",2}};
     cst_character_archive::Record character;
     character.campaign="marsh";character.name="guest";character.participant=2;
-    character.checkpoint=1;character.x=3;character.y=4;character.z=5;
+    character.checkpoint=1;character.checkpoint_size=128;character.checkpoint_sum=123;
+    character.x=3;character.y=4;character.z=5;
     character.presentation="-~800:500:20:1:100";
     std::istringstream bag("0 1 marsh 1 1 1 3 detector 1000 2 1 E 3 65535");
     assert(cst_native_inventory::read(bag,character.inventory));
@@ -140,9 +141,16 @@ int main(){
     assert(archive.capture(disk,campaign,character)=="OK CHARACTER unchanged");
     assert(disk.files.at("character_2.cst")==saved);
     cst_character_archive::Archive<CharacterDisk> restarted;
-    assert(restarted.view(disk,campaign,2,1).find("CHARACTERREAD 1 CURRENT")==0);
-    assert(restarted.view(disk,campaign,2,2).find("CHARACTERREAD 1 HISTORICAL")==0);
-    assert(restarted.view(disk,campaign,1,1)=="ERR character_archive_empty");
+    assert(restarted.view(disk,campaign,2,1,128,123).find("CHARACTERREAD 2 BOUND")==0);
+    assert(restarted.view(disk,campaign,2,1,128,456).find("CHARACTERREAD 2 MISMATCH")==0);
+    assert(restarted.view(disk,campaign,2,1,129,123).find("CHARACTERREAD 2 MISMATCH")==0);
+    assert(restarted.view(disk,campaign,2,2,128,123).find("CHARACTERREAD 2 HISTORICAL")==0);
+    assert(restarted.view(disk,campaign,2,0,0,0).find("CHARACTERREAD 2 UNVERIFIED")==0);
+    assert(restarted.view(disk,campaign,1,1,128,123)=="ERR character_archive_empty");
+    character.checkpoint_sum=456;
+    assert(restarted.capture(disk,campaign,character)=="ERR character_archive_checkpoint_mismatch");
+    assert(disk.files.at("character_2.cst")==saved);
+    character.checkpoint_sum=123;
     character.checkpoint=2;character.name="host";
     assert(restarted.capture(disk,campaign,character)=="ERR character_archive_identity");
     character.name="guest";character.inventory.complete=false;
@@ -150,6 +158,19 @@ int main(){
     character.inventory.complete=true;
     assert(restarted.capture(disk,campaign,character)=="OK CHARACTER saved");
     assert(disk.files.at("character_2.cst")!=saved);
+    assert(restarted.view(disk,campaign,2,1,128,123).find("CHARACTERREAD 2 FUTURE")==0);
+    character.checkpoint=1;
+    assert(restarted.capture(disk,campaign,character)=="ERR character_archive_future");
+    // Old archives remain readable, but cannot be certified by revision alone.
+    CharacterDisk old_disk;
+    auto old_character=character;old_character.checkpoint_size=old_character.checkpoint_sum=0;
+    old_disk.files["character_2.cst"]=cst_character_archive::encode(old_character);
+    cst_character_archive::Archive<CharacterDisk> old_archive;
+    assert(old_archive.view(old_disk,campaign,2,1,128,123).find("CHARACTERREAD 2 UNVERIFIED")==0);
+    assert(old_archive.capture(old_disk,campaign,character)=="ERR character_archive_unverified");
+    character.checkpoint=2;
+    assert(old_archive.capture(old_disk,campaign,character)=="OK CHARACTER saved");
+    assert(old_archive.view(old_disk,campaign,2,2,128,123).find("CHARACTERREAD 2 BOUND")==0);
     // Real inventory observations cannot infer ownership transfer from
     // equal local IDs or partial scans; distinguish slot and item changes.
     using cst_native_inventory::Snapshot;
