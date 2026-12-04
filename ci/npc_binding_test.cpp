@@ -80,7 +80,14 @@ int main(){
     cst_native::Step step;
     assert(!cst_native::step(local,host,step));
     assert(cst_native::follow_goal(local,host));
+    local.y=host.y+3.f;assert(cst_native::follow_goal(local,host));
     local.y=host.y+4.f;assert(!cst_native::follow_goal(local,host));
+    local=host;local.id=99;local.x=host.x+1.f;
+    assert(cst_native::step(local,host,step)&&!cst_native::follow_goal(local,host));
+    local.x=host.x+40.f;assert(cst_native::follow_goal(local,host));
+    local.x=host.x+81.f;assert(!cst_native::follow_goal(local,host));
+    local=host;local.id=99;local.y=host.y+1.f;local.detail.flags=4;
+    assert(!cst_native::follow_goal(local,host));
     // Unseen exact identities are counted, not considered safe to delete.
     local=host;local.id=99;
     auto extra=local;extra.id=100;extra.detail.name="guest_extra";
