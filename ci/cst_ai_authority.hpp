@@ -1,11 +1,26 @@
 #pragma once
 #include <atomic>
 #include <cstdint>
+#include <cmath>
 namespace cst_ai_authority {
 // The network frame invalidates previous native-menu grants before
 // processing a fresh accepted snapshot. No engine pointers cross threads.
 // Zero is reserved for historical, time-limited local lab leases.
 inline std::atomic<uint64_t> generation{1};
+// Leases are renewed only by freshly accepted host observations. A new
+// snapshot still revokes every prior grant; the longer bound tolerates
+// scheduling delay without retaining ownership through disconnects.
+inline constexpr uint32_t route_lease_ms=2500;
+inline constexpr uint32_t hold_lease_ms=2000;
+// A goal remains meaningful even when the guest has reached it: dropping
+// the route at the deadband restores the competing local AI destination.
+inline bool route_candidate(float dx,float dy,float dz){
+    const float d2=dx*dx+dy*dy+dz*dz;
+    return std::isfinite(d2)&&d2<=6400.f&&std::abs(dy)<=3.f;
+}
+inline bool destination_changed(uint32_t current_vertex,uint32_t target_vertex){
+    return current_vertex!=target_vertex;
+}
 inline uint64_t current(){return generation.load(std::memory_order_acquire);}
 inline void revoke(){generation.fetch_add(1,std::memory_order_acq_rel);}
 inline bool time_valid(uint32_t deadline,uint32_t now){
