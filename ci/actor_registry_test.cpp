@@ -1,5 +1,12 @@
 #include "../src/cst_actor_registry.hpp"
 #include <cassert>
+#include "../src/cst_character_archive.hpp"
+struct CharacterDisk {
+    bool fault=false;
+    std::map<std::string,std::string> files;
+    bool load(const char* name,std::string& out){auto i=files.find(name);if(i==files.end())return false;out=i->second;return true;}
+    bool save(const char* name,const std::string& out){if(fault)return false;files[name]=out;return true;}
+};
 #include <iostream>
 using namespace cst_actor_registry;
 int main(){
@@ -115,5 +122,31 @@ int main(){
     std::istringstream retry_equipment("0 1 marsh 2 1 2 3 detector 1000 2 1 4 outfit 800 2 6 E 65535 4");
     assert(equipment.inventory_submit(1,retry_equipment,t)=="OK NATIVEINV");
     assert(equipment.inventory_view(1,1,t)==changed);
-    std::cout<<"PASS actor lifecycle, inventory, state and active equipment observations\n";
+    CharacterDisk disk;
+    cst_catalog::Record campaign;campaign.campaign="marsh";campaign.owner="Host";
+    campaign.players={{"host",1},{"guest",2}};
+    cst_character_archive::Record character;
+    character.campaign="marsh";character.name="guest";character.participant=2;
+    character.checkpoint=1;character.x=3;character.y=4;character.z=5;
+    character.presentation="-~800:500:20:1:100";
+    std::istringstream bag("0 1 marsh 1 1 1 3 detector 1000 2 1 E 3 65535");
+    assert(cst_native_inventory::read(bag,character.inventory));
+    cst_character_archive::Archive<CharacterDisk> archive;
+    assert(archive.capture(disk,campaign,character)=="OK CHARACTER saved");
+    const auto saved=disk.files.at("character_2.cst");
+    character.x=9;
+    assert(archive.capture(disk,campaign,character)=="OK CHARACTER unchanged");
+    assert(disk.files.at("character_2.cst")==saved);
+    cst_character_archive::Archive<CharacterDisk> restarted;
+    assert(restarted.view(disk,campaign,2,1).find("CHARACTERREAD 1 CURRENT")==0);
+    assert(restarted.view(disk,campaign,2,2).find("CHARACTERREAD 1 HISTORICAL")==0);
+    assert(restarted.view(disk,campaign,1,1)=="ERR character_archive_empty");
+    character.checkpoint=2;character.name="host";
+    assert(restarted.capture(disk,campaign,character)=="ERR character_archive_identity");
+    character.name="guest";character.inventory.complete=false;
+    assert(restarted.capture(disk,campaign,character)=="ERR character_archive_invalid");
+    character.inventory.complete=true;
+    assert(restarted.capture(disk,campaign,character)=="OK CHARACTER saved");
+    assert(disk.files.at("character_2.cst")!=saved);
+    std::cout<<"PASS actor lifecycle, inventory, equipment and durable character observations\n";
 }
