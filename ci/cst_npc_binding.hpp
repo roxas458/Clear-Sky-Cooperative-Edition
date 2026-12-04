@@ -13,12 +13,20 @@
 namespace cst_npc_binding {
 using Clock=std::chrono::steady_clock;
 using Entity=cst_native::Entity;
+// Profile metadata is optional for legacy snapshots. Once either peer
+// supplies it, a missing or incompatible static profile cannot authorize
+// a native state or name change. Rank/reputation remain mutable.
+inline bool compatible_profile(const cst_detail::Profile& a,const cst_detail::Profile& b){
+    return (!a.present&&!b.present)||cst_detail::same_profile(a,b);
+}
 inline bool state_eligible(const Entity& local,const Entity& host){
     return (host.kind=="npc"||host.kind=="mutant")&&
         cst_native::identity(local,host)&&local.alive&&
         local.detail.extended&&host.detail.extended&&
         !local.detail.story&&!host.detail.story&&!local.detail.flags&&!host.detail.flags&&
         cst_adapter::valid(local)&&cst_adapter::valid(host)&&
+        local.detail.squad==host.detail.squad&&local.detail.subgroup==host.detail.subgroup&&
+        (host.kind!="npc"||compatible_profile(local.detail.profile,host.detail.profile))&&
         // Never infer death from absence. Only the existing native mutant
         // life-end path is supported; human death and resurrection are not.
         (host.alive||(host.kind=="mutant"&&host.detail.health<=.001f));
@@ -39,6 +47,12 @@ inline std::string base_key(const Entity& e){
     if(!d.present||d.section=="-"||(!d.story&&d.name=="-"))return {};
     return e.level+"|"+e.kind+"|"+d.section+"|"+
         (d.story?"s:"+std::to_string(d.story):"n:"+d.name);
+}
+// An ordinary engine object name must not alias another section or kind
+// in the same scope. The name shown to the player is deliberately excluded.
+inline std::string native_name_key(const Entity& e){
+    if(!e.detail.present||e.detail.story||e.detail.name=="-")return {};
+    return e.level+"|"+e.detail.name;
 }
 struct Binding {
     unsigned host_id=0,local_id=0,host_alive=0;
@@ -79,7 +93,18 @@ public:
         cst_native::IdentityIndex hosts,guests;
         for(const auto& item:remote)hosts.add(item.second,false);
         for(const auto& e:local)guests.add(e,false);
-        std::map<std::string,unsigned> host_base,guest_base;
+        std::map<std::string,unsigned> host_base,guest_base,host_names,guest_names;
+        std::map<unsigned,unsigned> host_ids,guest_ids;
+        for(const auto& item:remote){
+            const auto k=native_name_key(item.second);
+            if(!k.empty())++host_names[k];
+            ++host_ids[item.second.id];
+        }
+        for(const auto& e:local){
+            const auto k=native_name_key(e);
+            if(!k.empty())++guest_names[k];
+            ++guest_ids[e.id];
+        }
         std::map<std::string,const Entity*> guest_by_base;
         for(const auto& item:remote){const auto k=base_key(item.second);if(!k.empty())++host_base[k];}
         for(const auto& e:local){const auto k=base_key(e);if(!k.empty()){++guest_base[k];guest_by_base[k]=&e;}}
@@ -108,8 +133,10 @@ public:
             if(a.kind!="npc"&&a.kind!="mutant")continue;
             const auto key=cst_native::identity_key(a,false);
             const auto* b=guests.unique(key);
-            const auto base=base_key(a);
-            if(key.empty()||base.empty()||host_base[base]!=1||guest_base[base]!=1||
+            const auto base=base_key(a),name=native_name_key(a);
+            if(item.first!=a.id||host_ids[a.id]!=1||(b&&guest_ids[b->id]!=1)||
+               (!name.empty()&&(host_names[name]!=1||guest_names[name]!=1))||
+               key.empty()||base.empty()||host_base[base]!=1||guest_base[base]!=1||
                a.level!=scope||hosts.unique(key)!=&a||!b||!b->id||!item.first){
                 ++result.unmatched;continue;
             }
@@ -117,7 +144,8 @@ public:
             const Binding binding{item.first,b->id,a.alive,a.alive&&a.detail.speed<.1f,a.x,a.y,a.z,a.detail.health,a.detail.display_name,a.detail.profile};
             next.emplace(key,binding);
             const auto old=prior.find(key);
-            if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive){
+            if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive&&
+               (a.kind!="npc"||compatible_profile(old->second.profile,binding.profile))){
                 result.confirmed.push_back({binding.host_id,binding.local_id});
                 const auto& p=old->second;
                 if(a.kind=="npc"&&binding.host_alive&&!binding.display_name.empty()&&
