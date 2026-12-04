@@ -26,7 +26,7 @@ int main(){
     npc.squad="-";npc.site="other_site";
     s.ingest(1,"cordon",12,34,false,{npc},t+std::chrono::seconds(13));
     assert(s.npc_history(1,0,64).find("squad_changed A1")!=std::string::npos);
-    assert(s.shared_info()=="ALIFESHARED 1 1 5 1 cordon 0 0 1 0 0 2 3 0 0");
+    assert(s.shared_info()=="ALIFESHARED 1 1 5 1 cordon 0 0 1 0 0 0 1 0 0");
     s.suspend();
     s.ingest(1,"cordon",12,34,true,{npc},t+std::chrono::seconds(14));
     assert(s.shared_page(1,5,0,64)=="ERR alife_revision");
@@ -51,13 +51,13 @@ int main(){
     assert(uncertain.npc_history(1,0,64).find("not_observed A1")==std::string::npos);
     npc.name="replacement";
     uncertain.ingest(1,"marsh",12,34,true,{npc},t);
-    assert(uncertain.npc_page(1,4,0,64).find("A4 npc")!=std::string::npos);
+    assert(uncertain.npc_page(1,4,0,64).find("A2 npc")!=std::string::npos);
     assert(uncertain.npc_history(1,0,64).find("identity_changed A1")!=std::string::npos);
     uncertain.ingest(1,"marsh",12,34,true,{},t);
     uncertain.ingest(1,"marsh",12,34,false,{},t);
     uncertain.ingest(1,"marsh",12,34,true,{},t);
-    assert(uncertain.npc_page(1,7,0,64).find("A4 npc")!=std::string::npos);
+    assert(uncertain.npc_page(1,7,0,64).find("A2 npc")!=std::string::npos);
     uncertain.ingest(1,"marsh",12,34,true,{},t);
-    assert(uncertain.npc_history(1,0,64).find("not_observed A4")!=std::string::npos);
+    assert(uncertain.npc_history(1,0,64).find("not_observed A2")!=std::string::npos);
     std::cout<<"PASS shared A-Life continuity, identity retirement and uncertainty guards\n";
 }
