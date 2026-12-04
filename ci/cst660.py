@@ -1506,7 +1506,7 @@ edit("src/server.cpp",'    if(op=="NATIVEINVPUT")return world.actor_registry.inv
            !cst_access.authenticated(id,world.players.at(id).name))return "ERR character_archive_auth";
         try{
             return world.characters.view(world.disk,world.campaign.meta(),world.campaign.player(id),
-                world.checkpoint.revision);
+                world.checkpoint.revision,world.checkpoint.published.size(),world.checkpoint.published_checksum());
         }catch(...){return "ERR character_archive_corrupt";}
     }
     if(op=="NATIVEINVPUT"){
@@ -1525,6 +1525,8 @@ edit("src/server.cpp",'    if(op=="NATIVEINVPUT")return world.actor_registry.inv
         record.campaign=world.campaign.meta().campaign;
         record.name=cst_catalog::canonical(player.name);record.participant=actor->participant;
         record.checkpoint=world.checkpoint.revision;
+        record.checkpoint_size=world.checkpoint.published.size();
+        record.checkpoint_sum=world.checkpoint.published_checksum();
         record.x=player.x;record.y=player.y;record.z=player.z;
         record.presentation=actor->appearance;record.inventory=inventory->snapshot;
         if(!cst_character_archive::valid(record))return reply;
