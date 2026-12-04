@@ -2,8 +2,10 @@
 
 Status: NOT RELEASED. This is the manual acceptance protocol for the 0.66.0
 Windows candidate, not an engine version bump or proof of gameplay.
-Build 50: https://github.com/roxas458/Clear-Sky-Together/actions/runs/47253577133
-Candidate commit: 0aada4a63c835d0e641e79733681b2e777e765a8.
+Historical failed Build 50 (not the current candidate): https://github.com/roxas458/Clear-Sky-Together/actions/runs/47253577133
+Historical candidate: 0aada4a63c835d0e641e79733681b2e777e765a8.
+Global stabilization source baseline: 78cb6031753e9543eb4ac7583b0643de441db459.
+No build, source-generation workflow, compiler, CTest, TCP integration test or game test was started for that baseline.
 Only begin the game tests after successful compilation, regressions and
 package verification. Use the actual artifact from that run, not a prior ZIP.
 If CI fails, record its failed step and stop before game testing.
@@ -37,6 +39,34 @@ SHARED_WORLD_GUIDE.md and the 0.65.x feature notes.
 | MP13 | Revision/host change | In separate runs, publish a newer checkpoint during guest preparation or disconnect host; the stale attempt aborts, and a fresh eligible attempt can proceed. |
 | MP14 | Disconnect and solo return | Exit normally, check player removal and reusable capacity, then return to the original solo profile using documented menu flow. |
 | MP15 | Extended session | Run a normal session for at least 30 minutes, recording crashes, visible divergence, responsiveness and logs. Repeat MP03–MP14 with three players only after the two-player run. |
+
+## Additional Global Stabilization checks
+
+The latest static review matched nine direct overlay anchors in the actor
+registry, unified A-Life registry and world archive headers. This was a
+limited text-replay check, not execution of all Python overlays. The
+pinned OpenXRay camera, inventory and condition method declarations were
+also inspected. All remaining integration and compilation checks are
+NOT RUN.
+
+| ID | Scenario | Expected observation |
+| --- | --- | --- |
+| GS01 | Manual source-only preflight | Run existing workflow with source_only=true only after explicit approval; all overlays generate sources without missing anchors. |
+| GS02 | Build and test | Explicitly approved build: Debug CTest, TCP protocol tests, Release packaging and patched OpenXRay compilation pass. |
+| GS03 | Player lifecycle | Hide/unload/rejoin a participant and switch lobbies; no old body, accessory, focus row or inventory acknowledgement survives the identity change. |
+| GS04 | Inventory observations | Change a native item or outfit; repeated observations do not create items. Incomplete snapshots remain partial. |
+| GS05 | Snapshot delta integrity | Test identical replies, small changes, deleted suffix, mismatched baseline, damaged payload, legacy negotiation and reconnection. Malformed delta must not become an accepted observation. |
+| GS06 | NPC/A-Life | Compare actual identities and appearances, squad affiliation, and sampled versus complete population. No claim of destruction or ownership based on missing rows. |
+| GS07 | Faction and quest state | Compare native faction IDs, tasks, flags and campaign HUD during normal play, map change and host replacement. No forced reward or callback replay. |
+| GS08 | Character archive | Authorized participant, changed checkpoint, restart, other profile and corrupt record; no unauthorized overwrite or item restoration. |
+| GS09 | Traffic measurement | Compare matching scenarios with legacy and negotiated optimization; report application bytes, pose RPC time and any visual regression. |
+| GS10 | Original game regression | Native menu, solo launch, independent save/profile, normal exit and reconnect still work without manual console setup. |
+
+GS01–GS10 are NOT RUN. The character archive is an observation associated
+with a checkpoint revision, not a byte-exact actor save. Remote player
+objects are not full independent CActor instances; native AI recognition,
+centralized A-Life, native inventory transfer, quest execution and player
+restoration still require integration. No release certification is implied.
 
 ## Result record (one per scenario)
 
