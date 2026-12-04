@@ -168,8 +168,10 @@ public:
         at=now;++revision;duplicates=0;overflow=false;
         std::map<std::string,const Observation*> unique;
         std::set<std::string> ambiguous;
+        std::map<std::string,unsigned> native_names;
         for(const auto& row:observations){
             if(row.key.empty()){full=false;continue;}
+            if(prefix=="A")++native_names[row.name];
             if(!unique.emplace(row.key,&row).second)ambiguous.insert(row.key);
         }
         duplicates=static_cast<unsigned>(ambiguous.size());
@@ -181,10 +183,20 @@ public:
             if(it!=entries.end()){life("ambiguous",it->second);entries.erase(it);}
         }
         complete=full&&ambiguous.empty()&&observations.size()<=limit;
+        bool reliable_absence=complete;
+        if(prefix=="A")for(const auto& name:native_names)
+            if(name.first=="unknown"||name.first.empty()||name.second!=1)reliable_absence=false;
         for(auto it=entries.begin();it!=entries.end();){
             auto& e=it->second;
             auto current=unique.find(it->first);
             if(current!=unique.end()){
+                // A story key alone is insufficient to identify a native
+                // object when its engine name has changed. Retire the old
+                // observation ID without inferring death or resurrection.
+                if(prefix=="A"&&e.row.name!=current->second->name){
+                    life("identity_changed",e);push("identity_changed",e.id);
+                    it=entries.erase(it);continue;
+                }
                 if(e.visible&&changed(e.row,*current->second))push("changed",e.id);
                 const auto old=e.row;
                 const bool was_visible=e.visible;
@@ -203,7 +215,7 @@ public:
             }
             if(e.visible)life("missing",e);
             e.visible=false;
-            if(complete){
+            if(reliable_absence){
                 if(++e.absent>=2){
                     // Two complete observations no longer contain this key.
                     // This is NOT a native destruction notification.
