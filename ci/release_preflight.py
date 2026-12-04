@@ -229,6 +229,11 @@ if "--generated" in sys.argv:
     assert "update_held(observed.held);" in remote_visual and "attachments_.clear();clear_held();" in remote_visual
     assert "row.first!=held_section_" in remote_visual
     assert "cst_attachment::held(*actor)" in movement_hook
+    assert "cst_attachment::torch_on(*actor)" in movement_hook
+    assert "torch->torch_active()" in remote_visual and "ItemFromSlot(TORCH_SLOT)" in remote_visual
+    assert "update_torch(p.alive&&observed.torch_on" in remote_visual
+    assert "clear_torch();remove_recognition();" in remote_visual
+    assert "clear_torch();clear_attachment();actor_state_={};" in remote_visual
     assert (root / "ci-runtime/NATIVE_PLAYER_EQUIPMENT_FIX_0767.md").is_file()
     assert "confirmed.rest_confirmed.count(match.host_id)" in movement_hook
     animation = (root / "upstream/src/xrGame/cst_stalker_rest_animation.inc").read_text(encoding="utf-8")

@@ -2786,7 +2786,7 @@ edit(hook,'confirmed.state_changed,confirmed.activated,confirmed.retired,confirm
 # 0.76.7: held item is an optional visual observation in the existing
 # bounded presentation token, never an inventory/action command.
 edit(hook,'observe_player_effects(*actor)}).c_str()))',
-    'observe_player_effects(*actor)},cst_attachment::held(*actor)).c_str()))')
+    'observe_player_effects(*actor)},cst_attachment::held(*actor),cst_attachment::torch_on(*actor)).c_str()))')
 # 0.76.8: reconcile existing main-story roots only after their local
 # children completed, with the same positive-info/no-side-effect guard.
 quest_manager=root/"GametaskManager.cpp"

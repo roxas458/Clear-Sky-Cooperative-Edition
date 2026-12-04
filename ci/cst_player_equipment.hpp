@@ -157,6 +157,7 @@ struct Presentation {
     Attachments attachments;
     ActorState actor;
     std::string held="-";
+    bool torch_on=false;
 };
 inline bool valid_held(const std::string& value){
     return value=="-"||valid_section(value);
@@ -166,6 +167,11 @@ inline bool parse_presentation(const std::string& value,Presentation& output){
     Presentation next;
     const auto separator=value.find('~');
     auto visual=value.substr(0,separator);
+    const auto torch_pos=visual.find('%');
+    if(torch_pos!=std::string::npos){
+        if(visual.substr(torch_pos)!="%1")return false;
+        next.torch_on=true;visual.resize(torch_pos);
+    }
     const auto held_pos=visual.find('+');
     if(held_pos!=std::string::npos){
         next.held=visual.substr(held_pos+1);
@@ -197,9 +203,10 @@ inline std::string presentation(const std::string& mesh,const std::string& secti
     return result;
 }
 inline std::string actor_presentation(const std::string& mesh,const std::string& section,const ActorState& s,
-                                      const std::string& held="-"){
+                                      const std::string& held="-",bool torch_on=false){
     const auto visual=presentation(mesh,section);
-    const std::string active=valid_held(held)&&held!="-"?"+"+held:std::string{};
+    const std::string active=(valid_held(held)&&held!="-"?"+"+held:std::string{})+
+        (torch_on?"%1":"");
     if(!valid_state(s)){
         if(visual.size()+active.size()<=160)return visual+active;
         const auto model=presentation(mesh,"-");
@@ -216,6 +223,8 @@ inline std::string actor_presentation(const std::string& mesh,const std::string&
     auto finish=[&](const std::string& base){
         auto out=base+suffix;
         if(out.size()+look.size()+effects.size()<=160)return out+look+effects;
+        // Prefer the observed view direction for a visible active light.
+        if(torch_on&&!look.empty()&&out.size()+look.size()<=160)return out+look;
         if(out.size()+effects.size()<=160&&!effects.empty())return out+effects;
         if(out.size()+look.size()<=160)return out+look;
         return out;

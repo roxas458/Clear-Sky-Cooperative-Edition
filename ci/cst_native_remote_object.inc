@@ -3,6 +3,7 @@
 #include "Inventory.h"
 #include "inventory_item.h"
 #include "HudItem.h"
+#include "Torch.h"
 #include "cst_native_player_lifetime.hpp"
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
@@ -28,6 +29,11 @@ inline std::string held(const CActor& actor){
     const auto section=object.cNameSect();
     if(!section.c_str()||!cst_equipment::valid_held(section.c_str()))return "-";
     return section.c_str();
+}
+inline bool torch_on(const CActor& actor){
+    if(!actor.g_Alive())return false;
+    const auto* torch=smart_cast<CTorch*>(actor.inventory().ItemFromSlot(TORCH_SLOT));
+    return torch&&torch->H_Parent()==&actor&&!torch->getDestroy()&&torch->torch_active();
 }
 inline std::string observe(const CActor& actor){
     if(!actor.g_Alive())return "-";
@@ -67,6 +73,46 @@ class CstRemotePlayerObject final : public CGameObject {
     std::map<std::string,AttachmentVisual> attachments_;
     AttachmentVisual held_;
     std::string held_section_="-";
+    ref_light torch_light_;
+    bool torch_on_=false;
+    void clear_torch(){
+        if(torch_light_){
+            torch_light_->set_active(false);
+            torch_light_.destroy();
+        }
+        torch_on_=false;
+    }
+    void update_torch(bool on,const cst_equipment::Look& look,unsigned motion){
+        if(!on){clear_torch();return;}
+        if(!adopted_||getDestroy()||!GEnv.Render)return;
+        if(!torch_light_){
+            torch_light_=GEnv.Render->light_create();
+            if(!torch_light_)return;
+            // Local visual only: bounded, shadowless spotlight, no torch
+            // inventory entity, effects or remote lighting parameters.
+            torch_light_->set_type(IRender_Light::SPOT);
+            torch_light_->set_shadow(false);
+            Fcolor color;color.set(.9f,.88f,.75f,1.f);
+            torch_light_->set_color(color);
+            torch_light_->set_range(18.f);
+            torch_light_->set_cone(deg2rad(45.f));
+        }
+        Fvector position=Position();
+        position.y+=motion==4?.95f:1.5f;
+        Fvector dir=XFORM().k,right=XFORM().i;
+        if(look.present&&cst_equipment::valid_look(look)){
+            constexpr float rad=.00174532925199f;
+            const float yaw=float(look.yaw)*rad;
+            const float pitch=(float(look.pitch)-900.f)*rad;
+            const float cp=std::cos(pitch);
+            dir.set(std::sin(yaw)*cp,std::sin(pitch),std::cos(yaw)*cp);
+            right.set(std::cos(yaw),0.f,-std::sin(yaw));
+        }
+        torch_light_->set_position(position);
+        torch_light_->set_rotation(dir,right);
+        torch_light_->set_active(true);
+        torch_on_=true;
+    }
     void clear_held(){
         release_attachment(held_);held_section_="-";
     }
@@ -161,7 +207,7 @@ class CstRemotePlayerObject final : public CGameObject {
 public:
     ~CstRemotePlayerObject() override {
         remove_recognition();
-        clear_attachment();
+        clear_torch();clear_attachment();
         xr_delete(body_query_);
         // CObjectList::Destroy unregisters before deleting the instance.
         if(reservation_ticket_&&g_pGameLevel==reservation_level_&&
@@ -265,7 +311,7 @@ public:
         name=peer_name_;faction=peer_faction_;return true;
     }
     void retire_presentation(){
-        remove_recognition();interaction_fresh_.clear();setVisible(false);
+        clear_torch();remove_recognition();interaction_fresh_.clear();setVisible(false);
     }
     bool body_pose(Fvector& feet,unsigned& motion)const{
         if(!initialized_||!adopted_||!body_query_||!getVisible()||getDestroy()||!interaction_fresh_.current())return false;
@@ -343,6 +389,7 @@ public:
             update_attachment(observed.attachments);
             update_held(observed.held);
         }else clear_attachment();
+        update_torch(p.alive&&observed.torch_on,observed.actor.look,p.motion);
         // A prepared object is not yet a registered world participant.
         // Publication occurs only after successful object-list adoption.
         if(adopted_){
@@ -355,7 +402,7 @@ public:
     }
     void net_Destroy() override {
         remove_recognition();
-        clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();motion_filter_.clear();
+        clear_torch();clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();motion_filter_.clear();
         interaction_fresh_.clear();peer_name_.clear();peer_faction_.clear();
         xr_delete(body_query_);body_stance_=~0u;
         if(spatial_registered_){SpatialBase::spatial_unregister();spatial_registered_=false;}

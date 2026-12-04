@@ -114,5 +114,13 @@ int main(){
     const auto held_bounded=actor_presentation(long_mesh,"torch,detector,pda",actor,std::string(80,'a'));
     assert(held_bounded.size()<=160&&parse_presentation(held_bounded,state)&&state.held==std::string(80,'a')&&state.actor.present);
     assert(parse_presentation(actor_presentation(extra,"-",ActorState{},"item_example"),state)&&state.held=="item_example");
-    std::cout<<"PASS appearance, active item, multi-attachment visuals and native condition observations\n";
+    assert(parse_presentation(actor_presentation(extra,"torch",actor,"item_example",true),state)&&state.torch_on&&state.held=="item_example");
+    assert(parse_presentation(actor_presentation(extra,"torch",actor,"item_example",false),state)&&!state.torch_on);
+    assert(parse_presentation(actor_presentation(extra,"-",ActorState{},"-",true),state)&&state.torch_on);
+    assert(parse_presentation(combined,state)&&!state.torch_on);
+    assert(!valid_presentation("-%0")&&!valid_presentation("-%")&&!valid_presentation("-%1%1"));
+    assert(!valid_presentation("-%1+item")&&!valid_presentation("-%2"));
+    const auto light_bounded=actor_presentation(long_mesh,"torch,detector,pda",actor,std::string(80,'a'),true);
+    assert(light_bounded.size()<=160&&parse_presentation(light_bounded,state)&&state.torch_on&&state.actor.present&&state.held==std::string(80,'a'));
+    std::cout<<"PASS appearance, active item, multi-attachment visuals, torch and native condition observations\n";
 }
