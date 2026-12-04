@@ -158,7 +158,7 @@ void CUIMMShniaga::CstPanelRefresh(){
         break;}
     case CstPageId::JoinSettings:details={"WORLD SYNCHRONIZATION","NPC/world sync is automatic.","Replication is experimental.","Use disposable profiles.","No manual activation required."};break;
     case CstPageId::StopLocal:details={"STOP LOCAL SERVER","Only this installation.","All players must leave.","No force termination.","Saved campaign stays on disk."};break;
-    case CstPageId::Session:details={"ISOLATED GAME PROFILE",cst_runtime::controller().status(),::cst_boot_status(),"Save and leave the level first.","Server stays available."};break;
+    case CstPageId::Session:details={"ISOLATED GAME PROFILE",cst_runtime::controller().status(),::cst_boot_status(),"Save and leave the level first.","Server stops after all players leave."};break;
     case CstPageId::Deactivate:details={"DISCONNECT NETWORK","No level may be loaded.","Network cannot auto-reconnect.","Current save profile is retained.","Return to menu to change profile."};break;
     case CstPageId::ReturnSolo:details={"CONFIRM RETURN","The engine will restart.","Original profile restored.","No automatic save or server stop."};break;
     }
