@@ -113,11 +113,17 @@ struct Store {
     std::string submit(unsigned id,unsigned host,const std::string& scope,std::istream& in){
         if(!id||id!=host)return "ERR host_only";
         Census c;if(!read(in,c)||c.scope!=scope)return "ERR invalid_zone";
-        owner=id;census=std::move(c);at=Clock::now();++revision;
+        // Keep a discontinuity visible to readers even if they missed
+        // the interval between expiry and the next successful upload.
+        const auto now=Clock::now();
+        if(owner&&(owner!=id||census.scope!=c.scope||census.guid0!=c.guid0||
+           census.guid1!=c.guid1||census.vertices!=c.vertices||now<at||
+           now-at>std::chrono::seconds(5)))clear();
+        owner=id;census=std::move(c);at=now;++revision;
         return "OK ZONEPUT";
     }
     std::string view(unsigned host,Clock::time_point now=Clock::now()){
-        if(owner&&(owner!=host||now-at>std::chrono::seconds(5)))clear();
+        if(owner&&(owner!=host||now<at||now-at>std::chrono::seconds(5)))clear();
         std::ostringstream s;s<<"ZONE "<<revision<<' '<<owner;
         if(owner){s<<' ';write(s,census);}
         return s.str();
