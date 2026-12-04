@@ -81,6 +81,99 @@ edit(hook,'            // Confirmations distinguish host life transitions and re
             // Confirmations distinguish host life transitions and reject gaps.''')
 edit(hook,'+" guest-only keys "+std::to_string(npc_bindings.guest_only())',
     '+" model mismatch "+std::to_string(npc_bindings.model_mismatch())+" guest-only keys "+std::to_string(npc_bindings.guest_only())')
+# Specific-character metadata, independent of the display name and native
+# object identity. Use the existing native rank/reputation setters only for
+# already confirmed profiles; never live-reload a character XML or visual.
+for folder in (Path("src"),Path("engine"),root):
+    detail=folder/"cst_npc_detail.hpp"
+    edit(detail,'struct Detail {', '''struct Profile {
+    bool present=false;
+    std::string template_id="-",specific_id="-",icon="-",voice="-";
+    int rank=0,reputation=0,community=-1;
+};
+inline bool same_profile(const Profile& a,const Profile& b){
+    return a.present&&b.present&&a.template_id==b.template_id&&a.specific_id==b.specific_id&&
+        a.icon==b.icon&&a.voice==b.voice&&a.community==b.community;
+}
+inline bool equal_profile(const Profile& a,const Profile& b){
+    return a.present==b.present&&a.template_id==b.template_id&&a.specific_id==b.specific_id&&
+        a.icon==b.icon&&a.voice==b.voice&&a.rank==b.rank&&a.reputation==b.reputation&&a.community==b.community;
+}
+struct Detail {''')
+    edit(detail,'    std::string display_name={};','    std::string display_name={};\n    Profile profile={};')
+    edit(detail,'inline bool valid(const Detail& d) {', '''inline bool profile_ok(const Profile& p){
+    if(!p.present)return true;
+    return token(p.template_id)&&p.template_id!="-"&&token(p.specific_id)&&p.specific_id!="-"&&
+        !p.icon.empty()&&!p.voice.empty()&&display_name_ok(p.icon)&&display_name_ok(p.voice)&&
+        p.rank>=0&&p.rank<=1000000&&p.reputation>=-1000000&&p.reputation<=1000000&&
+        p.community>=0&&p.community<=255;
+}
+inline bool valid(const Detail& d) {''')
+    edit(detail,'return display_name_ok(d.display_name)&&','return profile_ok(d.profile)&&(!d.profile.present||(d.present&&d.extended))&&display_name_ok(d.display_name)&&')
+    edit(detail,'''        if(!in.eof()){
+            std::string field,hex;
+            if(!(in>>field>>hex)||field!="N"||!display_name_decode(hex,d.display_name))return false;
+        }''','''        if(!in.eof()){
+            std::string field,hex;
+            if(!(in>>field))return false;
+            if(field=="N"){
+                if(!(in>>hex)||!display_name_decode(hex,d.display_name))return false;
+                in>>std::ws;
+                if(!in.eof()){if(!(in>>field))return false;}else field.clear();
+            }
+            if(!field.empty()){
+                auto& p=d.profile;std::string icon,voice;
+                if(field!="P"||!(in>>p.template_id>>p.specific_id>>icon>>voice>>p.rank>>p.reputation>>p.community)||
+                   !display_name_decode(icon,p.icon)||!display_name_decode(voice,p.voice))return false;
+                p.present=true;
+            }
+        }''')
+    edit(detail,'out<<" N "<<display_name_hex(d.display_name);','''out<<" N "<<display_name_hex(d.display_name);
+    if(d.present&&d.extended&&d.profile.present){
+        const auto& p=d.profile;
+        out<<" P "<<p.template_id<<' '<<p.specific_id<<' '<<display_name_hex(p.icon)<<' '<<display_name_hex(p.voice)
+           <<' '<<p.rank<<' '<<p.reputation<<' '<<p.community;
+    }''')
+    edit(detail,'a.display_name==b.display_name;','a.display_name==b.display_name&&equal_profile(a.profile,b.profile);')
+edit(root/"InventoryOwner.h",'    void cst_set_game_name(LPCSTR name){m_game_name=name;}',
+    '''    void cst_set_game_name(LPCSTR name){m_game_name=name;}
+    shared_str cst_specific_id() const {return CharacterInfo().m_SpecificCharacterId;}
+    bool cst_apply_rank_reputation(int rank,int reputation);''')
+with (root/"InventoryOwner.cpp").open("a",encoding="utf-8") as f:
+    f.write('''
+bool CInventoryOwner::cst_apply_rank_reputation(int rank,int reputation){
+    if(!IsGameTypeSingle()||!ai().get_alife()||IsTalking()||IsTrading())return false;
+    auto* entity=smart_cast<CEntityAlive*>(this);
+    if(!entity||!entity->g_Alive())return false;
+    auto* native=ai().alife().objects().object(entity->ID(),true);
+    if(!native||!smart_cast<CSE_ALifeTraderAbstract*>(native))return false;
+    if(rank<0||rank>1000000||reputation<-1000000||reputation>1000000)return false;
+    if(Rank()!=rank)SetRank(rank);
+    if(Reputation()!=reputation)SetReputation(reputation);
+    return Rank()==rank&&Reputation()==reputation;
+}
+''')
+edit(hook,'                if(name&&cst_detail::display_name_ok(name))d.display_name=name;', '''                if(name&&cst_detail::display_name_ok(name))d.display_name=name;
+                cst_detail::Profile profile;
+                const auto templ=owner->CharacterInfo().Profile(),specific=owner->cst_specific_id();
+                const char* icon=owner->IconName();
+                const char* voice=owner->SpecificCharacter().sound_voice_prefix();
+                profile.present=true;
+                profile.template_id=templ.c_str()?templ.c_str():"-";
+                profile.specific_id=specific.c_str()?specific.c_str():"-";
+                profile.icon=icon&&*icon?icon:"-";profile.voice=voice&&*voice?voice:"-";
+                profile.rank=owner->Rank();profile.reputation=owner->Reputation();profile.community=owner->Community();
+                if(cst_detail::profile_ok(profile))d.profile=std::move(profile);''')
+edit(hook,'            // Confirmations distinguish host life transitions and reject gaps.',
+    '''            if(host.kind=="npc"&&host.alive&&confirmed.profile_confirmed.count(match.host_id)&&
+               cst_detail::same_profile(here.detail.profile,host.detail.profile)&&
+               (here.detail.profile.rank!=host.detail.profile.rank||here.detail.profile.reputation!=host.detail.profile.reputation)){
+                if(auto* owner=smart_cast<CInventoryOwner*>(npc))
+                    owner->cst_apply_rank_reputation(host.detail.profile.rank,host.detail.profile.reputation);
+            }
+            // Confirmations distinguish host life transitions and reject gaps.''')
+edit(hook,'+" model mismatch "+std::to_string(npc_bindings.model_mismatch())',
+    '+" profile mismatch "+std::to_string(npc_bindings.profile_mismatch())+" model mismatch "+std::to_string(npc_bindings.model_mismatch())')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
