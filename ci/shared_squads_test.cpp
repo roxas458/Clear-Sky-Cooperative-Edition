@@ -60,6 +60,8 @@ int main(){
     assert(territories.territory_page(1,2,0,32).find("marsh base single_team 1 1 1:1")!=std::string::npos);
     territories.ingest(1,"marsh",12,34,false,{npc,twin},t);
     assert(territories.territory_page(1,3,0,32)=="ERR territory_uncertain");
+    assert(territories.territory_sample(1,3,0,32)=="TERRITORYSAMPLE 1 1 3 sampled 0 1 1 | marsh base 2 2 1:1 2:1");
+    assert(territories.territory_history(1,0,32)=="TERRITORYEVENTS 1 1 0 0 0");
     territories.ingest(1,"marsh",12,34,true,{npc,twin},t);
     territories.ingest(1,"marsh",12,34,true,{npc,twin},t);
     assert(territories.territory_page(1,5,0,32).find("marsh base multiple_teams 2 2 1:1 2:1")!=std::string::npos);
