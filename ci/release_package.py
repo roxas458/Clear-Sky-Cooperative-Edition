@@ -8,13 +8,13 @@ import struct
 import zipfile
 from pathlib import Path
 
-VERSION = "0.74.1"
+VERSION = "0.74.2"
 REQUIRED = (
     "gamedata/textures/cst/menu_fill.dds",
     "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
     "bin/cst_launcher.exe", "bin/cst_coop_menu.exe", "CST_README.txt",
-    "CST_0.74.1_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
+    "CST_0.74.2_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
     "VERIFY_CST.ps1", "ALPHA_MILESTONE.md", "SHARED_WORLD_GUIDE.md", "ARCHITECTURE_032.md", "DEDICATED_WORLD_033.md", "cst_world_probe.py", "NATIVE_COOPERATIVE_034.md", "UNIFIED_ALIFE_035.md", "COOPERATIVE_CAMPAIGN_036.md", "SHARED_SAVES_037.md", "COOPERATIVE_MENU_038.md", "SERVER_BROWSER_039.md", "LARGE_SCALE_040.md", "cst_scale_benchmark.py", "SERVER_ADMIN_041.md", "cst_access_setup.py", "cst_admin_console.py", "ARCHITECTURE_STABILIZATION_042.md", "BUILD_STABILIZATION_0421.md", "NATIVE_REPLICATION_043.md", "WORLD_AUTHORITY_044.md", "NPC_LIFECYCLE_045.md", "CAMPAIGN_SYNCHRONIZATION_046.md", "CHARACTER_PERSISTENCE_047.md", "MULTIPLAYER_EXPANSION_048.md", "BETA_STABILIZATION_049.md", "COOPERATIVE_BETA_050.md", "NATIVE_MENU_UX_051.md", "NATIVE_SERVER_BROWSER_052.md", "COOPERATIVE_LOBBY_053.md", "NEXT_GENERATION_060.md", "SESSION_STABILIZATION_061.md", "SEAMLESS_SESSION_0610.md", "NATIVE_ACTOR_LIFECYCLE_062.md", "NATIVE_NPC_INTEGRATION_063.md", "SHARED_ALIFE_064.md", "WORLD_CONVERGENCE_0641.md", "NATIVE_ENTITY_REPLICATION_0642.md", "AI_AUTHORITY_0643.md", "SHARED_COMBAT_0644.md", "SHARED_SQUADS_0645.md", "SHARED_ENVIRONMENT_0646.md", "SHARED_OBJECTS_0647.md", "WORLD_PERSISTENCE_0648.md", "verify_beta_zip.py", "replication_lab_wire_test.py",
 )
 MANIFEST = "CST_MANIFEST.json"
