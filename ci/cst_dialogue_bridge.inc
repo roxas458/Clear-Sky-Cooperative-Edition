@@ -1,0 +1,42 @@
+// Ephemeral mailbox, protected by bridge data mutex.
+struct CstDialogueMailbox {
+    cst_dialogue::Sample local;
+    cst_dialogue::View remote;
+    Clock::time_point sampled{},received{},next{};
+    unsigned self=0,host=0;
+    bool enabled=false;
+    std::uint64_t generation=0;
+    void reset(){const auto n=generation+1;*this={};generation=n;}
+} cst_dialogue_box;
+bool cst_dialogue_exchange(Sock fd){
+    cst_dialogue::Sample sample;
+    unsigned self=0,host=0;
+    std::uint64_t generation=0;
+    bool fresh=false;
+    {
+        std::lock_guard<std::mutex> l(data);
+        const auto now=Clock::now();
+        if(!cst_dialogue_box.enabled||!current_self||!current_host)return true;
+        if(cst_dialogue_box.self!=current_self||cst_dialogue_box.host!=current_host){
+            cst_dialogue_box.remote={};cst_dialogue_box.received={};cst_dialogue_box.next={};
+            cst_dialogue_box.self=current_self;cst_dialogue_box.host=current_host;
+        }
+        if(now<cst_dialogue_box.next)return true;
+        cst_dialogue_box.next=now+std::chrono::milliseconds(1200);
+        self=current_self;host=current_host;generation=cst_dialogue_box.generation;
+        sample=cst_dialogue_box.local;fresh=now-cst_dialogue_box.sampled<cst_dialogue::lease;
+    }
+    std::string reply;
+    if(self==host&&fresh){
+        if(!exchange(fd,"DIALOGUE "+cst_dialogue::fields(sample),reply))return false;
+        if(reply!="OK DIALOGUE")return true;
+    }
+    if(!exchange(fd,"DIALOGUEREAD",reply))return false;
+    cst_dialogue::View view;
+    std::lock_guard<std::mutex> l(data);
+    if(generation==cst_dialogue_box.generation&&self==current_self&&host==current_host&&cst_dialogue_box.enabled){
+        cst_dialogue_box.remote=cst_dialogue::decode(reply,view)&&(!view.host||view.host==host)?view:cst_dialogue::View{};
+        cst_dialogue_box.received=Clock::now();
+    }
+    return true;
+}
