@@ -1487,6 +1487,53 @@ edit(hook,'        if(!cst_native_inventory::valid(scan))return;',
             scan.active=active_id;scan.outfit=outfit_id;
         }
         if(!cst_native_inventory::valid(scan))return;''')
+# Per-participant durable observations. Restrict archive read/write to a
+# named campaign with an authenticated connection; names alone are not IDs.
+copyfile("ci/cst_character_archive.hpp","src/cst_character_archive.hpp")
+edit("src/server.cpp",'#include "cst_player_equipment.hpp"',
+    '#include "cst_player_equipment.hpp"\n#include "cst_character_archive.hpp"')
+edit("src/server.cpp",'    cst_actor_registry::Registry actor_registry;',
+    '    cst_actor_registry::Registry actor_registry;\n    cst_character_archive::Archive<cst_persist::Disk> characters;')
+edit("src/cst_actor_registry.hpp",'    std::string state_view(unsigned requester,unsigned target,Clock::time_point now=Clock::now())const{',
+    '''    const cst_native_inventory::Record* inventory_record(unsigned connection,Clock::time_point now=Clock::now())const{
+        const auto* actor=current(connection,now);
+        return actor&&actor->alive?inventory_.current(connection,actor->binding,now):nullptr;
+    }
+    std::string state_view(unsigned requester,unsigned target,Clock::time_point now=Clock::now())const{''')
+edit("src/server.cpp",'    if(op=="NATIVEINVPUT")return world.actor_registry.inventory_submit(id,in);',
+    '''    if(op=="CHARACTERREAD"&&end(in)){
+        if(!world.campaign.enabled()||!world.disk.enabled||!world.players.count(id)||
+           !cst_access.authenticated(id,world.players.at(id).name))return "ERR character_archive_auth";
+        try{
+            return world.characters.view(world.disk,world.campaign.meta(),world.campaign.player(id),
+                world.checkpoint.revision);
+        }catch(...){return "ERR character_archive_corrupt";}
+    }
+    if(op=="NATIVEINVPUT"){
+        auto reply=world.actor_registry.inventory_submit(id,in);
+        if(reply!="OK NATIVEINV"||!world.campaign.enabled()||!world.disk.enabled||
+           world.disk.fault||world.checkpoint.published.empty()||!world.checkpoint.revision||
+           !world.players.count(id))return reply;
+        const auto& player=world.players.at(id);
+        if(!cst_access.authenticated(id,player.name))return reply;
+        const auto now=cst_actor_registry::Clock::now();
+        const auto* actor=world.actor_registry.current(id,now);
+        const auto* inventory=world.actor_registry.inventory_record(id,now);
+        if(!actor||!inventory||!actor->alive||!actor->participant||
+           actor->participant!=world.campaign.player(id)||actor->map!=player.level)return reply;
+        cst_character_archive::Record record;
+        record.campaign=world.campaign.meta().campaign;
+        record.name=cst_catalog::canonical(player.name);record.participant=actor->participant;
+        record.checkpoint=world.checkpoint.revision;
+        record.x=player.x;record.y=player.y;record.z=player.z;
+        record.presentation=actor->appearance;record.inventory=inventory->snapshot;
+        if(!cst_character_archive::valid(record))return reply;
+        try{
+            const auto saved=world.characters.capture(world.disk,world.campaign.meta(),std::move(record));
+            if(saved.rfind("ERR ",0)==0)return saved;
+        }catch(...){return "ERR character_archive_corrupt";}
+        return reply;
+    }''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
