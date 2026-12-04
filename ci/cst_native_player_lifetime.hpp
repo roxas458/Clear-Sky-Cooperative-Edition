@@ -108,6 +108,7 @@ struct Nearby {Presence presence;float distance=0;};
 class Recognition {
     std::map<unsigned,Presence> rows_;
 public:
+    void clear(){rows_.clear();}
     void remove(unsigned id,std::uint64_t ticket){
         auto it=rows_.find(id);
         if(it!=rows_.end()&&ticket&&it->second.handle.ticket==ticket)rows_.erase(it);
@@ -144,6 +145,28 @@ public:
     }
 };
 inline Recognition recognition;
+// Retry budget belongs to an exact peer identity, not a recycled connection.
+class RetryBook {
+    using Clock=std::chrono::steady_clock;
+    struct Attempt {Peer peer;Clock::time_point at;};
+    std::map<unsigned,Attempt> attempts_;
+public:
+    void clear(){attempts_.clear();}
+    bool allow(const Peer& p,Clock::time_point now){
+        if(!valid(p))return false;
+        const auto it=attempts_.find(p.connection);
+        if(it!=attempts_.end()&&same(it->second.peer,p)&&
+            (now<it->second.at||now-it->second.at<std::chrono::seconds(1)))return false;
+        attempts_[p.connection]={p,now};return true;
+    }
+    void prune(const std::vector<Peer>& desired){
+        for(auto it=attempts_.begin();it!=attempts_.end();){
+            if(std::none_of(desired.begin(),desired.end(),[&](const Peer& p){
+                return same(p,it->second.peer);
+            }))it=attempts_.erase(it);else ++it;
+        }
+    }
+};
 struct Entry {
     Peer peer;
     Handle handle;
