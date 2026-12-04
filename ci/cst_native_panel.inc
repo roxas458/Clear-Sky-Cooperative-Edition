@@ -124,7 +124,7 @@ void CUIMMShniaga::CstPanelRefresh(){
     case CstPageId::Home:details={"COOPERATIVE CAMPAIGN","Create a private server","or join a saved address.","Original campaign preserved.","Up to four players.","Experimental world sync."};break;
     case CstPageId::Create:details={"NEW CAMPAIGN","Campaign: "+m_cst_campaign,"Host: "+m_cst_name,"Address: "+m_cst_ip,"Slots: "+std::to_string(m_cst_slots),"New host starts the story."};break;
     case CstPageId::Continue:details={"SAVED CAMPAIGN","Campaign: "+m_cst_campaign,"Address: "+m_cst_ip,"Select a saved campaign.","Shared checkpoint loads if available.","The original saves stay separate."};break;
-    case CstPageId::Join:details={"DIRECT CONNECTION","Address: "+m_cst_ip,"Player: "+m_cst_guest_name,m_cst_native_npc?"NPC sync: experimental ON":"NPC sync: OFF","Use advanced settings to change.","Join an idle or active campaign."};break;
+    case CstPageId::Join:details={"DIRECT CONNECTION","Address: "+m_cst_ip,"Player: "+m_cst_guest_name,"NPC/world sync: automatic","Native replication enabled on join.","Join an idle or active campaign."};break;
     case CstPageId::Campaigns:details={"CAMPAIGN LIBRARY","Local named campaigns","Select a campaign to continue.","No save is loaded automatically."};break;
     case CstPageId::Servers:case CstPageId::ServerDetails:{
         std::string ip=m_cst_detail;
@@ -150,7 +150,7 @@ void CUIMMShniaga::CstPanelRefresh(){
             v.self&&v.self==v.host?"You are the host":"Guest session",
             cst_lobby_message(m_cst_room_message)};
         break;}
-    case CstPageId::JoinSettings:details={"WORLD SYNCHRONIZATION","NPC sync is experimental.","Entities mode is opt-in.","Use disposable profiles.","OFF disables these corrections."};break;
+    case CstPageId::JoinSettings:details={"WORLD SYNCHRONIZATION","NPC/world sync is automatic.","Replication is experimental.","Use disposable profiles.","No manual activation required."};break;
     case CstPageId::StopLocal:details={"STOP LOCAL SERVER","Only this installation.","All players must leave.","No force termination.","Saved campaign stays on disk."};break;
     case CstPageId::Session:details={"ISOLATED GAME PROFILE",cst_runtime::controller().status(),::cst_boot_status(),"Save and leave the level first.","Server stays available."};break;
     case CstPageId::Deactivate:details={"DISCONNECT NETWORK","No level may be loaded.","Network cannot auto-reconnect.","Current save profile is retained.","Return to menu to change profile."};break;
