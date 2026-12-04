@@ -2316,6 +2316,8 @@ edit(manager,'    CStalkerAnimationPair m_script;',
     std::string m_cst_rest_name;
     u64 m_cst_rest_epoch=0;
     u32 m_cst_rest_until=0;
+    mutable u32 m_cst_rest_sample_log_at=0;
+    u32 m_cst_rest_grant_log_at=0;
     bool m_cst_rest_playing=false;\n    unsigned m_cst_rest_phase=1000;\n    bool m_cst_rest_phase_pending=false;
     bool cst_rest_play();
     void cst_rest_reset();''')

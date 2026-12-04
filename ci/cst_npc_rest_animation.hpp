@@ -92,6 +92,14 @@ inline bool specific_rest(const std::string& clip){
         has_part(clip,"rest")||has_part(clip,"campfire")||
         activity(clip)!=Activity::None;
 }
+// NoMix is a blending choice, not root motion. A specifically identified
+// stationary loop can play without blending. Never grant FX/root movers
+// or broaden the allowlist to arbitrary named actions.
+inline bool definition_allowed(const std::string& clip,bool once,bool fx,bool root,bool no_mix){
+    if(fx||root)return false;
+    if(no_mix&&(once||!specific_rest(clip)))return false;
+    return once?transition_allowed(clip):(allowed(clip)&&!transition_allowed(clip));
+}
 inline constexpr unsigned unknown_phase=1000;
 inline bool phase_valid(unsigned phase){return phase<=unknown_phase;}
 inline unsigned sample_phase(float current,float total,bool once){

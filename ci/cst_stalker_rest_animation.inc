@@ -4,10 +4,9 @@
 #include "xrCore/Animation/Motion.hpp"
 namespace {
 bool cst_rest_definition(const std::string& name,const CMotionDef* def){
-    if(!def||(def->flags&(esmFX|esmRootMover|esmNoMix)))return false;
-    const bool once=(def->flags&esmStopAtEnd)!=0;
-    return once?cst_rest_animation::transition_allowed(name):
-        (cst_rest_animation::allowed(name)&&!cst_rest_animation::transition_allowed(name));
+    return def&&cst_rest_animation::definition_allowed(name,
+        (def->flags&esmStopAtEnd)!=0,(def->flags&esmFX)!=0,
+        (def->flags&esmRootMover)!=0,(def->flags&esmNoMix)!=0);
 }
 // Validate the pointer against the live partition list before dereferencing it.
 const CBlend* cst_live_rest_blend(IKinematicsAnimated& model,const CStalkerAnimationPair& pair){
@@ -23,13 +22,27 @@ const CBlend* cst_live_rest_blend(IKinematicsAnimated& model,const CStalkerAnima
 }
 std::string CStalkerAnimationManager::cst_rest_sample(unsigned& phase) const{
     phase=cst_rest_animation::unknown_phase;
-    if(!m_skeleton_animated||!object().g_Alive()||object().animation_movement_controlled())return {};
+    const auto log_sample=[&](const char* reason,const char* clip,unsigned flags){
+        const auto now=Device.dwTimeGlobal;
+        if(m_cst_rest_sample_log_at&&now-m_cst_rest_sample_log_at<8000)return;
+        m_cst_rest_sample_log_at=now;
+        Msg("[CST NPC rest sample] native=%u name=%s clip=%s flags=%u script=%u result=%s",
+            object().ID(),object().cName().c_str(),clip,flags,
+            m_script_animations.empty()?0u:1u,reason);
+    };
+    if(!m_skeleton_animated||!object().g_Alive())return {};
+    if(object().animation_movement_controlled()){
+        log_sample("root_controller","-",0);return {};
+    }
     const CStalkerAnimationPair* pair=nullptr;
     if(!m_script_animations.empty()&&!m_script_animations.front().use_movement_controller())pair=&m_script;
     else if(m_script_animations.empty())pair=&m_global;
-    if(!pair)return {};
+    if(!pair){log_sample("script_movement","-",0);return {};}
     const auto* blend=cst_live_rest_blend(*m_skeleton_animated,*pair);
-    if(!blend)return {};
+    if(!blend){
+        if(!m_script_animations.empty()||pair->animation())log_sample("no_live_blend","-",0);
+        return {};
+    }
     const auto motion=pair->animation();
     // LL_MotionDefName_dbg is DEBUG-only. Use the public motion map in all builds.
     if(motion.slot>=m_skeleton_animated->LL_MotionsSlotCount())return {};
@@ -41,24 +54,39 @@ std::string CStalkerAnimationManager::cst_rest_sample(unsigned& phase) const{
         const char* name=row.first.c_str();
         if(!name)continue;
         std::string value(name);
-        if(!cst_rest_animation::clip_allowed(value)||
-           m_skeleton_animated->ID_Cycle_Safe(name)!=motion)continue;
+        if(m_skeleton_animated->ID_Cycle_Safe(name)!=motion)continue;
         const auto* def=m_skeleton_animated->LL_GetMotionDef(motion);
-        if(!cst_rest_definition(value,def))continue;
+        if(!cst_rest_definition(value,def)){
+            log_sample("definition_rejected",name,def?unsigned(def->flags):0u);
+            continue;
+        }
         phase=cst_rest_animation::sample_phase(blend->timeCurrent,blend->timeTotal,
             (def->flags&esmStopAtEnd)!=0);
         if(cst_rest_animation::transition_allowed(value)&&phase==cst_rest_animation::unknown_phase)return {};
+        if(cst_rest_animation::specific_rest(value))
+            log_sample("observed",name,unsigned(def->flags));
         return value;
     }
     return {};
 }
 bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned phase){
-    if(!m_skeleton_animated||!object().cst_can_follow()||
-       !m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier||
-       !cst_rest_animation::clip_allowed(name)||!cst_rest_animation::phase_valid(phase))return false;
+    const auto reject=[&](const char* reason){
+        const auto now=Device.dwTimeGlobal;
+        if(!m_cst_rest_grant_log_at||now-m_cst_rest_grant_log_at>=8000){
+            m_cst_rest_grant_log_at=now;
+            Msg("[CST NPC rest receive] native=%u name=%s clip=%s result=%s",
+                object().ID(),object().cName().c_str(),name.c_str(),reason);
+        }
+        return false;
+    };
+    if(!m_skeleton_animated||!object().cst_can_follow())return reject("native_guard");
+    if(!m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier)
+        return reject("local_animation_owner");
+    if(!cst_rest_animation::clip_allowed(name)||!cst_rest_animation::phase_valid(phase))return reject("invalid_clip");
     const auto motion=m_skeleton_animated->ID_Cycle_Safe(name.c_str());
-    if(!motion||!cst_rest_definition(name,m_skeleton_animated->LL_GetMotionDef(motion)))return false;
-    if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return false;
+    if(!motion)return reject("missing_local_motion");
+    if(!cst_rest_definition(name,m_skeleton_animated->LL_GetMotionDef(motion)))return reject("definition_rejected");
+    if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return reject("moving");
     if(cst_rest_animation::transition_allowed(name)&&phase==cst_rest_animation::unknown_phase)return false;
     if(m_cst_rest_name!=name)
         Msg("[CST NPC activity] native id=%u clip=%s phase=%u",object().ID(),name.c_str(),phase);
@@ -101,13 +129,24 @@ bool CStalkerAnimationManager::cst_rest_play(){
                 first=true;
             }
             m_cst_rest_pair.animation(motion);
+            const bool mix=(def->flags&esmNoMix)==0;
 #ifdef USE_HEAD_BONE_PART_FAKE
-            m_cst_rest_pair.play(m_skeleton_animated,nullptr,false,false,false,m_script_bone_part_mask,true);
+            m_cst_rest_pair.play(m_skeleton_animated,nullptr,false,false,false,m_script_bone_part_mask,mix);
             head().animation(assign_head_animation());
             head().play(m_skeleton_animated,head_play_callback,false,false);
 #else
-            m_cst_rest_pair.play(m_skeleton_animated,nullptr,false,false,false,true);
+            m_cst_rest_pair.play(m_skeleton_animated,nullptr,false,false,false,mix);
 #endif
+            if(!cst_live_rest_blend(*m_skeleton_animated,m_cst_rest_pair)){
+                const auto now=Device.dwTimeGlobal;
+                if(!m_cst_rest_grant_log_at||now-m_cst_rest_grant_log_at>=8000){
+                    m_cst_rest_grant_log_at=now;
+                    Msg("[CST NPC rest receive] native=%u name=%s clip=%s result=no_playback",
+                        object().ID(),object().cName().c_str(),m_cst_rest_name.c_str());
+                }
+                global().reset();head().reset();torso().reset();legs().reset();
+                cst_rest_reset();return false;
+            }
             if(first||m_cst_rest_phase_pending){
                 const bool once=(def->flags&esmStopAtEnd)!=0;
                 for(u16 part=0;part<MAX_PARTS;++part)

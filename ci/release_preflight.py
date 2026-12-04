@@ -236,6 +236,10 @@ if "--generated" in sys.argv:
     assert "LL_MotionsSlot(" in animation and "slot.motion_map()" in animation
     assert "->LL_MotionDefName_dbg(" not in animation
     assert "cst_rest_animation::correction" in animation and "m_cst_rest_phase_pending=false" in animation
+    assert "cst_rest_animation::definition_allowed" in animation
+    assert "const bool mix=(def->flags&esmNoMix)==0;" in animation
+    assert "[CST NPC rest sample]" in animation and "[CST NPC rest receive]" in animation
+    assert "result=no_playback" in animation
     assert "cst_live_rest_blend" in animation
     # The same pure helper may be included via both src and engine paths.
     for name in ("cst_npc_rest_animation.hpp", "cst_npc_props.hpp", "cst_npc_audio.hpp"):

@@ -456,5 +456,14 @@ int main(){
     assert(walking.stationary.empty()&&!walking.plan(7)->animation);
     ah.detail.speed=0;ah.detail.rest_cycle="norm_idle_0";
     assert(frame(5).stationary.empty()&&frame(6).stationary.empty());
+    // NoMix is permitted for stationary specific loops only.
+    using cst_rest_animation::definition_allowed;
+    assert(definition_allowed("sit_idle_0",false,false,false,true));
+    assert(!definition_allowed("sit_idle_0",false,false,true,true));
+    assert(!definition_allowed("sit_idle_0",false,true,false,true));
+    assert(!definition_allowed("norm_idle_0",false,false,false,true));
+    assert(!definition_allowed("sit_begin_0",true,false,false,true));
+    assert(definition_allowed("sit_begin_0",true,false,false,false));
+    assert(!definition_allowed("norm_walk_fwd_0",false,false,false,true));
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }
