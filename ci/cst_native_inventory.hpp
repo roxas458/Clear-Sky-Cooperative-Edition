@@ -47,29 +47,77 @@ inline void write(std::ostream& out,const Snapshot& s){
         <<' '<<row.second.place<<' '<<row.second.slot;
     if(s.equipment_observed)out<<" E "<<s.active<<' '<<s.outfit;
 }
+// Reject signed, overflowing or non-canonical numeric fields before narrowing.
+template<class UInt> inline bool number(std::istream& in,UInt& value,uint64_t cap){
+    std::string word;
+    if(!(in>>word)||word.empty()||word.size()>20||
+       (word.size()>1&&word.front()=='0'))return false;
+    uint64_t n=0;
+    for(char c:word){
+        if(c<'0'||c>'9')return false;
+        const unsigned digit=static_cast<unsigned>(c-'0');
+        if(digit>cap||n>(cap-digit)/10)return false;
+        n=n*10+digit;
+    }
+    value=static_cast<UInt>(n);return true;
+}
 inline bool read(std::istream& in,Snapshot& output){
     Snapshot s;unsigned complete,n;
-    if(!(in>>s.native>>s.incarnation>>s.map>>s.total>>complete>>n)||complete>1||n>limit)return false;
+    if(!number(in,s.native,65534)||!number(in,s.incarnation,9007199254740991ULL)||
+       !(in>>s.map)||!number(in,s.total,65535)||!number(in,complete,1)||!number(in,n,limit))return false;
     s.complete=complete!=0;
     for(unsigned i=0;i<n;++i){
         unsigned id;Item item;
-        if(!(in>>id>>item.section>>item.condition>>item.place>>item.slot)||
+        if(!number(in,id,65534)||!(in>>item.section)||!number(in,item.condition,1000)||
+            !number(in,item.place,65535)||!number(in,item.slot,65535)||
             !s.items.emplace(id,std::move(item)).second)return false;
     }
     in>>std::ws;
     if(!in.eof()){
         std::string tag;
-        if(!(in>>tag>>s.active>>s.outfit)||tag!="E")return false;
+        if(!(in>>tag)||tag!="E"||!number(in,s.active,65535)||!number(in,s.outfit,65535))return false;
         s.equipment_observed=true;
         in>>std::ws;
     }
     if(!in.eof()||!valid(s))return false;
     output=std::move(s);return true;
 }
+// Difference between two complete observations of the same actor.
+// Object IDs are only local to that actor's engine. A changed section at
+// a reused ID is not a continuous item identity. No transfer is inferred.
+struct Changes {
+    bool known=false,equipment_known=false,active_changed=false,outfit_changed=false;
+    unsigned added=0,removed=0,replaced=0,relocated=0,condition_changed=0;
+};
+inline Changes compare(const Snapshot& a,const Snapshot& b){
+    Changes c;
+    if(!a.complete||!b.complete||a.native!=b.native||a.incarnation!=b.incarnation||
+       a.map!=b.map||!valid(a)||!valid(b))return c;
+    c.known=true;
+    for(const auto& row:a.items){
+        const auto it=b.items.find(row.first);
+        if(it==b.items.end()){++c.removed;continue;}
+        if(row.second.section!=it->second.section){++c.replaced;continue;}
+        if(row.second.place!=it->second.place||row.second.slot!=it->second.slot)++c.relocated;
+        if(row.second.condition!=it->second.condition)++c.condition_changed;
+    }
+    for(const auto& row:b.items)if(!a.items.count(row.first))++c.added;
+    c.equipment_known=a.equipment_observed&&b.equipment_observed;
+    if(c.equipment_known){
+        auto changed=[&](unsigned before,unsigned after){
+            if(before!=after)return true;
+            if(before==65535)return false;
+            return a.items.at(before).section!=b.items.at(after).section;
+        };
+        c.active_changed=changed(a.active,b.active);c.outfit_changed=changed(a.outfit,b.outfit);
+    }
+    return c;
+}
 struct Record {
     uint64_t binding=0,revision=0;
     Snapshot snapshot;
     Clock::time_point at{};
+    Changes changes;
 };
 // All keys belong to a single connection and current actor incarnation.
 // These observations never grant ownership or cause native item creation.
@@ -88,7 +136,10 @@ public:
            old.equipment_observed==s.equipment_observed&&old.active==s.active&&old.outfit==s.outfit){
             row.at=now;return true;
         }
-        row={binding,next_++,s,now};return true;
+        if(next_==UINT64_MAX)return false;
+        const auto changes=row.binding==binding&&now>=row.at&&
+            now-row.at<=std::chrono::seconds(4)?compare(old,s):Changes{};
+        row={binding,next_++,s,now,changes};return true;
     }
     const Record* current(unsigned connection,uint64_t binding,Clock::time_point now)const{
         auto it=rows_.find(connection);
