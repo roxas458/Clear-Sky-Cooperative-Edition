@@ -51,7 +51,7 @@ private:
 public:
     void clear(){ready_=false;current_={};last_={};}
     const Transform& current()const{return current_;}
-    bool update(const Transform& target,Clock::time_point now=Clock::now()){
+    bool update(const Transform& target,Clock::time_point now=Clock::now(),bool exact_height=false){
         if(!valid_transform(target)||(ready_&&now<last_))return false;
         const float dx=target.x-current_.x,dy=target.y-current_.y,dz=target.z-current_.z;
         const float dt=ready_?std::chrono::duration<float>(now-last_).count():0.f;
@@ -62,7 +62,7 @@ public:
         }else{
             const float a=1.f-std::exp(-dt/.08f);
             const float av=1.f-std::exp(-dt/.025f);
-            current_.x+=dx*a;current_.y+=dy*av;current_.z+=dz*a;
+            current_.x+=dx*a;current_.y=exact_height?target.y:current_.y+dy*av;current_.z+=dz*a;
             current_.yaw=std::remainder(current_.yaw+
                 std::remainder(target.yaw-current_.yaw,tau)*a,tau);
             if(std::abs(target.x-current_.x)<.005f)current_.x=target.x;
