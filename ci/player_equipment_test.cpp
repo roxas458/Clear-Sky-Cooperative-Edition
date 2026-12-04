@@ -78,5 +78,15 @@ int main(){
     assert(!valid_presentation("-~1:2:3:4:5!1:900!1:900"));
     assert(!valid_presentation("-~1:2:3:4:5!1"));
     assert(!valid_presentation("-~1:2:3:4:5!1:"));
-    std::cout<<"PASS appearance, attachment, actor conditions and camera direction observation\n";
+    actor.effects={true,780,650,920};
+    const auto extended=actor_presentation(extra,"torch",actor);
+    assert(parse_presentation(extended,state)&&state.actor.effects.present&&state.actor.look.present);
+    assert(state.actor.effects.psy==780&&state.actor.effects.satiety==650&&state.actor.effects.max_power==920);
+    assert(parse_presentation(with_look,state)&&!state.actor.effects.present);
+    assert(parse_presentation("-~1:2:3:4:5^0:1000:500",state)&&state.actor.effects.present&&!state.actor.look.present);
+    assert(!valid_presentation("-~1:2:3:4:5^1001:0:0"));
+    assert(!valid_presentation("-~1:2:3:4:5^1:2"));
+    assert(!valid_presentation("-~1:2:3:4:5^1:2:3:4"));
+    assert(!valid_presentation("-~1:2:3:4:5^1:2:3^1:2:3"));
+    std::cout<<"PASS appearance, native conditions, grounding, look and effect observations\n";
 }
