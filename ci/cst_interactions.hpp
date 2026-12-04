@@ -64,7 +64,7 @@ struct Snapshot {
  // This is an observation gate, not permission to run scripts or operate locks.
 class DoorConfirmations {
     unsigned owner_=0;
-    uint64_t revision_=0;
+    uint64_t revision_=0,high_water_=0;
     std::string scope_;
     Clock::time_point at_{};
     std::map<unsigned,Object> previous_,confirmed_;
@@ -76,13 +76,16 @@ class DoorConfirmations {
             std::abs(a.duration-b.duration)<=.01f&&std::abs(a.phase-b.phase)<=.01f;
     }
 public:
-    void clear(){owner_=0;revision_=0;scope_.clear();at_={};previous_.clear();confirmed_.clear();}
+    void invalidate(){owner_=0;revision_=0;scope_.clear();at_={};previous_.clear();confirmed_.clear();}
+    void clear(){invalidate();high_water_=0;}
     bool observe(const Snapshot& snapshot,const std::string& scope,Clock::time_point now){
+        // Repeated and delayed reads cannot renew a consumed or expired grant.
+        if(owner_&&(now<at_||now-at_>std::chrono::seconds(3)))invalidate();
+        if(snapshot.revision<high_water_||(snapshot.revision&&snapshot.revision==high_water_))return false;
+        high_water_=snapshot.revision;
         if(!snapshot.host||!snapshot.revision||snapshot.map!=scope||!token(scope)||scope=="-"||
-           snapshot.objects.size()>limit){clear();return false;}
-        if(owner_!=snapshot.host||scope_!=scope||now<at_||now-at_>std::chrono::seconds(3))clear();
-        // Repeated reads must not refresh authorization or permit another correction.
-        if(owner_&&snapshot.revision<=revision_)return false;
+           snapshot.objects.size()>limit){invalidate();return false;}
+        if(owner_!=snapshot.host||scope_!=scope)invalidate();
         if(!owner_||snapshot.revision-revision_!=1)previous_.clear();
         std::map<unsigned,Object> next;
         confirmed_.clear();
@@ -107,7 +110,8 @@ public:
             agrees(it->second,host)&&may_apply(local,host);
     }
     bool consume(const Object& local,const Object& host,Clock::time_point now){
-        if(now<at_||now-at_>std::chrono::seconds(3)||!allows(local,host))return false;
+        if(now<at_||now-at_>std::chrono::seconds(3)){invalidate();return false;}
+        if(!allows(local,host))return false;
         confirmed_.erase(host.id);return true;
     }
 };
