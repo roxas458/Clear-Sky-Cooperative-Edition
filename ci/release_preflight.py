@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.76.7",
-        "src/server.cpp": "Clear Sky Together 0.76.7",
-        "src/cst_gui.cpp": "0.76.7",
-        "src/cst_launcher.cpp": "0.76.7",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.76.7] frame hook active:",
-        "ci-runtime/CST_0.76.7_README.txt": "0.76.7",
+        "CMakeLists.txt": "VERSION 0.76.8",
+        "src/server.cpp": "Clear Sky Together 0.76.8",
+        "src/cst_gui.cpp": "0.76.8",
+        "src/cst_launcher.cpp": "0.76.8",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.76.8] frame hook active:",
+        "ci-runtime/CST_0.76.8_README.txt": "0.76.8",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.76.7"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.76.8"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -305,6 +305,12 @@ if "--generated" in sys.argv:
     assert "cst_quest_execution::gate.completed(" in quest_manager
     assert "cst_remote_completion=true;" in quest_manager
     assert "Confirmed host objective" in quest_manager
+    assert "Gate::root_ready(cst_local_root)" in quest_manager
+    assert "obj.m_ReceiveTime==obj.m_TimeToComplete" in quest_manager
+    assert "gate.root_permits(" in quest_manager
+    assert "cst_quest::differences(h->second.journal,j)" in scene_hook
+    assert (root / "ci-runtime/SHARED_QUEST_EXECUTION_0768.md").is_file()
+    assert (root / "tests/shared_quest_execution_test.cpp").is_file()
     assert 'if(host.kind!="npc"&&confirmed.stationary.count(match.host_id)' in movement_hook
     assert "if(quest_sample)cst_quest_execution::gate.publish(v,map,now,quest_sample)" in scene_hook
     assert "quest_sample=0;" in scene_hook

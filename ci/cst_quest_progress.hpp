@@ -97,6 +97,34 @@ inline std::string campaign_notice(const CampaignReport& r){
         " aligned | differs "+std::to_string(r.different)+" | waiting "+std::to_string(r.waiting)+
         " | full ready "+std::to_string(r.ready);
 }
+// Local reconciliation is observational: no absence-based task creation.
+struct Differences {
+    bool available=false;
+    unsigned missing=0,guest_only=0,shape=0,stage=0,matched=0;
+};
+inline Differences differences(const cst_story::Journal& host,const cst_story::Journal& guest){
+    Differences r;
+    if(!comparable(host)||!comparable(guest)||host.map!=guest.map)return r;
+    r.available=true;
+    for(const auto& row:host.tasks){
+        if(row.second.type!=0)continue;
+        const auto other=guest.tasks.find(row.first);
+        if(other==guest.tasks.end()){++r.missing;continue;}
+        if(other->second.type!=row.second.type||other->second.goals.size()!=row.second.goals.size()){
+            ++r.shape;continue;
+        }
+        if(other->second.goals!=row.second.goals)++r.stage;
+        else ++r.matched;
+    }
+    for(const auto& row:guest.tasks)if(row.second.type==0&&!host.tasks.count(row.first))++r.guest_only;
+    return r;
+}
+inline std::string differences_notice(const Differences& r){
+    if(!r.available)return "Quest reconciliation: unavailable";
+    return "Quest reconciliation: missing "+std::to_string(r.missing)+
+        " | guest only "+std::to_string(r.guest_only)+" | definition "+std::to_string(r.shape)+
+        " | stage "+std::to_string(r.stage)+" | matched "+std::to_string(r.matched);
+}
 // A native change can request an earlier scan, but cannot create a burst.
 class ScanGate {
     std::uint64_t last_=0;

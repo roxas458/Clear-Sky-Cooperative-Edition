@@ -2,17 +2,17 @@
 #include "cst_story.hpp"
 namespace cst_quest_execution {
 // Guest-only. The ordinary task manager remains the only mutation path.
-// No root completion, forced task creation, flag writes or Lua dispatch
+// No forced task creation, flag writes or Lua dispatch
 // from the network thread. The caller checks the local objective definition.
 class Gate {
     bool enabled_=false;
     unsigned host_=0;
     uint64_t revision_=0,sample_=0;
     cst_story::Journal journal_,previous_;
-    cst_story::Clock::time_point at_{},sampled_{};
+    cst_story::Clock::time_point at_{},sampled_{},previous_at_{};
 public:
     explicit Gate(bool enabled=false):enabled_(enabled){}
-    void clear(){host_=0;revision_=sample_=0;journal_={};previous_={};at_=sampled_={};}
+    void clear(){host_=0;revision_=sample_=0;journal_={};previous_={};at_=sampled_=previous_at_={};}
     void enable(bool value){enabled_=value;clear();}
     bool enabled()const{return enabled_;}
     void publish(const cst_story::Snapshot& snapshot,const std::string& map,
@@ -31,9 +31,11 @@ public:
             return;
         }
         if(sample&&sample!=sample_){
-            previous_=(sample_&&now>=sampled_&&now-sampled_<=std::chrono::seconds(2))?journal_:cst_story::Journal{};
+            const bool continuous=sample_&&now>=sampled_&&now-sampled_<=std::chrono::seconds(2);
+            previous_=continuous?journal_:cst_story::Journal{};
+            previous_at_=continuous?sampled_:cst_story::Clock::time_point{};
             sample_=sample;sampled_=now;
-        }else if(!sample){previous_={};sample_=0;sampled_={};}
+        }else if(!sample){previous_={};sample_=0;sampled_=previous_at_={};}
         host_=snapshot.host;revision_=snapshot.revision;journal_=h->second.journal;at_=now;
     }
     bool permits(const std::string& map,const std::string& id,unsigned type,
@@ -48,14 +50,33 @@ public:
            h->second.goals.size()!=size||h->second.goals.find('x')!=std::string::npos)return true;
         return h->second.goals[index]!='1';
     }
+    // A root task is terminal only after all local children completed
+    // independently or through their own confirmed grants. Never cascade
+    // a host root state into unfinished or failed local objectives.
+    static bool root_ready(const std::string& local){
+        return cst_story::states(local)&&local.front()=='1'&&
+            local.find_first_not_of("2",1)==std::string::npos;
+    }
+    bool root_permits(const std::string& map,const std::string& id,unsigned type,
+        const std::string& local,cst_story::Clock::time_point now=cst_story::Clock::now())const{
+        if(!root_ready(local)||!enabled_||!host_||!sample_||now<sampled_||
+           now-sampled_>std::chrono::milliseconds(1800)||journal_.map!=map||type!=0)return true;
+        const auto h=journal_.tasks.find(id);
+        if(h==journal_.tasks.end()||h->second.type!=type||h->second.goals.size()!=local.size()||
+           h->second.goals.find('x')!=std::string::npos)return true;
+        return h->second.goals[0]!='1';
+    }
     // Two independently received server replies must agree. A repeated
     // render/frame read of the same bridge cache cannot create a grant.
     bool completed(const std::string& map,const std::string& id,unsigned type,
         unsigned size,unsigned index,const std::vector<std::string>& required,
-        cst_story::Clock::time_point now=cst_story::Clock::now())const{
-        if(!enabled_||!host_||!sample_||now<sampled_||
+        cst_story::Clock::time_point now=cst_story::Clock::now(),
+        const std::string& local_root={})const{
+        if(!enabled_||!host_||!sample_||now<sampled_||now<previous_at_||
+           now-previous_at_>std::chrono::seconds(2)||
            now-sampled_>std::chrono::milliseconds(1800)||type!=0||
-           !index||index>=size||required.empty()||required.size()>128||
+           index>=size||(!index&&(!root_ready(local_root)||local_root.size()!=size))||
+           required.empty()||required.size()>128||
            journal_.map!=map||previous_.map!=map)return false;
         const auto agrees=[&](const cst_story::Journal& j){
             if(!j.complete||!j.flags_observed||!j.flags_complete)return false;
@@ -63,6 +84,7 @@ public:
             if(h==j.tasks.end()||h->second.type!=type||h->second.goals.size()!=size||
                h->second.goals.find('x')!=std::string::npos||
                h->second.goals[0]=='0'||h->second.goals[index]!='2')return false;
+            if(!index&&h->second.goals.find_first_not_of("2")!=std::string::npos)return false;
             for(const auto& flag:required)
                 if(flag=="-"||!cst_story::token(flag)||!j.flags.count(flag))return false;
             return true;

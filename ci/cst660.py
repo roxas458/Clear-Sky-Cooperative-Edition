@@ -2778,19 +2778,57 @@ edit(hook,'confirmed.state_changed,confirmed.activated,confirmed.retired,confirm
 # bounded presentation token, never an inventory/action command.
 edit(hook,'observe_player_effects(*actor)}).c_str()))',
     'observe_player_effects(*actor)},cst_attachment::held(*actor)).c_str()))')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.7"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.7",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.7",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.7] frame hook active:")
+# 0.76.8: reconcile existing main-story roots only after their local
+# children completed, with the same positive-info/no-side-effect guard.
+quest_manager=root/"GametaskManager.cpp"
+edit(quest_manager,'''                bool cst_remote_completion=false;
+                if(state==eTaskStateInProgress&&i!=ROOT_TASK_OBJECTIVE&&
+                   t->GetTaskType()==eTaskTypeStoryline&&''','''                bool cst_remote_completion=false;
+                std::string cst_local_root;
+                if(i==ROOT_TASK_OBJECTIVE&&obj.m_ReceiveTime==obj.m_TimeToComplete){
+                    for(TASK_OBJECTIVE_ID k=0;k<objectives;++k){
+                        const auto st=t->ObjectiveState(k);
+                        cst_local_root+=st==eTaskStateCompleted?'2':st==eTaskStateInProgress?'1':st==eTaskStateFail?'0':'x';
+                    }
+                }
+                const bool cst_root_ready=cst_quest_execution::Gate::root_ready(cst_local_root);
+                if(state==eTaskStateInProgress&&(i!=ROOT_TASK_OBJECTIVE||cst_root_ready)&&
+                   t->GetTaskType()==eTaskTypeStoryline&&''')
+edit(quest_manager,'''                        static_cast<unsigned>(i),required)){''','''                        static_cast<unsigned>(i),required,cst_story::Clock::now(),cst_local_root)){''')
+edit(quest_manager,'''                if ((state == eTaskStateFail) || (state == eTaskStateCompleted)){
+                    if(cst_remote_completion)''','''                // Delay only comparable declarative roots while host is
+                // still in progress. Local story is never permanently blocked.
+                if(state==eTaskStateCompleted&&i==ROOT_TASK_OBJECTIVE&&cst_root_ready&&
+                   t->GetTaskType()==eTaskTypeStoryline&&
+                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&
+                   obj.m_complete_lua_functions.empty()&&obj.m_fail_lua_functions.empty()&&
+                   obj.m_lua_functions_on_complete.empty()&&obj.m_lua_functions_on_fail.empty()&&
+                   obj.m_infos_on_complete.empty()&&obj.m_infos_on_fail.empty()&&
+                   !obj.m_pScriptHelper.not_empty()&&
+                   !cst_quest_execution::gate.root_permits(Level().name().c_str()?Level().name().c_str():"",
+                       t->m_ID.c_str()?t->m_ID.c_str():"",static_cast<unsigned>(t->GetTaskType()),cst_local_root))
+                    continue;
+                if ((state == eTaskStateFail) || (state == eTaskStateCompleted)){
+                    if(cst_remote_completion)''')
+edit(hook,'            story_apply_focus(level,j,h->second.journal);',
+    '''            story_hud+=" | "+cst_quest::differences_notice(cst_quest::differences(h->second.journal,j));
+            story_apply_focus(level,j,h->second.journal);''')
+copyfile("ci/shared_quest_execution_test.cpp","tests/shared_quest_execution_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_shared_quest_execution_test tests/shared_quest_execution_test.cpp)\nadd_test(NAME shared_quest_execution COMMAND cst_shared_quest_execution_test)\n")
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.8"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.8",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.8",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.8] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.7")
+    edit(path,"0.65.5","0.76.8")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.7_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.7 - Native Player Equipment Fix",1)+"""
+new=old.with_name("CST_0.76.8_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.8 - Shared Quest Execution",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2858,7 +2896,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.7",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.8",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2898,6 +2936,10 @@ copyfile("ci/NATIVE_MULTIPLAYER_LOBBY_0764.md","ci-runtime/NATIVE_MULTIPLAYER_LO
 copyfile("ci/NATIVE_MENU_REPAIR_0765.md","ci-runtime/NATIVE_MENU_REPAIR_0765.md")
 copyfile("ci/NPC_BEHAVIOR_STABILIZATION_0766.md","ci-runtime/NPC_BEHAVIOR_STABILIZATION_0766.md")
 copyfile("ci/NATIVE_PLAYER_EQUIPMENT_FIX_0767.md","ci-runtime/NATIVE_PLAYER_EQUIPMENT_FIX_0767.md")
+copyfile("ci/SHARED_QUEST_EXECUTION_0768.md","ci-runtime/SHARED_QUEST_EXECUTION_0768.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.8: guarded existing main-story root completion, no cascading unfinished objectives, fresh two-reply proof and local journal divergence diagnostics. See SHARED_QUEST_EXECUTION_0768.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.76.7: selected visible native item section in bounded player presentation, local world mesh and hand-bone visual, hide/switch/retirement cleanup. See NATIVE_PLAYER_EQUIPMENT_FIX_0767.md.\n")
@@ -2946,4 +2988,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.7 Native Player Equipment Fix overlay applied")
+print("CST 0.76.8 Shared Quest Execution overlay applied")
