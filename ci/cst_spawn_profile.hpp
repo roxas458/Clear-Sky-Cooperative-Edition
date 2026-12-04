@@ -55,7 +55,16 @@ public:
         if(!owner||!rev||!cst_adapter::token(scope)){clear_locked();return;}
         if(owner_!=owner||scope_!=scope||!fresh(now))clear_locked();
         if(owner_&&rev<=revision_)return;
-        if(!owner_||rev-revision_!=1)previous_.clear();
+        if(!owner_||rev-revision_!=1){
+            // Live pose snapshots can be coalesced by the bridge. Retain
+            // only incarnation-tagged evidence over a short bounded gap.
+            if(!owner_||rev-revision_>3||now-sampled_>std::chrono::milliseconds(1500))
+                previous_.clear();
+            else for(auto it=previous_.begin();it!=previous_.end();){
+                if(!it->second.detail.instance)it=previous_.erase(it);
+                else ++it;
+            }
+        }
         std::map<std::string,unsigned> names;
         std::map<std::string,Entity> next;
         confirmed_.clear();

@@ -16,6 +16,11 @@ struct Report {
     unsigned sample_faction_checked=0,sample_faction_diff=0,sample_faction_unknown=0,
         sample_task_checked=0,sample_task_diff=0;
     std::array<Counts,3> kinds{};
+    // Exact human identities from complete compatible registries only.
+    // These sets are evidence of divergence, never creation/deletion orders.
+    std::set<std::string> missing_humans,extra_humans,displaced_humans;
+    unsigned stable_missing=0,stable_extra=0,stable_displaced=0;
+    unsigned host_here_guest_elsewhere=0,guest_here_host_elsewhere=0;
     unsigned life_mismatch=0,location_mismatch=0,team_mismatch=0,
         squad_mismatch=0,site_mismatch=0,online_only=0;
     unsigned name_mismatch=0,model_mismatch=0,profile_mismatch=0,
@@ -158,12 +163,22 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
         }
         if(it==b.keys.end()){
             if(b.names.count(h.name))++c.ambiguous;
-            else ++c.missing;
+            else{
+                ++c.missing;
+                if(h.kind=="npc"&&h.alive&&!h.story)out.missing_humans.insert(item.first);
+            }
             continue;
         }
         const auto& g=*it->second.front();++c.matched;
         if(h.alive!=g.alive)++out.life_mismatch;
-        if(h.level!=g.level)++out.location_mismatch;
+        if(h.level!=g.level){
+            ++out.location_mismatch;
+            if(h.kind=="npc"&&h.alive&&g.alive&&!h.story&&!g.story){
+                if(h.level==host.scope)++out.host_here_guest_elsewhere;
+                if(g.level==guest.scope)++out.guest_here_host_elsewhere;
+                out.displaced_humans.insert(item.first);
+            }
+        }
         if(h.graph!=g.graph)++out.graph_mismatch;
         if(h.team!=g.team)++out.team_mismatch;
         if(h.squad!=g.squad||(h.kind=="squad"&&h.members!=g.members))++out.squad_mismatch;
@@ -193,10 +208,63 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
     for(const auto& item:b.keys)if(!a.keys.count(item.first)){
         const auto& rows=item.second;auto& c=out.kinds[kind(*rows.front())];
         if(!b.unique(rows)||a.names.count(rows.front()->name))++c.ambiguous;
-        else ++c.extra;
+        else{
+            ++c.extra;
+            const auto& g=*rows.front();
+            if(g.kind=="npc"&&g.alive&&!g.story)out.extra_humans.insert(item.first);
+        }
     }
     out.ready=true;return out;
 }
+// Observe three distinct complete census revisions. Do not infer absence
+// from sampled/partial coverage or carry evidence across maps or authorities.
+class History {
+    unsigned owner_=0,vertices_=0;
+    uint64_t revision_=0,g0_=0,g1_=0;
+    std::string scope_;
+    cst_zone::Clock::time_point at_{};
+    using Evidence=std::map<std::string,unsigned>;
+    Evidence missing_,extra_,displaced_;
+    static unsigned advance(Evidence& history,const std::set<std::string>& keys){
+        Evidence next;unsigned stable=0;
+        for(const auto& key:keys){
+            const auto old=history.find(key);
+            const unsigned count=old==history.end()?1u:(std::min)(3u,old->second+1u);
+            next.emplace(key,count);if(count==3)++stable;
+        }
+        history=std::move(next);return stable;
+    }
+    static unsigned count(const Evidence& history){
+        unsigned n=0;for(const auto& entry:history)if(entry.second==3)++n;return n;
+    }
+public:
+    void clear(){owner_=vertices_=0;revision_=g0_=g1_=0;scope_.clear();at_={};missing_.clear();extra_.clear();displaced_.clear();}
+    Report update(const cst_zone::Census& guest,const cst_zone::Snapshot& host,
+                  cst_zone::Clock::time_point now=cst_zone::Clock::now()){
+        auto out=compare(guest,host.census);
+        const auto& c=host.census;
+        if(!host.owner||!host.revision||!out.ready){clear();return out;}
+        if(owner_!=host.owner||scope_!=c.scope||g0_!=c.guid0||g1_!=c.guid1||vertices_!=c.vertices||
+           now<at_||now-at_>std::chrono::seconds(3))clear();
+        if(owner_&&host.revision<revision_)return out;
+        if(owner_&&host.revision==revision_){
+            // Repeated reads neither renew evidence nor report vanished keys.
+            const auto stable_now=[](const Evidence& e,const std::set<std::string>& keys){
+                unsigned n=0;for(const auto& k:keys){auto it=e.find(k);if(it!=e.end()&&it->second==3)++n;}return n;
+            };
+            out.stable_missing=stable_now(missing_,out.missing_humans);
+            out.stable_extra=stable_now(extra_,out.extra_humans);
+            out.stable_displaced=stable_now(displaced_,out.displaced_humans);
+            return out;
+        }
+        if(owner_&&host.revision-revision_!=1){missing_.clear();extra_.clear();displaced_.clear();}
+        out.stable_missing=advance(missing_,out.missing_humans);
+        out.stable_extra=advance(extra_,out.extra_humans);
+        out.stable_displaced=advance(displaced_,out.displaced_humans);
+        owner_=host.owner;revision_=host.revision;scope_=c.scope;
+        g0_=c.guid0;g1_=c.guid1;vertices_=c.vertices;at_=now;return out;
+    }
+};
 inline std::string hud(const Report& r){
     if(!r.ready){
         if(!r.sample_ready)return " | Population: waiting for compatible snapshots";
@@ -214,6 +282,10 @@ inline std::string hud(const Report& r){
     return " | NPC H/G "+std::to_string(n.host)+"/"+std::to_string(n.guest)+
         " missing "+std::to_string(n.missing)+" extra "+std::to_string(n.extra)+
         " ambiguous "+std::to_string(n.ambiguous)+
+        " | stable NPC missing/extra/displaced "+std::to_string(r.stable_missing)+"/"+
+        std::to_string(r.stable_extra)+"/"+std::to_string(r.stable_displaced)+
+        " | on other map H/G "+std::to_string(r.host_here_guest_elsewhere)+"/"+
+        std::to_string(r.guest_here_host_elsewhere)+
         " | Mutants missing/extra "+std::to_string(m.missing)+"/"+std::to_string(m.extra)+
         " | Squads missing/extra "+std::to_string(s.missing)+"/"+std::to_string(s.extra)+
         " links "+std::to_string(r.squad_mismatch)+

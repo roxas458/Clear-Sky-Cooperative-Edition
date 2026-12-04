@@ -103,5 +103,30 @@ int main(){
     sampled_guest.rows[0].native_community=-1;sampled_guest.rows[0].native_task=0;
     r=cst_population::compare(sampled_guest,sampled_host);
     assert(r.sample_faction_unknown==1&&!r.sample_faction_diff&&!r.sample_task_checked);
+    // Complete registry evidence distinguishes missing people from those
+    // who exist but are assigned to another map.
+    cst_population::History history;
+    Snapshot snap;snap.owner=1;snap.revision=1;snap.census=h;
+    auto different=h;different.rows[0].level="cordon";
+    const auto now=Clock::now();
+    r=history.update(different,snap,now);
+    assert(r.ready&&r.host_here_guest_elsewhere==1&&!r.stable_displaced);
+    r=history.update(different,snap,now);assert(!r.stable_displaced);
+    ++snap.revision;assert(!history.update(different,snap,now).stable_displaced);
+    ++snap.revision;assert(history.update(different,snap,now).stable_displaced==1);
+    assert(!history.update(h,snap,now).stable_displaced);
+    ++snap.revision;different.complete=false;
+    assert(!history.update(different,snap,now).ready);
+    different.complete=true;++snap.revision;
+    assert(!history.update(different,snap,now).stable_displaced);
+    // Independent missing and extra identities, with coherent squad links.
+    auto replaced=h;replaced.rows[0].name="stalker0099";
+    snap.revision=1;snap.owner=2;
+    assert(!history.update(replaced,snap,now).stable_missing);
+    ++snap.revision;assert(!history.update(replaced,snap,now).stable_extra);
+    ++snap.revision;r=history.update(replaced,snap,now);
+    assert(r.stable_missing==1&&r.stable_extra==1&&!r.stable_displaced);
+    snap.revision+=2;assert(!history.update(replaced,snap,now).stable_missing);
+    ++snap.revision;assert(!history.update(replaced,snap,now+std::chrono::seconds(4)).stable_extra);
     std::cout<<"PASS population comparison, partial faction diagnostics and exact roster coverage\n";
 }

@@ -50,6 +50,16 @@ int main(){
     c.update(2,4,"marsh",{{7,host}},now);
     if(!find().owner)return 1;
     g=find();c.clear();assert(!c.current(g,now)&&!find().owner);
+    // Coalesced revisions preserve an exact incarnation, never legacy
+    // identity, a different incarnation, or a long gap.
+    host.detail.instance=11;sample(20);assert(!find().owner);
+    sample(22);assert(find().owner);
+    host.detail.instance=12;sample(24);assert(!find().owner);
+    sample(27);assert(find().owner);
+    sample(31);assert(!find().owner);sample(32);assert(find().owner);
+    c.update(1,34,"marsh",{{7,host}},now+std::chrono::milliseconds(1600));
+    assert(!c.find("marsh","stalker","stalker0007",now+std::chrono::milliseconds(1600)).owner);
+    c.clear();
     host.detail.story=1;sample(1);sample(2);assert(!find().owner);
     std::cout<<"PASS confirmed host spawn profiles, scope, duplicate identity, revision and expiry guards\n";
 }

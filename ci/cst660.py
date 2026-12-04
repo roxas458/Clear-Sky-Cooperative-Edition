@@ -263,10 +263,11 @@ edit(hook,'#include "cst_spawn_profile.hpp"','#include "cst_spawn_profile.hpp"\n
 edit(hook,'    unsigned zone_corrected=0;',
     '''    unsigned zone_corrected=0;
     cst_population::Report population_report;
+    cst_population::History population_history;
     std::chrono::steady_clock::time_point population_at{};
     unsigned population_owner=0;
     std::string population_scope;
-    void reset_population(){population_report={};population_at={};population_owner=0;population_scope.clear();}''')
+    void reset_population(){population_history.clear();population_report={};population_at={};population_owner=0;population_scope.clear();}''')
 edit(hook,'void reset_zone_view(){cst_zone::mailbox.reset();',
     'void reset_zone_view(){reset_population();cst_zone::mailbox.reset();')
 edit(hook,'if(!snapshot.owner){zone_view={};zone_hud=" | Zone: waiting";return;}',
@@ -280,7 +281,12 @@ edit(hook,'        zone_view=std::move(snapshot);',
                 cst_zone::Census local;std::string verb;
                 std::istringstream input(pending.first);
                 if(input>>verb&&verb=="ZONEPUT"&&cst_zone::read(input,local)&&local.scope==map){
-                    population_report=cst_population::compare(local,snapshot.census);
+                    population_report=population_history.update(local,snapshot,now);
+                    if(population_report.ready&&(population_report.stable_missing||population_report.stable_extra||
+                        population_report.stable_displaced)&&now-population_at>std::chrono::milliseconds(1500))
+                        Msg("[CST NPC population] stable missing=%u extra=%u displaced=%u other_map_host=%u other_map_guest=%u",
+                            population_report.stable_missing,population_report.stable_extra,population_report.stable_displaced,
+                            population_report.host_here_guest_elsewhere,population_report.guest_here_host_elsewhere);
                     population_at=now;population_owner=snapshot.owner;population_scope=map;
                 }else reset_population();
             }

@@ -42,6 +42,12 @@ if "--generated" in sys.argv:
     assert "environment_gate.accept(" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing environment confirmation"
     assert "m_cst_native_npc=true" in (root / "upstream/src/xrGame/ui/UIMMShniaga.h").read_text(encoding="utf-8"), "Missing default NPC sync"
     assert "npc_bindings.update(" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing NPC binding gate"
+    population_source=(root / "upstream/src/xrGame/cst_population.hpp").read_text(encoding="utf-8")
+    population_hook=(root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8")
+    assert "population_history.update(local,snapshot,now)" in population_hook
+    assert "population_history.clear()" in population_hook
+    assert "if(!host.owner||!host.revision||!out.ready)" in population_source
+    assert "stable NPC missing/extra/displaced" in population_source
     assert "cst_npc_binding::state_eligible(here,host)" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing world convergence policy"
     assert "cst_ai_authority::revoke()" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing AI grant revocation"
     movement_hook = (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8")
