@@ -60,6 +60,8 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
     if(!motion||!cst_rest_definition(name,m_skeleton_animated->LL_GetMotionDef(motion)))return false;
     if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return false;
     if(cst_rest_animation::transition_allowed(name)&&phase==cst_rest_animation::unknown_phase)return false;
+    if(m_cst_rest_name!=name)
+        Msg("[CST NPC activity] native id=%u clip=%s phase=%u",object().ID(),name.c_str(),phase);
     m_cst_rest_name=name;
     m_cst_rest_phase=phase;
     m_cst_rest_phase_pending=true;

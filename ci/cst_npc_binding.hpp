@@ -45,6 +45,21 @@ inline bool position_aligned(const Entity& local,const Entity& host){
     const float d2=dx*dx+dy*dy+dz*dz;
     return std::isfinite(d2)&&d2<.45f*.45f;
 }
+// Activity-only authorization is separate from ordinary AI ownership.
+// A host script-control bit is admissible only for a stationary observed
+// visual clip. The guest must remain unprotected and already aligned.
+inline bool activity_eligible(const Entity& local,const Entity& host){
+    return host.kind=="npc"&&local.kind=="npc"&&local.alive&&host.alive&&
+        cst_native::identity(local,host)&&local.detail.extended&&host.detail.extended&&
+        !local.detail.story&&!host.detail.story&&!local.detail.flags&&
+        host.detail.flags==1&&
+        cst_adapter::valid(local)&&cst_adapter::valid(host)&&
+        local.detail.squad==host.detail.squad&&local.detail.subgroup==host.detail.subgroup&&
+        compatible_profile(local.detail.profile,host.detail.profile)&&
+        cst_rest_animation::clip_allowed(host.detail.rest_cycle)&&
+        cst_rest_animation::stationary(host.detail.speed)&&
+        cst_rest_animation::stationary(local.detail.speed)&&position_aligned(local,host);
+}
 // Count identities without appearance so a duplicate with a different
 // model cannot authorize a name or state update on the wrong native object.
 inline std::string base_key(const Entity& e){
@@ -85,7 +100,7 @@ struct BehaviorReport {
     }
 };
 struct Result {
-    std::vector<cst_native::Match> confirmed;
+    std::vector<cst_native::Match> confirmed,script_visual;
     std::set<unsigned> stationary,health_confirmed,name_confirmed,profile_confirmed,rest_confirmed;
     unsigned pending=0,unmatched=0,excluded=0;
 };
@@ -94,11 +109,11 @@ class Confirmations {
     uint64_t revision=0;
     std::string map;
     Clock::time_point sampled{};
-    std::map<std::string,Binding> prior;
+    std::map<std::string,Binding> prior,prior_visual;
     unsigned guest_only_=0,model_mismatch_=0,profile_mismatch_=0;
     BehaviorReport behavior_;
 public:
-    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();guest_only_=model_mismatch_=profile_mismatch_=0;behavior_={};}
+    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();prior_visual.clear();guest_only_=model_mismatch_=profile_mismatch_=0;behavior_={};}
     const BehaviorReport& behavior()const{return behavior_;}
     unsigned guest_only()const{return guest_only_;}
     unsigned model_mismatch()const{return model_mismatch_;}
@@ -112,7 +127,7 @@ public:
         if(owner&&rev<=revision)return result;
         // A missing revision could have contained an unload or ambiguity.
         // Require two consecutive observations before applying a state.
-        if(owner&&rev-revision!=1)prior.clear();
+        if(owner&&rev-revision!=1){prior.clear();prior_visual.clear();}
         // Count ambiguity across all groups, including dead and excluded NPCs.
         // Never bind two local objects to one host ID or use proximity as identity.
         cst_native::IdentityIndex hosts,guests;
@@ -153,7 +168,7 @@ public:
             if(!key.empty()&&guests.unique(key)==&e&&!hosts.rows.count(key))++guest_only_;
         }
         behavior_={};
-        std::map<std::string,Binding> next;
+        std::map<std::string,Binding> next,next_visual;
         for(const auto& item:remote){
             const auto& a=item.second;
             if(a.kind!="npc"&&a.kind!="mutant")continue;
@@ -166,10 +181,22 @@ public:
                a.level!=scope||hosts.unique(key)!=&a||!b||!b->id||!item.first){
                 ++result.unmatched;continue;
             }
-            if(!state_eligible(*b,a)){++result.excluded;continue;}
             const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
                 a.detail.health,a.detail.display_name,a.detail.profile,
                 a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase};
+            if(activity_eligible(*b,a)){
+                next_visual.emplace(key,binding);
+                const auto old_visual=prior_visual.find(key);
+                if(old_visual!=prior_visual.end()){
+                    const auto& p=old_visual->second;
+                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&
+                       compatible_profile(p.profile,binding.profile)&&
+                       cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z)&&
+                       cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase))
+                        result.script_visual.push_back({binding.host_id,binding.local_id});
+                }
+            }
+            if(!state_eligible(*b,a)){++result.excluded;continue;}
             next.emplace(key,binding);
             const auto old=prior.find(key);
             if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive&&
@@ -204,7 +231,7 @@ public:
                     result.rest_confirmed.insert(binding.host_id);
             }else ++result.pending;
         }
-        owner=h;map=scope;revision=rev;sampled=now;prior=std::move(next);
+        owner=h;map=scope;revision=rev;sampled=now;prior=std::move(next);prior_visual=std::move(next_visual);
         return result;
     }
 };

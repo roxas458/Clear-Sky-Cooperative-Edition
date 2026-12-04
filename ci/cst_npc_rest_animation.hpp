@@ -3,6 +3,40 @@
 #include <cmath>
 #include <algorithm>
 namespace cst_rest_animation {
+// Classification of observed visual motion names, never a script command.
+enum class Activity { None, Music, Meal, Conversation, Gesture, Chores };
+inline bool name_valid(const std::string& name){
+    if(name.empty()||name.size()>64)return false;
+    for(char c:name)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'))return false;
+    return true;
+}
+inline bool has_part(const std::string& name,const std::string& token){
+    std::size_t i=0;
+    while((i=name.find(token,i))!=std::string::npos){
+        const auto end=i+token.size();
+        if((i==0||name[i-1]=='_')&&(end==name.size()||name[end]=='_'||(name[end]>='0'&&name[end]<='9')))return true;
+        ++i;
+    }
+    return false;
+}
+inline Activity activity(const std::string& name){
+    if(!name_valid(name))return Activity::None;
+    const auto part=[&](const char* token){return has_part(name,token);};
+    for(const char* forbidden:{"attack","reload","fire","shoot","death","dead","walk","run","jump","damage","turn","aim","draw","holster","strap","unstrap","hit","critical","panic","throw","grenade","weapon"})
+        if(part(forbidden))return Activity::None;
+    if(part("guitar")||part("harmonica")||part("accordion")||part("music"))return Activity::Music;
+    if(part("eat")||part("eating")||part("drink")||part("drinking")||part("food")||part("meal"))return Activity::Meal;
+    if(part("talk")||part("talking")||part("chat")||part("conversation")||part("listen"))return Activity::Conversation;
+    if(part("gesture")||part("hello")||part("wave")||part("point")||part("nod"))return Activity::Gesture;
+    if(part("repair")||part("work")||part("working")||part("wash")||part("sweep"))return Activity::Chores;
+    return Activity::None;
+}
+inline bool activity_transition(const std::string& name){
+    if(activity(name)==Activity::None)return false;
+    for(const char* token:{"begin","end","start","stop","enter","exit"})
+        if(has_part(name,token))return true;
+    return false;
+}
 inline bool allowed(const std::string& name){
     if(name.empty()||name.size()>64)return false;
     for(char c:name)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'))return false;
@@ -17,9 +51,9 @@ inline bool allowed(const std::string& name){
     };
     if(part("attack")||part("reload")||part("fire")||part("death")||part("dead")||
        part("walk")||part("run")||part("jump")||part("damage")||part("turn")||
-       part("begin")||part("end")||part("start")||part("stop"))return false;
+       part("begin")||part("end")||part("start")||part("stop")||part("enter")||part("exit"))return false;
     return part("sit")||part("sitting")||part("sleep")||part("sleeping")||part("rest")||
-           part("campfire")||part("idle");
+           part("campfire")||part("idle")||activity(name)!=Activity::None;
 }
 inline bool stationary(float speed){return std::isfinite(speed)&&speed>=0&&speed<.1f;}
 // Optional one-shot transition names; require an explicitly resting family
@@ -38,8 +72,8 @@ inline bool transition_allowed(const std::string& name){
     };
     if(part("attack")||part("reload")||part("fire")||part("death")||part("dead")||
        part("walk")||part("run")||part("jump")||part("damage")||part("turn"))return false;
-    return (part("sit")||part("sitting")||part("sleep")||part("sleeping")||part("rest")||part("campfire"))&&
-           (part("begin")||part("end")||part("start")||part("stop")||part("enter")||part("exit"));
+    return activity_transition(name)||((part("sit")||part("sitting")||part("sleep")||part("sleeping")||part("rest")||part("campfire"))&&
+           (part("begin")||part("end")||part("start")||part("stop")||part("enter")||part("exit")));
 }
 inline bool clip_allowed(const std::string& name){return allowed(name)||transition_allowed(name);}
 inline constexpr unsigned unknown_phase=1000;

@@ -1,4 +1,4 @@
-"""CST 0.75.1: Native NPC Animation Transitions.
+"""CST 0.75.2: Native NPC Activity Synchronization.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2341,19 +2341,37 @@ edit(hook,'                if(settled&&npc->cst_host_idle(true)){',
                     if(confirmed.rest_confirmed.count(match.host_id))
                         if(auto* stalker=smart_cast<CAI_Stalker*>(npc))
                             stalker->animation().cst_rest_grant(host.detail.rest_cycle,host.detail.rest_phase);''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.75.1"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.75.1",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.75.1",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.75.1] frame hook active:")
+# 0.75.2: observe visual-only stationary host scripted activities separately
+# from movement, health, script execution and ordinary native AI ownership.
+edit(hook,'        const auto& matches=confirmed.confirmed;',
+    '''        const auto& matches=confirmed.confirmed;
+        unsigned activity_applied=0;
+        for(const auto& visual:confirmed.script_visual){
+            const auto& remote=replica.records.at(visual.host_id);
+            if(!visual.local_id||visual.local_id>65536)continue;
+            auto* object=level.Objects.net_Find(static_cast<u16>(visual.local_id-1));
+            auto* stalker=smart_cast<CAI_Stalker*>(object);
+            if(!stalker||!stalker->cst_can_follow())continue;
+            const auto local=describe(*stalker,map);
+            if(!cst_npc_binding::activity_eligible(local,remote))continue;
+            if(stalker->animation().cst_rest_grant(remote.detail.rest_cycle,remote.detail.rest_phase))
+                ++activity_applied;
+        }''')
+edit(hook,'human_routes=%u parked=%u deferred=%u','human_routes=%u parked=%u deferred=%u activity_visual=%u')
+edit(hook,'managed_routed,managed_parked,managed_deferred);','managed_routed,managed_parked,managed_deferred,activity_applied);')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.75.2"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.75.2",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.75.2",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.75.2] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.75.1")
+    edit(path,"0.65.5","0.75.2")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.75.1_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.75.1 - Native NPC Animation Transitions",1)+"""
+new=old.with_name("CST_0.75.2_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.75.2 - Native NPC Activity Synchronization",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2421,7 +2439,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.75.1",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.75.2",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2450,6 +2468,10 @@ copyfile("ci/NATIVE_SEAMLESS_TRANSITION_0748.md","ci-runtime/NATIVE_SEAMLESS_TRA
 copyfile("ci/SHARED_NPC_BEHAVIOR_0749.md","ci-runtime/SHARED_NPC_BEHAVIOR_0749.md")
 copyfile("ci/NATIVE_NPC_ANIMATION_0750.md","ci-runtime/NATIVE_NPC_ANIMATION_0750.md")
 copyfile("ci/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md","ci-runtime/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md")
+copyfile("ci/NATIVE_NPC_ACTIVITY_0752.md","ci-runtime/NATIVE_NPC_ACTIVITY_0752.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.75.2: stationary NPC activity motion families, independent visual confirmation for host script-control observations, guarded native playback and activity diagnostics. Props, audio and actual script actions remain separate. See NATIVE_NPC_ACTIVITY_0752.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.75.1: release-compatible native motion lookup, optional normalized phase, bounded phase convergence and eligible finite resting transitions. Full scripted NPC synchronization remains pending. See NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md.\n")
@@ -2465,4 +2487,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.75.1 Native NPC Animation Transitions overlay applied")
+print("CST 0.75.2 Native NPC Activity Synchronization overlay applied")
