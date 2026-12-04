@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.74.3",
-        "src/server.cpp": "Clear Sky Together 0.74.3",
-        "src/cst_gui.cpp": "0.74.3",
-        "src/cst_launcher.cpp": "0.74.3",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.3] frame hook active:",
-        "ci-runtime/CST_0.74.3_README.txt": "0.74.3",
+        "CMakeLists.txt": "VERSION 0.74.4",
+        "src/server.cpp": "Clear Sky Together 0.74.4",
+        "src/cst_gui.cpp": "0.74.4",
+        "src/cst_launcher.cpp": "0.74.4",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.4] frame hook active:",
+        "ci-runtime/CST_0.74.4_README.txt": "0.74.4",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -70,7 +70,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.74.3"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.74.4"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -206,6 +206,13 @@ if "--generated" in sys.argv:
     assert "cst_quest::summarize(v)" in scene_hook
     assert 'if(cmd=="progress"){quest_progress_console();return;}' in scene_hook
     assert "row(quest_notice.c_str());" in scene_hook
+    quest_manager = (root / "upstream/src/xrGame/GametaskManager.cpp").read_text(encoding="utf-8")
+    quest_bridge = (root / "src/bridge.cpp").read_text(encoding="utf-8")
+    assert "cst_story_fresh_read" in quest_bridge and "++story_sample_serial" in quest_bridge
+    assert "cst_quest_execution::gate.publish(v,map,now,quest_sample)" in scene_hook
+    assert "cst_quest_execution::gate.completed(" in quest_manager
+    assert "cst_remote_completion=true;" in quest_manager
+    assert "Confirmed host objective" in quest_manager
     assert 'access_verb=="PRELIVE"' in server
     assert "cst_pre_room.join_live(pre.id,name,world.host," in server
     assert "cst_pre_room.live_context(pre.name,world.host," in server
