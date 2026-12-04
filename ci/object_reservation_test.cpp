@@ -33,5 +33,16 @@ int main(){
     r.observe(1,8,w,t);r.observe(1,9,w,t);
     assert(reserve(3,9,2)=="OBJECTLEASE 1 5 2 af_test");
     r.clear();assert(r.cancel(3,5,t)=="ERR object_lease");
-    std::cout<<"PASS exclusive provisional object leases, scope, revision, identity and expiry\n";
+    // Clear invalidates the baseline, not the monotonic server revision.
+    r.observe(1,8,w,t);r.observe(1,9,w,t);
+    assert(r.info(1,"marsh",t)=="ERR object_unavailable");
+    auto alias=w.rows.front();alias.id=20;alias.section="other";
+    w.rows.push_back(alias);
+    r.observe(1,10,w,t);r.observe(1,11,w,t);
+    assert(reserve(2,11,2)=="ERR object_uncertain");
+    w.rows.pop_back();r.observe(1,12,w,t);r.observe(1,13,w,t);
+    assert(reserve(2,13,2).rfind("OBJECTLEASE",0)==0);
+    r.observe(1,12,w,t);
+    assert(reserve(3,13,2)=="ERR object_reserved");
+    std::cout<<"PASS exclusive provisional object leases, aliases, revision and expiry\n";
 }
