@@ -9,8 +9,22 @@ from shutil import copyfile
 
 def edit(path,old,new,count=1):
     p=Path(path);s=p.read_text(encoding="utf-8")
-    if s.count(old)!=count:
-        raise RuntimeError(f"{path}: expected {count} anchors {old[:110]!r}, got {s.count(old)}")
+    actual=s.count(old)
+    if actual!=count:
+        # Keep strict anchor checking, but report a bounded excerpt of the
+        # actual generated source so the next fix need not guess its state.
+        from difflib import SequenceMatcher
+        lines=s.splitlines()
+        needle=next((line.strip() for line in old.splitlines() if line.strip()),"")
+        if needle and lines:
+            ranked=sorted(((SequenceMatcher(None,needle,line.strip(),autojunk=False).ratio(),i)
+                           for i,line in enumerate(lines) if line.strip()),reverse=True)
+            for score,i in ranked[:2]:
+                if score<0.35:continue
+                print(f"[CST source anchor] {path}:{i+1} similarity={score:.2f}",flush=True)
+                for n in range(max(0,i-2),min(len(lines),i+4)):
+                    print(f"{n+1}: {lines[n][:350]}",flush=True)
+        raise RuntimeError(f"{path}: expected {count} anchors {old[:110]!r}, got {actual}")
     p.write_text(s.replace(old,new),encoding="utf-8")
 
 root=Path("upstream/src/xrGame")
