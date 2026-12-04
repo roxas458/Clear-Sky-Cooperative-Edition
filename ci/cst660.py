@@ -1312,6 +1312,49 @@ edit(hook,'    static cst_equipment::Grounding observe_grounding(CActor& actor){
     static cst_equipment::Grounding observe_grounding(CActor& actor){''')
 edit(hook,'actor->get_money(),observe_grounding(*actor)}).c_str()',
     'actor->get_money(),observe_grounding(*actor),observe_player_look(*actor)}).c_str()')
+# NPC-facing read-only presence API. Native visual/enemy memory requires
+# CEntityAlive; do not cast transient CGameObject peers to living actors.
+# Lua scripts can opt into this separate roster query without modifying the
+# original actor singleton, dialogue state, AI relations or saved world.
+level_script=root/"level_script.cpp"
+edit(level_script,'#include "Level.h"',
+    '#include "Level.h"\n#include "ai/stalker/ai_stalker.h"\n#include "cst_native_player_lifetime.hpp"')
+edit(level_script,'LPCSTR command_line() { return Core.Params; }',
+    '''// Return a table of plain values; never hand Lua a transient object pointer.
+static luabind::object cst_npc_players(unsigned observer_id,float radius)
+{
+    auto* lua=GEnv.ScriptEngine->lua();
+    auto result=luabind::newtable(lua);
+    if(!g_pGameLevel||!IsGameTypeSingle()||observer_id>=65535||!Level().Server||
+       !Level().game_configured)return result;
+    auto* npc=smart_cast<CAI_Stalker*>(Level().Objects.net_Find(static_cast<u16>(observer_id)));
+    if(!npc||npc->getDestroy()||!npc->g_Alive())return result;
+    const auto& pos=npc->Position();
+    const auto peers=cst_native_player::recognition.nearby(
+        reinterpret_cast<std::uintptr_t>(&Level()),{pos.x,pos.y,pos.z,0.f},radius,
+        [&](const cst_native_player::Presence& peer){
+            const auto id=static_cast<u16>(peer.handle.id);
+            auto* object=Level().Objects.net_Find(id);
+            return object&&reinterpret_cast<std::uintptr_t>(object)==peer.handle.instance&&
+                object!=Level().CurrentControlEntity()&&!object->getDestroy()&&object->getVisible()&&
+                !Level().Server->ID_to_entity(id)&&Level().Server->CstOwnsPeerId(id,peer.handle.ticket);
+        });
+    unsigned index=1;
+    for(const auto& row:peers){
+        auto entry=luabind::newtable(lua);
+        entry["connection"]=row.presence.peer.connection;
+        entry["binding"]=std::to_string(row.presence.peer.binding).c_str();
+        entry["incarnation"]=std::to_string(row.presence.peer.incarnation).c_str();
+        entry["name"]=row.presence.name.c_str();
+        entry["faction"]=row.presence.faction.c_str();
+        entry["distance"]=row.distance;
+        result[index++]=entry;
+    }
+    return result;
+}
+LPCSTR command_line() { return Core.Params; }''')
+edit(level_script,'        def("get_target_obj", &g_get_target_obj),',
+    '        def("cst_npc_players", &cst_npc_players),\n        def("get_target_obj", &g_get_target_obj),')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
