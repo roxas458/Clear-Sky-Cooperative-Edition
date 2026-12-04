@@ -6,7 +6,26 @@ class CstRemotePlayerObject final : public CGameObject {
     bool initialized_=false;
     unsigned previous_motion_=~0u;
     Fbox fallback_box_{};
+    CLevel* reservation_level_=nullptr;
+    xrServer* reservation_server_=nullptr;
+    u16 reservation_id_=u16(-1);
+    u64 reservation_ticket_=0;
 public:
+    ~CstRemotePlayerObject() override {
+        // CObjectList::Destroy unregisters before deleting the instance.
+        if(reservation_ticket_&&g_pGameLevel==reservation_level_&&
+           reservation_level_->Server==reservation_server_&&
+           !reservation_level_->Objects.net_Find(reservation_id_))
+            reservation_server_->CstReleasePeerId(reservation_id_,reservation_ticket_);
+    }
+    void own_reservation(CLevel& level,u16 id,u64 ticket){
+        reservation_level_=&level;reservation_server_=level.Server;
+        reservation_id_=id;reservation_ticket_=ticket;
+    }
+    bool owns_reservation(const CLevel& level)const{
+        return reservation_ticket_&&reservation_level_==&level&&level.Server==reservation_server_&&
+            reservation_server_->CstOwnsPeerId(reservation_id_,reservation_ticket_);
+    }
     bool net_Relevant() override {return false;}
     bool net_SaveRelevant() override {return false;}
     bool UsedAI_Locations() override {return false;}
@@ -88,36 +107,41 @@ public:
 };
 
 namespace cst_native_factory {
-// The caller must own a live reservation from the local xrServer ID
-// allocator. The allocation/release lifecycle is deliberately not yet
-// connected to normal gameplay, pending validation of save/load resets.
+// Reserve through the local server allocator; never reuse a network peer ID.
 template<class Pose>
-CstRemotePlayerObject* create(CLevel& level,u16 reserved_id,const char* name,
+CstRemotePlayerObject* create(CLevel& level,const char* name,
     const std::string& model,const Pose& pose){
-    if(!level.Server||!level.game_configured||!IsGameTypeSingle()||
-       reserved_id==u16(-1)||level.Objects.net_Find(reserved_id)||
-       level.Server->ID_to_entity(reserved_id))return nullptr;
-    auto* actor=level.CurrentControlEntity();
-    if(!actor||reserved_id==actor->ID())return nullptr;
+    if(!level.Server||!level.game_configured||!IsGameTypeSingle()||!level.CurrentControlEntity())return nullptr;
+    u64 ticket=0;
+    const auto id=level.Server->CstReservePeerId(ticket);
+    if(id==u16(-1)||!ticket)return nullptr;
+    if(level.Objects.net_Find(id)||level.Server->ID_to_entity(id)||id==level.CurrentControlEntity()->ID()){
+        level.Server->CstReleasePeerId(id,ticket);return nullptr;
+    }
     auto* object=xr_new<CstRemotePlayerObject>();
-    if(!object->prepare(reserved_id,name,model)){
-        xr_delete(object);return nullptr;
+    if(!object->prepare(id,name,model)){
+        xr_delete(object);level.Server->CstReleasePeerId(id,ticket);return nullptr;
     }
     if(!object->apply_pose(pose)||!level.Objects.CstAdoptTransient(object)){
-        object->rollback();xr_delete(object);return nullptr;
+        object->rollback();xr_delete(object);level.Server->CstReleasePeerId(id,ticket);return nullptr;
     }
+    object->own_reservation(level,id,ticket);
     return object;
 }
-inline bool retire(CLevel& level,u16 id,std::uintptr_t instance){
+inline CstRemotePlayerObject* find(CLevel& level,u16 id,std::uintptr_t instance){
+    if(id==u16(-1)||!instance||!level.Server)return nullptr;
     auto* found=level.Objects.net_Find(id);
     if(!found||reinterpret_cast<std::uintptr_t>(found)!=instance||
-       found==level.CurrentControlEntity()||level.Server==nullptr||
-       level.Server->ID_to_entity(id))return false;
+       found==level.CurrentControlEntity()||level.Server->ID_to_entity(id))return nullptr;
     auto* object=dynamic_cast<CstRemotePlayerObject*>(found);
+    return object&&object->owns_reservation(level)?object:nullptr;
+}
+inline bool retire(CLevel& level,u16 id,std::uintptr_t instance){
+    auto* object=find(level,id,instance);
     if(!object)return false;
+    object->setVisible(false);
     if(!object->getDestroy())object->setDestroy(true);
-    // Normal CObjectList destruction follows. The ID reservation must be
-    // released by its owner only after unregister and before allocator reset.
+    // Normal CObjectList destruction unregisters before returning the ID.
     return true;
 }
 }
