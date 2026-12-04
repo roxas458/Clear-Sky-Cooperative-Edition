@@ -65,5 +65,18 @@ int main(){
     const auto compact=actor_presentation("actors\\ "+std::string(145,'a'),"torch",actor);
     assert(parse_presentation(compact,state)&&state.actor.present&&compact.size()<=160);
     assert(quantize(.825f)==825&&quantize(-1.f)==0&&quantize(2.f)==1000);
-    std::cout<<"PASS appearance, attachments and bounded native actor conditions\n";
+    actor.look=observe_look(1,0,0);
+    assert(actor.look.present&&actor.look.yaw==900&&actor.look.pitch==900);
+    assert(observe_look(0,1,0).pitch==1800&&observe_look(0,-1,0).pitch==0);
+    assert(!observe_look(0,0,0).present);
+    auto with_look=actor_presentation(extra,"torch",actor);
+    assert(parse_presentation(with_look,state)&&state.actor.look.present&&state.actor.look.yaw==900);
+    assert(state.mesh==extra&&state.attachment=="torch");
+    assert(parse_presentation(combined,state)&&!state.actor.look.present);
+    assert(!valid_presentation("-~1:2:3:4:5!3600:900"));
+    assert(!valid_presentation("-~1:2:3:4:5!1:1801"));
+    assert(!valid_presentation("-~1:2:3:4:5!1:900!1:900"));
+    assert(!valid_presentation("-~1:2:3:4:5!1"));
+    assert(!valid_presentation("-~1:2:3:4:5!1:"));
+    std::cout<<"PASS appearance, attachment, actor conditions and camera direction observation\n";
 }
