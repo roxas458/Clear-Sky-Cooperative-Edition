@@ -390,6 +390,125 @@ edit(root/"cst_entity_engine.inc",'''        owned.emplace(item.first,CstOwnedRe
 copyfile("ci/human_replication_test.cpp","tests/human_replication_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_human_replication_test tests/human_replication_test.cpp)\nadd_test(NAME human_replication COMMAND cst_human_replication_test)\n")
+# Actual game map widgets for peers, not fake ALife IDs or persistent tasks.
+copyfile("ci/cst_peer_markers.hpp",root/"cst_peer_markers.hpp")
+copyfile("ci/cst_party.hpp","engine/cst_party.hpp")
+copyfile("ci/cst_peer_markers.hpp","engine/cst_peer_markers.hpp")
+edit(hook,'#include "cst_party.hpp"','#include "cst_party.hpp"\n#include "cst_peer_markers.hpp"')
+edit(hook,'void reset_party_view(){party_view={};','void reset_party_view(){cst_peer_markers::cache.clear();party_view={};')
+edit(hook,'!cst_party::parse(buf,party_view)){party_view={};return;}',
+    '!cst_party::parse(buf,party_view)){cst_peer_markers::cache.clear();party_view={};return;}\n        cst_peer_markers::cache.publish(party_view,now);')
+location=root/"map_location.h"
+edit(location,'    u16 m_objectID;','    unsigned m_cst_peer_id=0;\n    u16 m_objectID;')
+edit(location,'    CMapLocation(pcstr type, u16 object_id);',
+    '''    CMapLocation(pcstr type, u16 object_id,unsigned cst_peer_id=0);
+    unsigned CstPeerId()const{return m_cst_peer_id;}
+    void CstSetPeer(const shared_str& level,const Fvector& position,const shared_str& name);''')
+location=root/"map_location.cpp"
+edit(location,'''CMapLocation::CMapLocation(pcstr type, u16 object_id)
+    : m_objectID(object_id),
+      m_owner_se_object(ai().get_alife() ? ai().alife().objects().object(m_objectID, true) : nullptr)''',
+    '''CMapLocation::CMapLocation(pcstr type, u16 object_id,unsigned cst_peer_id)
+    : m_cst_peer_id(cst_peer_id),m_objectID(object_id),
+      m_owner_se_object(!cst_peer_id&&ai().get_alife() ? ai().alife().objects().object(m_objectID, true) : nullptr)''')
+edit(location,'void CMapLocation::CalcPosition()\n{','''void CMapLocation::CstSetPeer(const shared_str& level,const Fvector& position,const shared_str& name)
+{
+    if(!m_cst_peer_id)return;
+    m_cached.m_LevelName=level;
+    m_position_global=position;
+    m_cached.m_Position.set(position.x,position.z);
+    m_cached.m_Actuality=true;
+    m_cached.m_Direction.set(0.f,1.f);
+    SetHint(name);
+    SetSerializable(false);DisablePointer();EnableSpot();
+}
+
+void CMapLocation::CalcPosition()
+{
+    if(m_cst_peer_id)return;''')
+edit(location,'const Fvector2& CMapLocation::CalcDirection()\n{','const Fvector2& CMapLocation::CalcDirection()\n{\n    if(m_cst_peer_id)return m_cached.m_Direction;')
+edit(location,'void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)\n{','''void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
+{
+    // Team spots have no local ALife object or task. Use the same native
+    // map transform/visibility and bypass all object/quest lookups.
+    if(m_cst_peer_id){
+        if(map->MapName()!=GetLevelName())return;
+        const auto position=GetPosition();
+        m_position_on_map=map->ConvertRealToLocal(position,!map->Heading());
+        sp->SetWndPos(m_position_on_map);
+        if(!map->IsRectVisible(sp->GetWndRect()))return;
+        if(map->Heading()){
+            m_position_on_map=map->ConvertRealToLocal(position,true);
+            sp->SetWndPos(m_position_on_map);
+        }
+        map->AttachChild(sp);
+        return;
+    }''')
+edit(location,'    return StringTable().translate(m_hint).c_str();','    if(m_cst_peer_id)return m_hint.c_str();\n    return StringTable().translate(m_hint).c_str();')
+manager=root/"map_manager.h"
+edit(manager,'    xr_vector<CMapLocation*> m_deffered_destroy_queue;',
+    '''    xr_vector<CMapLocation*> m_deffered_destroy_queue;
+    xr_vector<CMapLocation*> m_cst_peer_locations;
+    void CstSyncPeerLocations();
+    void CstClearPeerLocations();''')
+edit(manager,'    CMapManager();','    const xr_vector<CMapLocation*>& CstPeerLocations()const{return m_cst_peer_locations;}\n    CMapManager();')
+manager=root/"map_manager.cpp"
+edit(manager,'#include "map_location.h"','#include "map_location.h"\n#include "cst_peer_markers.hpp"')
+edit(manager,'CMapManager::~CMapManager()\n{','CMapManager::~CMapManager()\n{\n    delete_data(m_cst_peer_locations);')
+edit(manager,'void CMapManager::OnUIReset()\n{','void CMapManager::OnUIReset()\n{\n    CstClearPeerLocations();')
+edit(manager,'void CMapManager::Update()\n{','''void CMapManager::CstClearPeerLocations()
+{
+    for(auto* spot:m_cst_peer_locations)Destroy(spot);
+    m_cst_peer_locations.clear();
+}
+void CMapManager::CstSyncPeerLocations()
+{
+    const auto peers=cst_peer_markers::cache.read();
+    if(peers.empty()||!IsGameTypeSingle()||
+       !m_uiSpotXml.NavigateToNode("mp_friend_location",0)||
+       !m_uiSpotXml.NavigateToNode("mp_friend_level_spot",0)||
+       !m_uiSpotXml.NavigateToNode("mp_friend_mini_spot",0)){
+        CstClearPeerLocations();return;
+    }
+    for(auto it=m_cst_peer_locations.begin();it!=m_cst_peer_locations.end();){
+        const auto id=(*it)->CstPeerId();
+        if(std::none_of(peers.begin(),peers.end(),[&](const auto& p){return p.connection==id;})){
+            Destroy(*it);it=m_cst_peer_locations.erase(it);
+        }else ++it;
+    }
+    for(const auto& p:peers){
+        auto it=std::find_if(m_cst_peer_locations.begin(),m_cst_peer_locations.end(),
+            [&](const auto* spot){return spot->CstPeerId()==p.connection;});
+        CMapLocation* spot=nullptr;
+        if(it==m_cst_peer_locations.end()){
+            spot=xr_new<CMapLocation>("mp_friend_location",u16(-1),p.connection);
+            m_cst_peer_locations.push_back(spot);
+        }else spot=*it;
+        Fvector pos;pos.set(p.x,p.y,p.z);
+        const auto name=std::string("CST: ")+p.name;
+        spot->CstSetPeer(p.map.c_str(),pos,name.c_str());
+    }
+}
+
+void CMapManager::Update()
+{''')
+edit(manager,'    delete_data(m_deffered_destroy_queue); // from prev frame\n\n    auto it = Locations().begin();',
+    '    delete_data(m_deffered_destroy_queue); // from prev frame\n    CstSyncPeerLocations();\n\n    auto it = Locations().begin();')
+edit(root/"ui/UIMap.cpp",'''        if ((*it).actual && MapName() == (*it).location->GetLevelName())
+            (*it).location->UpdateLevelMap(this);''',
+    '''        if ((*it).actual && MapName() == (*it).location->GetLevelName())
+            (*it).location->UpdateLevelMap(this);
+    for(auto* peer:Level().MapManager().CstPeerLocations())
+        if(MapName()==peer->GetLevelName())peer->UpdateLevelMap(this);''')
+edit(root/"ui/UIMap.cpp",'''        (*it).location->UpdateMiniMap(this);''',
+    '''        (*it).location->UpdateMiniMap(this);
+    for(auto* peer:Level().MapManager().CstPeerLocations())
+        peer->UpdateMiniMap(this);''')
+edit(root/"map_spot.cpp",'bool CMapSpot::OnMouseDown(int mouse_btn)\n{',
+    'bool CMapSpot::OnMouseDown(int mouse_btn)\n{\n    if(m_map_location&&m_map_location->CstPeerId())return false;')
+copyfile("ci/peer_markers_test.cpp","tests/peer_markers_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_peer_markers_test tests/peer_markers_test.cpp)\nadd_test(NAME peer_markers COMMAND cst_peer_markers_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
