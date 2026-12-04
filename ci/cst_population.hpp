@@ -13,6 +13,8 @@ struct Report {
     bool ready=false,sample_ready=false,area_ready=false;
     unsigned sample_matched=0,sample_conflicts=0,sample_host_only=0,sample_guest_only=0;
     unsigned sample_ambiguous=0,summary_mismatch=0,graph_mismatch=0;
+    unsigned sample_faction_checked=0,sample_faction_diff=0,sample_faction_unknown=0,
+        sample_task_checked=0,sample_task_diff=0;
     std::array<Counts,3> kinds{};
     unsigned life_mismatch=0,location_mismatch=0,team_mismatch=0,
         squad_mismatch=0,site_mismatch=0,online_only=0;
@@ -89,6 +91,17 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
         }
         const auto& g=*it->second.front();
         ++out.sample_matched;
+        if(h.kind=="npc"&&h.name==g.name){
+            if(h.native_community>=0&&g.native_community>=0){
+                ++out.sample_faction_checked;
+                if(h.native_community!=g.native_community)++out.sample_faction_diff;
+            }else ++out.sample_faction_unknown;
+            if(h.alive&&g.alive&&h.level==g.level&&h.site==g.site&&
+                h.site!="-"&&h.site!="unknown"&&h.native_task&&g.native_task){
+                ++out.sample_task_checked;
+                if(h.native_task!=g.native_task)++out.sample_task_diff;
+            }
+        }
         if(h.name!=g.name||h.level!=g.level||h.graph!=g.graph||h.alive!=g.alive||
            h.team!=g.team||h.online!=g.online||h.site!=g.site||h.squad!=g.squad||
            h.members!=g.members||
@@ -191,6 +204,9 @@ inline std::string hud(const Report& r){
             std::to_string(r.sample_conflicts)+" conflicting / "+std::to_string(r.sample_ambiguous)+
             " ambiguous | sample-only H/G "+std::to_string(r.sample_host_only)+"/"+
             std::to_string(r.sample_guest_only)+" (not missing/extra)";
+        text+=" | sampled faction diff/checked/unknown "+std::to_string(r.sample_faction_diff)+"/"+
+            std::to_string(r.sample_faction_checked)+"/"+std::to_string(r.sample_faction_unknown)+
+            " | task diff/checked "+std::to_string(r.sample_task_diff)+"/"+std::to_string(r.sample_task_checked);
         if(r.area_ready)text+=" | area summaries diff "+std::to_string(r.summary_mismatch);
         return text;
     }
