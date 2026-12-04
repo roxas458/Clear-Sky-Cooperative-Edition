@@ -1423,6 +1423,56 @@ edit(hook,'    void configure_appearance(CActor& actor){',
 edit(hook,'actor->get_money(),observe_grounding(*actor),observe_player_look(*actor)}).c_str());',
     '''actor->get_money(),observe_grounding(*actor),observe_player_look(*actor)}).c_str());
             native_inventory_frame(*actor,map.c_str(),incarnation,now);''')
+# Extend the existing bounded presentation stream with additional observed
+# conditions. No network packet can apply health or status changes.
+edit(hook,'    static cst_equipment::Look observe_player_look(CActor& actor){',
+    '''    static cst_equipment::Effects observe_player_effects(CActor& actor){
+        auto& condition=actor.conditions();
+        const float psy=condition.GetPsyHealth(),satiety=condition.GetSatiety(),
+            max_power=condition.GetMaxPower();
+        if(!std::isfinite(psy)||!std::isfinite(satiety)||!std::isfinite(max_power))return {};
+        return {true,cst_equipment::quantize(psy),cst_equipment::quantize(satiety),
+            cst_equipment::quantize(max_power)};
+    }
+    static cst_equipment::Look observe_player_look(CActor& actor){''')
+edit(hook,'actor->get_money(),observe_grounding(*actor),observe_player_look(*actor)}).c_str());',
+    'actor->get_money(),observe_grounding(*actor),observe_player_look(*actor),observe_player_effects(*actor)}).c_str());')
+edit("src/cst_actor_registry.hpp",'#include "cst_native_inventory.hpp"',
+    '#include "cst_native_inventory.hpp"\n#include "cst_player_equipment.hpp"')
+edit("src/cst_actor_registry.hpp",'''        auto it=actors.find(connection);if(it!=actors.end())it->second.appearance=value;''',
+    '''        auto it=actors.find(connection);
+        cst_equipment::Presentation parsed;
+        if(it!=actors.end()&&cst_equipment::parse_presentation(value,parsed)&&
+           (!parsed.actor.present||it->second.alive||!parsed.actor.health))
+            it->second.appearance=value;''')
+edit("src/cst_actor_registry.hpp",'    std::string inventory_view(unsigned requester,unsigned target,Clock::time_point now=Clock::now())const{',
+    '''    std::string state_view(unsigned requester,unsigned target,Clock::time_point now=Clock::now())const{
+        const auto* self=current(requester,now);
+        const auto* peer=current(target,now);
+        if(!self||!peer||self->map!=peer->map)return "ERR native_state_unavailable";
+        cst_equipment::Presentation parsed;
+        if(!cst_equipment::parse_presentation(peer->appearance,parsed)||!parsed.actor.present)
+            return "ERR native_state_unavailable";
+        // Return a canonical observation, not an instruction to restore it.
+        std::ostringstream s;s<<"NATIVESTATE 1 "<<peer->connection<<' '<<peer->participant
+            <<' '<<peer->binding<<' '<<peer->incarnation<<' '<<peer->map<<' '<<peer->alive
+            <<' '<<cst_equipment::actor_presentation("-","-",parsed.actor);
+        return s.str();
+    }
+    std::string inventory_view(unsigned requester,unsigned target,Clock::time_point now=Clock::now())const{''')
+edit("src/cst_actor_registry.hpp",'now-i->second.at>std::chrono::seconds(3)?nullptr:&i->second;',
+    'now<i->second.at||now-i->second.at>std::chrono::seconds(3)?nullptr:&i->second;')
+edit("src/server.cpp",'    if(op=="NATIVEINVPUT")',
+    '''    if(op=="NATIVESTATEREAD"){
+        unsigned target=0;
+        if(!(in>>target)||!target||!end(in))return "ERR native_state_request";
+        return world.actor_registry.state_view(id,target);
+    }
+    if(op=="NATIVEINVPUT")''')
+edit(hook,'            native_focus_status+=" | Stamina "+std::to_string((state.power+5)/10)+"%";',
+    '''            native_focus_status+=" | Stamina "+std::to_string((state.power+5)/10)+"%";
+            if(state.effects.present)
+                native_focus_status+=" | Psy "+std::to_string((state.effects.psy+5)/10)+"%";''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
