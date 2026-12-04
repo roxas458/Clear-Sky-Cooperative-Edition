@@ -1,4 +1,4 @@
-#include "../engine/cst_world_items.hpp"
+#include "../src/cst_world_items.hpp"
 #include <iostream>
 #include <limits>
 #define CHECK(expr) do { if(!(expr)){std::cerr<<"world items check failed at "<<__LINE__<<": "<<#expr<<std::endl;return 1;} } while(false)
