@@ -1,4 +1,5 @@
-#pragma once
+#ifndef CST_NPC_REST_ANIMATION_HPP_INCLUDED
+#define CST_NPC_REST_ANIMATION_HPP_INCLUDED
 #include <string>
 #include <cmath>
 #include <algorithm>
@@ -109,3 +110,4 @@ inline float correction(float local,unsigned remote,bool once,bool first){
     return first?delta:(std::max)(-.08f,(std::min)(.08f,delta));
 }
 }
+#endif // CST_NPC_REST_ANIMATION_HPP_INCLUDED

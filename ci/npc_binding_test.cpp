@@ -1,4 +1,9 @@
 #include "../engine/cst_npc_binding.hpp"
+// Same wire helpers are copied to multiple physical directories.
+// This translation unit must compile even when both copies are included.
+#include "../src/cst_npc_rest_animation.hpp"
+#include "../src/cst_npc_props.hpp"
+#include "../src/cst_npc_audio.hpp"
 #include <cassert>
 #include <iostream>
 #include <sstream>

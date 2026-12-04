@@ -222,6 +222,13 @@ if "--generated" in sys.argv:
     assert "->LL_MotionDefName_dbg(" not in animation
     assert "cst_rest_animation::correction" in animation and "m_cst_rest_phase_pending=false" in animation
     assert "cst_live_rest_blend" in animation
+    # The same pure helper may be included via both src and engine paths.
+    for name in ("cst_npc_rest_animation.hpp", "cst_npc_props.hpp", "cst_npc_audio.hpp"):
+        guard = name.upper().replace(".HPP", "_HPP_INCLUDED")
+        canonical = (root / "ci" / name).read_text(encoding="utf-8")
+        assert canonical.startswith("#ifndef " + guard + "\n#define " + guard + "\n"), name
+        for directory in ("src", "engine", "upstream/src/xrGame"):
+            assert (root / directory / name).read_text(encoding="utf-8") == canonical, (directory, name)
     assert "confirmed.script_visual" in movement_hook and "activity_eligible(local,remote)" in movement_hook
     assert "activity_visual=%u" in movement_hook and "[CST NPC activity]" in animation
     assert "confirmed.props_visual" in movement_hook and "props_eligible(local,remote)" in movement_hook

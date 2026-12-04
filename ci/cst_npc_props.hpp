@@ -1,4 +1,5 @@
-#pragma once
+#ifndef CST_NPC_PROPS_HPP_INCLUDED
+#define CST_NPC_PROPS_HPP_INCLUDED
 #include <string>
 #include <vector>
 #include <set>
@@ -41,3 +42,4 @@ inline bool confirmed(const std::string& previous,const std::string& current){
     return previous==current&&decode(current,parsed);
 }
 }
+#endif // CST_NPC_PROPS_HPP_INCLUDED

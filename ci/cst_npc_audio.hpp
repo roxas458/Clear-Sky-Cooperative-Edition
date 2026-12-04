@@ -1,4 +1,5 @@
-#pragma once
+#ifndef CST_NPC_AUDIO_HPP_INCLUDED
+#define CST_NPC_AUDIO_HPP_INCLUDED
 #include <string>
 #include <cstdint>
 #include <limits>
@@ -66,3 +67,4 @@ public:
     }
 };
 }
+#endif // CST_NPC_AUDIO_HPP_INCLUDED
