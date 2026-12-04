@@ -1921,7 +1921,7 @@ edit(hook,'        if(story_read(buf.data(),static_cast<unsigned>(buf.size()))<=
             story_fresh_read(buf.data(),capacity,&quest_sample):story_read(buf.data(),capacity);
         if(read_result<=0||!cst_story::parse(buf.data(),v)||!v.host){''')
 edit(hook,'cst_quest_execution::gate.publish(v,map);',
-    'cst_quest_execution::gate.publish(v,map,now,quest_sample);')
+    '{if(quest_sample)cst_quest_execution::gate.publish(v,map,now,quest_sample);\n            else cst_quest_execution::gate.clear();}')
 edit(hook,'story_hud+=" | Native quest coordination ON";',
     'story_hud+=" | Shared quest execution ON";')
 # Apply only already existing child objectives with a purely declarative
