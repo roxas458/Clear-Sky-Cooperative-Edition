@@ -125,6 +125,17 @@ int main(){
     assert(!confirmed()); // same cached sample
     execution.publish(proof,"marsh",now,2);
     assert(confirmed()); // independent reply, unchanged journal revision
+    execution.publish(proof,"marsh",now+std::chrono::milliseconds(1700),2);
+    assert(!confirmed(now+std::chrono::milliseconds(1801)));
+    execution.clear();
+    execution.publish(proof,"marsh",now,1);
+    execution.publish(proof,"marsh",now,2);
+    auto inconsistent=proof;inconsistent.members[1].journal.flags.clear();
+    execution.publish(inconsistent,"marsh",now,2);
+    assert(!confirmed());
+    execution.publish(proof,"marsh",now,1);
+    execution.publish(proof,"marsh",now,2);
+    assert(confirmed());
     assert(!execution.completed("marsh","intro",0,2,0,required,now));
     assert(!execution.completed("marsh","intro",1,2,1,required,now));
     assert(!execution.completed("marsh","intro",0,3,1,required,now));
