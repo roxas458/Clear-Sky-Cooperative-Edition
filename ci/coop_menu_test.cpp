@@ -10,6 +10,10 @@ int main(){
     assert(plan(Mode::Resume,"192.168.1.2","Host","story_01",2,p));
     assert(plan(Mode::Join,"192.168.1.2","Guest","",0,p)&&p.server.empty());
     assert(p.worker=="guest 192.168.1.2 --name Guest --isolated-lan --visual --world");
+    assert(native_sync_options(Mode::Join)==" --native-npc --zone-reconcile --entity-replication");
+    assert(native_sync_options(Mode::Create).empty());
+    assert(native_sync_options(Mode::Resume).empty());
+    assert(native_sync_options(Mode::Solo).empty());
     assert(!plan(Mode::Create,"0.0.0.0","Host","story_01",4,p));
     assert(!plan(Mode::Create,"127.0.0.1","Host","../story",4,p));
     assert(!plan(Mode::Create,"127.0.0.1","Host","story_01",5,p));
