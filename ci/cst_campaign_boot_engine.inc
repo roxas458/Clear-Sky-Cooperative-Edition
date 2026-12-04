@@ -71,6 +71,12 @@ bool cst_boot_cached_checkpoint(){
                 cst_boot_result="Conflicting checkpoint - startup refused";
                 Msg("[CST] %s",cst_boot_result);return false;
             }
+            // Explicit opt-in diagnostic: preserve the armed network plan
+            // and let the player use the original New Game menu instead.
+            if(cst_runtime::read_env("CST_MANUAL_START")=="1"){
+                cst_boot_result="Manual host start - choose New Game";
+                Msg("[CST] %s",cst_boot_result);return false;
+            }
             // Use the original Clear Sky new-game path. The current native
             // difficulty setting is retained; no automatic story mutations.
             cst_boot_result="Starting host campaign introduction";
