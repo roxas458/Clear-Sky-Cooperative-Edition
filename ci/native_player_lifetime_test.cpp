@@ -113,5 +113,19 @@ int main(){
     first.scope=101;first.handle.ticket=9;recognition.publish(first,at);
     assert(recognition.nearby(100,{0,0,0,0},4,verify,at).empty());
     assert(recognition.nearby(101,{0,0,0,0},4,verify,at).size()==1);
-    std::cout<<"PASS native player lifetime, interaction and NPC-facing presence registry\n";
+    recognition.clear();
+    assert(recognition.nearby(101,{0,0,0,0},4,verify,at).empty());
+    RetryBook retry;
+    assert(retry.allow(a,at));
+    assert(!retry.allow(a,at+std::chrono::milliseconds(999)));
+    assert(retry.allow(a,at+std::chrono::seconds(1)));
+    assert(!retry.allow(a,at));
+    assert(retry.allow(next,at)); // same connection, different generation
+    assert(retry.allow(b,at));
+    retry.prune({next});
+    assert(retry.allow(b,at));
+    assert(!retry.allow(next,at));
+    retry.clear();assert(retry.allow(next,at));
+    assert(!retry.allow({},at));
+    std::cout<<"PASS native player lifetime, recognition and identity-bound retry budget\n";
 }
