@@ -1,5 +1,6 @@
 #pragma once
 #include "cst_zone_census.hpp"
+#include <deque>
 #include <map>
 #include <set>
 #include <string>
@@ -18,6 +19,22 @@ inline bool candidate(const cst_zone::Row& r,const std::string& scope){
 inline bool same(const cst_zone::Row& a,const cst_zone::Row& b){
     return cst_zone::key(a)==cst_zone::key(b)&&a.graph==b.graph&&a.level==b.level&&a.team==b.team;
 }
+// A rolling creation budget prevents a permanent population ceiling.
+// Keep it across map changes and reconnects; steady-clock time is local.
+class CreationBudget {
+    std::deque<cst_zone::Clock::time_point> recent_;
+public:
+    bool available(cst_zone::Clock::time_point now=cst_zone::Clock::now()){
+        if(!recent_.empty()&&now<recent_.back())return false;
+        while(!recent_.empty()&&now-recent_.front()>=std::chrono::seconds(30))
+            recent_.pop_front();
+        return recent_.size()<8;
+    }
+    bool record(cst_zone::Clock::time_point now=cst_zone::Clock::now()){
+        if(!available(now))return false;
+        recent_.push_back(now);return true;
+    }
+};
 struct Decisions {
     std::map<std::string,cst_zone::Row> create;
     std::set<std::string> withdraw;
