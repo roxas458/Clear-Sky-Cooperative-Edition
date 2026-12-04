@@ -23,6 +23,8 @@ struct Report {
     using SiteKey=std::tuple<std::string,std::string,unsigned>;
     std::map<SiteKey,std::set<std::string>> host_sites,guest_sites;
     unsigned sites_mismatch=0,rosters_mismatch=0;
+    unsigned native_faction_compared=0,native_faction_diff=0,native_faction_unknown=0,
+        native_task_diff=0,native_task_compared=0;
 };
 inline unsigned kind(const cst_zone::Row& r){return r.kind=="npc"?0:r.kind=="mutant"?1:2;}
 struct Index {
@@ -102,6 +104,14 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
         if(h.site!=g.site)++out.site_mismatch;
         if(h.online!=g.online)++out.online_only;
         if(h.kind=="npc"){
+            if(h.native_community>=0&&g.native_community>=0){
+                ++out.native_faction_compared;
+                if(h.native_community!=g.native_community)++out.native_faction_diff;
+            }else ++out.native_faction_unknown;
+            if(h.native_task&&g.native_task&&h.site==g.site&&h.level==g.level){
+                ++out.native_task_compared;
+                if(h.native_task!=g.native_task)++out.native_task_diff;
+            }
             const auto& hd=h.appearance;const auto& gd=g.appearance;
             // R rows have no appearance data. Missing metadata is unknown,
             // never evidence of a match or a different model.
@@ -138,6 +148,9 @@ inline std::string hud(const Report& r){
         " unknown "+std::to_string(r.profile_unavailable)+
         " names/models/factions "+std::to_string(r.name_mismatch)+"/"+
         std::to_string(r.model_mismatch)+"/"+std::to_string(r.faction_mismatch)+
-        " profile diff "+std::to_string(r.profile_mismatch);
+        " profile diff "+std::to_string(r.profile_mismatch)+
+        " | native factions diff/checked/unknown "+std::to_string(r.native_faction_diff)+"/"+
+        std::to_string(r.native_faction_compared)+"/"+std::to_string(r.native_faction_unknown)+
+        " tasks diff/checked "+std::to_string(r.native_task_diff)+"/"+std::to_string(r.native_task_compared);
 }
 }
