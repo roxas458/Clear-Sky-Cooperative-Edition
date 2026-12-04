@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.74.6",
-        "src/server.cpp": "Clear Sky Together 0.74.6",
-        "src/cst_gui.cpp": "0.74.6",
-        "src/cst_launcher.cpp": "0.74.6",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.6] frame hook active:",
-        "ci-runtime/CST_0.74.6_README.txt": "0.74.6",
+        "CMakeLists.txt": "VERSION 0.74.7",
+        "src/server.cpp": "Clear Sky Together 0.74.7",
+        "src/cst_gui.cpp": "0.74.7",
+        "src/cst_launcher.cpp": "0.74.7",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.7] frame hook active:",
+        "ci-runtime/CST_0.74.7_README.txt": "0.74.7",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.74.6"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.74.7"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -266,6 +266,20 @@ if "--generated" in sys.argv:
     assert "C++ terminate before BugTrap" in shutdown_debug and "BT_CallCppFilter();" in shutdown_debug
     assert 'cst_shutdown::write("CApplication destructor body complete");' in shutdown_app
     assert "cst_shutdown_trace_test" in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    shutdown_core = (root / "upstream/src/xrCore/xrCore.cpp").read_text(encoding="utf-8")
+    task_source = (root / "upstream/src/xrCore/Threading/TaskManager.cpp").read_text(encoding="utf-8")
+    persistent = (root / "upstream/src/xrEngine/IGame_Persistent.cpp").read_text(encoding="utf-8")
+    ai_base = (root / "upstream/src/xrAICore/AISpaceBase.cpp").read_text(encoding="utf-8")
+    assert shutdown_app.index("g_pGamePersistent->CstDisconnectForShutdown();") < shutdown_app.index("    Device.Shutdown();")
+    fallback = persistent.split("void IGame_Persistent::CstDisconnectForShutdown()", 1)[1].split("void IGame_Persistent::OnAppEnd()", 1)[0]
+    assert "if (!g_pGameLevel)" in fallback
+    assert fallback.index("g_pGameLevel->net_Stop();") < fallback.index("DestroyLevel(g_pGameLevel);") < fallback.index("Disconnect();")
+    assert "VERIFY(!m_game_graph);" in ai_base
+    assert shutdown_core.index("TaskScheduler->Shutdown();") < shutdown_core.index("TaskScheduler = nullptr;") < shutdown_core.index("SDL_LogSetOutputFunction(cst_previous_sdl_log, cst_previous_sdl_log_data);") < shutdown_core.index("FS._destroy();")
+    assert "void TaskManager::Shutdown()" in task_source and "shouldStop.exchange(true" in task_source
+    assert "thread.join();" in task_source and 'cst_shutdown::write("task workers joined");' in task_source
+    assert "exception_origin(exPtrs->ExceptionRecord->ExceptionAddress)" in shutdown_debug
+    assert (root / "ci-runtime/ENGINE_LIFECYCLE_0747.md").is_file()
     ast.parse((root / "ci/shutdown_trace_wire_test.py").read_text(encoding="utf-8"))
     assert 'st->SetText("Cooperative");' in menu
     for path in (root / "tests").glob("*.py"):
