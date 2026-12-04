@@ -48,5 +48,32 @@ int main(){
     assert(decode_ticket(room.request(next,"PRETICKET "+std::to_string(view.revision),now),ticket));
     room.leave(next);
     assert(room.admission("Next",ticket,now)=="ERR handoff_invalid"&&room.idle(now));
-    std::cout<<"PASS active campaign reservation, checkpoint binding, sealing and cancellation\n";
+    // Even a peer that polls forever cannot hold an unused seat forever.
+    unsigned stale=0;
+    assert(decode(room.join_live(stale,"Stale",1,5,2,true,now),view));
+    for(unsigned sec=5;sec<60;sec+=5)
+        assert(decode(room.request(stale,"PREREAD",now+std::chrono::seconds(sec)),view));
+    assert(room.request(stale,"PREREAD",now+std::chrono::seconds(60))=="ERR pre_member");
+    assert(room.idle(now+std::chrono::seconds(60)));
+    // A prepared but unconsumed ticket has its own non-renewable deadline.
+    const auto start=now+std::chrono::seconds(61);
+    unsigned expired=0;
+    assert(decode(room.join_live(expired,"Expired",1,5,2,true,start),view));
+    auto prepare=[&](const char* op){
+        return room.request(expired,std::string(op)+" "+std::to_string(view.revision),start);
+    };
+    assert(decode(prepare("PREENTER"),view));
+    assert(decode(prepare("PRECOMMIT"),view));
+    assert(decode_ticket(prepare("PRETICKET"),ticket));
+    for(unsigned sec=5;sec<120;sec+=5)
+        assert(room.authorize_transfer(expired,"Expired",ticket,start+std::chrono::seconds(sec)));
+    assert(!room.authorize_transfer(expired,"Expired",ticket,start+ticket_duration));
+    assert(room.idle(start+ticket_duration));
+    // Cancellation frees the room even before the old control socket closes.
+    unsigned cancelled=0;
+    const auto cancel_at=start+ticket_duration;
+    assert(decode(room.join_live(cancelled,"Cancel",1,5,2,true,cancel_at),view));
+    assert(decode(room.request(cancelled,"PREABORT",cancel_at),view));
+    assert(room.idle(cancel_at));
+    std::cout<<"PASS active campaign reservation, checkpoint binding, sealing, cancellation and hard expiry\n";
 }
