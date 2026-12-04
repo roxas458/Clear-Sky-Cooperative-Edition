@@ -41,8 +41,8 @@ for folder in (Path("engine"), root):
     # Route around the direct-step vertical limit via the existing checked
     # native graph path. Keep the 80 m range and 3 m vertical safety limit.
     edit(folder/"cst_native_npc.hpp",
-        "return d2>36.f && d2<=6400.f && std::abs(dy)<=3.f;",
-        "return std::isfinite(d2) && d2<=6400.f && std::abs(dy)<=3.f && (d2>36.f || std::abs(dy)>.6f);")
+        "return d2>2.25f && d2<=6400.f && std::abs(dy)<=3.f;",
+        "return std::isfinite(d2) && d2<=6400.f && std::abs(dy)<=3.f && (d2>2.25f || std::abs(dy)>.6f);")
 edit(hook,"confirmed.stationary.count(match.host_id)&&cst_exp::idle_lease(here,host)",
     "confirmed.stationary.count(match.host_id)&&cst_npc_binding::position_aligned(here,host)&&cst_exp::idle_lease(here,host)")
 edit(hook,'+" unmatched "+std::to_string(npc_unmatched)+" excluded "+std::to_string(npc_excluded);',
