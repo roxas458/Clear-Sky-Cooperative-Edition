@@ -117,7 +117,7 @@ edit(worker,'        return static_cast<int>(code);',r"""        if(supervised&&
 # the visible menu can commit to quitting. No engine starts on cancellation.
 edit(worker,'        STARTUPINFOW startup{}; startup.cb=sizeof(startup);',
     '''        if(!stage.wait()){
-            std::cerr<<"[CST] Native transition cancelled or expired"<<std::endl;return 1;
+            std::cerr<<"[CST] Native transition failed: wait result "<<stage.wait_result\n                     <<" (0=cancelled, 258=timeout, 4294967295=wait failed)"<<std::endl;return 1;
         }
         STARTUPINFOW startup{}; startup.cb=sizeof(startup);''')
 # Managed native servers alone poll local stop requests at the accept boundary.
