@@ -54,5 +54,19 @@ int main(){
     const auto revision=store.revision;
     std::istringstream duplicate(wire.str());assert(store.submit(1,1,"marsh",duplicate)=="OK STORYSCAN");
     assert(store.revision==revision);
-    std::cout<<"PASS journal serialization, native script flags and shared quest convergence\n";
+    auto next=host;next.flags.insert("script_event_done");next.flags.erase("base_open");
+    const auto event_cursor=store.next_event;
+    std::ostringstream next_wire;write(next_wire,next);
+    std::istringstream next_input(next_wire.str());
+    assert(store.submit(1,1,"marsh",next_input)=="OK STORYSCAN");
+    assert(store.next_event==event_cursor+2);
+    assert(parse(store.view(1,2),view)&&view.events.back().kind=="flag_off");
+    std::istringstream retry(next_wire.str());assert(store.submit(1,1,"marsh",retry)=="OK STORYSCAN");
+    assert(store.next_event==event_cursor+2);
+    next.flags_complete=false;next.flags.clear();
+    std::ostringstream partial_wire;write(partial_wire,next);
+    std::istringstream partial_input(partial_wire.str());
+    assert(store.submit(1,1,"marsh",partial_input)=="OK STORYSCAN");
+    assert(store.next_event==event_cursor+2);
+    std::cout<<"PASS journal serialization, native script flags, idempotent observations and shared quest convergence\n";
 }
