@@ -13,13 +13,20 @@ struct Index {
     std::map<std::string,const Row*> rows;
     std::set<std::string> duplicate;
     std::map<std::string,std::set<std::string>> members;
+    std::map<std::string,unsigned> names;
     explicit Index(const std::vector<Row>& source) {
         for(const auto& row:source){
             const auto key=cst_zone::key(row);
             if(key.empty())continue;
+            ++names[row.name];
             if(!rows.emplace(key,&row).second)duplicate.insert(key);
             if(row.kind!="squad"&&row.squad!="-")members[row.squad].insert(key);
         }
+        // Native object names are registry-wide, even when section or kind
+        // differs. Never authorize operations on an aliased name.
+        for(const auto& item:rows)
+            if(item.second->name=="unknown"||names.at(item.second->name)!=1)
+                duplicate.insert(item.first);
         for(const auto& key:duplicate)rows.erase(key);
     }
     const Row* find(const std::string& k)const {
@@ -27,8 +34,9 @@ struct Index {
     }
     bool exact_group(const Row& group,const Index& other,const Row& remote)const{
         if(group.kind!="squad"||remote.kind!="squad"||group.name!=remote.name||
-           group.team!=remote.team||group.story||remote.story||group.members==0||
-           group.members!=remote.members)return false;
+           group.team!=remote.team||group.team==255||group.story||remote.story||group.members==0||
+           group.members!=remote.members||!group.alive||!remote.alive||
+           group.site!=remote.site)return false;
         // A shared name must also designate one unique group in each registry.
         auto count=[&](const Index& idx){
             unsigned n=0;
@@ -43,13 +51,15 @@ struct Index {
         for(const auto& key:a->second){
             const auto* l=find(key);const auto* h=other.find(key);
             if(!l||!h||l->story||h->story||!l->alive||!h->alive||
-               l->team!=h->team||l->site!=h->site)return false;
+               l->team!=h->team||l->team!=group.team||l->site!=h->site||
+               l->level!=group.level||h->level!=remote.level||
+               l->online!=group.online||h->online!=remote.online)return false;
         }
         return true;
     }
 };
 inline bool same_state(const Row& a,const Row& b){
-    return cst_zone::key(a)==cst_zone::key(b)&&a.level==b.level&&
+    return cst_zone::key(a)==cst_zone::key(b)&&a.name==b.name&&a.level==b.level&&
         a.graph==b.graph&&a.team==b.team&&a.online==b.online&&
         a.alive==b.alive&&a.squad==b.squad&&a.site==b.site&&a.members==b.members;
 }
@@ -66,7 +76,7 @@ struct History {
         events.push_back({type,key,rev});if(events.size()>64)events.pop_front();
     }
     bool observe(const Snapshot& snapshot){
-        if(!snapshot.owner||!snapshot.census.complete){clear();return false;}
+        if(!snapshot.owner||!snapshot.revision||!snapshot.census.complete||!cst_zone::valid(snapshot.census)){clear();return false;}
         const auto& c=snapshot.census;
         const bool same=owner==snapshot.owner&&scope==c.scope&&guid0==c.guid0&&guid1==c.guid1&&vertices==c.vertices;
         if(same&&snapshot.revision<=revision)return false;
@@ -112,8 +122,8 @@ struct Report {
 };
 inline Report compare(const Census& local,const Census& remote,const History& history){
     Report result;
-    result.complete=local.complete&&remote.complete&&cst_zone::compatible(local,remote);
-    if(!cst_zone::compatible(local,remote))return result;
+    result.complete=local.complete&&remote.complete&&cst_zone::valid(local)&&cst_zone::valid(remote)&&cst_zone::compatible(local,remote);
+    if(!cst_zone::valid(local)||!cst_zone::valid(remote)||!cst_zone::compatible(local,remote))return result;
     Index a(local.rows),b(remote.rows);
     result.ambiguous=static_cast<unsigned>(a.duplicate.size()+b.duplicate.size());
     for(const auto& pair:b.rows){
@@ -137,7 +147,7 @@ inline Report compare(const Census& local,const Census& remote,const History& hi
 inline bool switch_candidate(const Row& local,const Row& host,const std::string& map){
     return !local.story&&!host.story&&local.alive&&host.alive&&
         local.level==map&&host.level==map&&local.graph==host.graph&&
-        local.team==host.team&&cst_zone::key(local)==cst_zone::key(host)&&
+        local.team==host.team&&local.team!=255&&local.name==host.name&&cst_zone::key(local)==cst_zone::key(host)&&
         local.online!=host.online&&local.squad==host.squad&&local.site==host.site;
 }
 // Bounded breadth-first traversal. Return one existing native graph edge,
