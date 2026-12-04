@@ -533,6 +533,58 @@ edit("src/server.cpp",'        if(!p.level.empty()&&now-p.presence_at<=std::chro
 copyfile("ci/native_player_lifetime_test.cpp","tests/native_player_lifetime_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_native_player_lifetime_test tests/native_player_lifetime_test.cpp)\nadd_test(NAME native_player_lifetime COMMAND cst_native_player_lifetime_test)\n")
+# Dedicated native remote-player object factory. This candidate is compiled
+# with the engine, but not called by the presentation loop until local ID
+# reservation/release across ALife reload is verified.
+copyfile("ci/cst_native_remote_object.inc",root/"cst_native_remote_object.inc")
+edit(root/"GameObject.h",'    virtual ~CGameObject();',
+    '''    virtual ~CGameObject();
+protected:
+    bool CstInitRemoteIdentity(u16 id,LPCSTR name,LPCSTR model,IRenderVisual* visual);
+    void CstDestroyRemoteIdentity();
+public:''')
+edit(root/"GameObject.cpp",'void CGameObject::net_Destroy()\n{',
+    '''bool CGameObject::CstInitRemoteIdentity(u16 id,LPCSTR name,LPCSTR model,IRenderVisual* visual)
+{
+    if(m_spawned||renderable.visual||!visual||id==u16(-1))return false;
+    cName_set(name);cNameSect_set("cst_remote_player");
+    NameVisual=model;renderable.visual=visual;
+    m_story_id=ALife::_STORY_ID(-1);m_server_flags.zero();
+    m_spawned=true;m_spawn_time=Device.dwFrame;m_bObjectRemoved=false;
+    setID(id);setLocal(false);setSVU(false);setReady(true);
+    setEnabled(false);setVisible(false);
+    spatial.type=0;XFORM().identity();
+    return true;
+}
+void CGameObject::CstDestroyRemoteIdentity()
+{
+    setVisible(false);setEnabled(false);setReady(false);
+    cNameVisual_set(nullptr);
+    xr_delete(m_lua_game_object);
+    m_spawned=false;
+}
+void CGameObject::net_Destroy()
+{''')
+edit(root.parent/"xrEngine/xr_object_list.h",'    IGameObject* Create(pcstr name);',
+    '''    IGameObject* Create(pcstr name);
+    // Adoption only of an already initialized, nonlocal, unsaved object.
+    bool CstAdoptTransient(IGameObject* object);''')
+edit(root.parent/"xrEngine/xr_object_list.cpp",'IGameObject* CObjectList::Create(pcstr name)\n{',
+    '''bool CObjectList::CstAdoptTransient(IGameObject* object)
+{
+    if(!object||object->ID()==u16(-1)||object->Local()||object->net_Relevant()||
+       object->net_SaveRelevant()||!object->is_spawned()||object->getDestroy()||
+       object->H_Parent()||net_Find(object->ID()))return false;
+    if(std::find(objects_active.begin(),objects_active.end(),object)!=objects_active.end()||
+       std::find(objects_sleeping.begin(),objects_sleeping.end(),object)!=objects_sleeping.end())return false;
+    objects_sleeping.push_back(object);
+    net_Register(object);
+    return true;
+}
+IGameObject* CObjectList::Create(pcstr name)
+{''')
+edit(hook,'namespace cst_engine {',
+    '#include "GameObject.h"\n#include "xrServer.h"\n#include "cst_native_remote_object.inc"\nnamespace cst_engine {')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
