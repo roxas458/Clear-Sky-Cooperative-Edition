@@ -321,7 +321,7 @@ edit(zone,'            r.free_movement=cst_zone_free(creature)?1:0;',
             if(r.kind=="npc"){
                 if(auto* human=smart_cast<CSE_ALifeHumanAbstract*>(creature)){
                     const int community=static_cast<int>(human->Community());
-                    if(community>=0&&community<=65535)r.native_community=community;
+                    if(human->Community()!=NO_COMMUNITY_INDEX&&community>=0&&community<=65535)r.native_community=community;
                     if(r.alive&&r.site!="-"&&r.site!="unknown"&&
                        creature->m_smart_terrain_id!=ALife::_OBJECT_ID(-1)){
                         auto* site=registry.object(creature->m_smart_terrain_id,true);
@@ -334,6 +334,12 @@ edit(zone,'            r.free_movement=cst_zone_free(creature)?1:0;',
 # Preserve native community/task observations in the server A catalogue.
 edit("src/cst_unified_alife.hpp",'r.graph,r.online,r.alive,r.members,0,r.team,r.site,r.squad};',
     'r.graph,r.online,r.alive,r.members,0,r.team,r.site,r.squad,r.native_community,r.native_task};')
+# The checkpoint archive already persists the complete census wire. Include
+# the newly observed community/task in archive divergence detection as well.
+edit("src/cst_world_archive.hpp",'if(x.name!=y.name||x.level!=y.level||x.graph!=y.graph||x.team!=y.team||x.alive!=y.alive||',
+    '''if(x.name!=y.name||x.level!=y.level||x.graph!=y.graph||x.team!=y.team||x.alive!=y.alive||
+               (x.native_community>=0&&y.native_community>=0&&x.native_community!=y.native_community)||
+               (x.native_task&&y.native_task&&x.native_task!=y.native_task)||''')
 # Factory authorization is narrow, opt-in and pre-registration.
 edit(root/"alife_simulator_base.h",'LPCSTR cst_name = nullptr, unsigned cst_team = 255);',
     'LPCSTR cst_name = nullptr, unsigned cst_team = 255, const cst_detail::Detail* cst_human = nullptr);')
