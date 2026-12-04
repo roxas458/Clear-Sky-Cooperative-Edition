@@ -16,6 +16,28 @@ def read(name):
 def digest(name):
     return hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
 
+def expected_patched_header(source, target, expected_edits):
+    """Replay only the declared literal header edits; never execute overlay code."""
+    result = read(source)
+    overlay = ast.parse(read("ci/cst660.py"), filename="ci/cst660.py")
+    applied = 0
+    for node in overlay.body:
+        if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
+            continue
+        call = node.value
+        if not isinstance(call.func, ast.Name) or call.func.id != "edit" or not call.args:
+            continue
+        if not isinstance(call.args[0], ast.Constant) or call.args[0].value != target:
+            continue
+        require(len(call.args) == 3 and not call.keywords, "Unexpected header edit signature: " + target)
+        old, new = (ast.literal_eval(arg) for arg in call.args[1:])
+        require(isinstance(old, str) and isinstance(new, str) and old and result.count(old) == 1,
+                "Unexpected header edit anchor: " + target + ": " + str(old)[:100])
+        result = result.replace(old, new)
+        applied += 1
+    require(applied == expected_edits, "Header edit count changed: " + target)
+    return result
+
 def audit():
     workflow = read(".github/workflows/windows-build.yml")
     triggers = workflow.split("\npermissions:", 1)[0]
@@ -42,7 +64,6 @@ def audit():
     require("max_online=4" in read("src/cst_campaign_catalog.hpp"), "Campaign capacity changed")
     require("beta_join_ok(ip)" in read("src/cst_coop_menu.cpp"), "Missing beta join gate")
     pairs = {
-        "ci/cst_world_archive.hpp": "src/cst_world_archive.hpp",
         "ci/world_archive_test.cpp": "tests/world_archive_test.cpp",
         "ci/cst_object_reservation.hpp": "src/cst_object_reservation.hpp",
         "ci/object_reservation_test.cpp": "tests/object_reservation_test.cpp",
@@ -57,11 +78,9 @@ def audit():
         "ci/cst_entity_replication.hpp": "engine/cst_entity_replication.hpp",
         "ci/cst_entity_engine.inc": "upstream/src/xrGame/cst_entity_engine.inc",
         "ci/entity_replication_test.cpp": "tests/entity_replication_test.cpp",
-        "ci/cst_unified_alife.hpp": "src/cst_unified_alife.hpp",
         "ci/shared_alife_test.cpp": "tests/shared_alife_test.cpp",
         "ci/cst_npc_binding.hpp": "engine/cst_npc_binding.hpp",
         "ci/npc_binding_test.cpp": "tests/npc_binding_test.cpp",
-        "ci/cst_actor_registry.hpp": "src/cst_actor_registry.hpp",
         "ci/actor_registry_test.cpp": "tests/actor_registry_test.cpp",
         "ci/cst_pre_session.hpp": "src/cst_pre_session.hpp",
         "ci/cst_pre_helper.inc": "src/cst_pre_helper.inc",
@@ -81,9 +100,42 @@ def audit():
         "ci/world_authority_test.cpp": "tests/world_authority_test.cpp",
         "ci/character_profiles_test.cpp": "tests/character_profiles_test.cpp",
         "ci/replication_lab_test.cpp": "tests/replication_lab_test.cpp",
+        "ci/cst_campaign_recovery.hpp": "src/cst_campaign_recovery.hpp",
+        "ci/cst_character_archive.hpp": "src/cst_character_archive.hpp",
+        "ci/cst_native_inventory.hpp": "src/cst_native_inventory.hpp",
+        "ci/cst_player_equipment.hpp": "src/cst_player_equipment.hpp",
+        "ci/cst_native_player_lifetime.hpp": "engine/cst_native_player_lifetime.hpp",
+        "ci/cst_native_remote_object.inc": "upstream/src/xrGame/cst_native_remote_object.inc",
+        "ci/cst_population.hpp": "engine/cst_population.hpp",
+        "ci/cst_quest_execution.hpp": "src/cst_quest_execution.hpp",
+        "ci/cst_quest_progress.hpp": "src/cst_quest_progress.hpp",
+        "ci/cst_netopt.hpp": "src/cst_netopt.hpp",
+        "ci/native_player_lifetime_test.cpp": "tests/native_player_lifetime_test.cpp",
+        "ci/player_equipment_test.cpp": "tests/player_equipment_test.cpp",
+        "ci/door_confirmations_test.cpp": "tests/door_confirmations_test.cpp",
+        "ci/cst_quest_journal_test.cpp": "tests/cst_quest_journal_test.cpp",
+        "ci/netopt_test.cpp": "tests/netopt_test.cpp",
     }
     for source, target in pairs.items():
         require(digest(source) == digest(target), "Stale generated file: " + target)
+    # These three headers intentionally differ from their copied templates.
+    # Require the exact final text after every declared edit, not mere presence.
+    patched = {
+        "src/cst_actor_registry.hpp": ("ci/cst_actor_registry.hpp", 7),
+        "src/cst_unified_alife.hpp": ("ci/cst_unified_alife.hpp", 1),
+        "src/cst_world_archive.hpp": ("ci/cst_world_archive.hpp", 1),
+    }
+    for target, (source, count) in patched.items():
+        require(read(target) == expected_patched_header(source, target, count),
+                "Unexpected generated header: " + target)
+    for name in ("cst_native_inventory.hpp", "cst_player_equipment.hpp",
+                 "cst_native_player_lifetime.hpp", "cst_population.hpp",
+                 "cst_quest_execution.hpp", "cst_quest_progress.hpp"):
+        require(digest("ci/" + name) == digest("upstream/src/xrGame/" + name),
+                "Stale native generated header: " + name)
+    for marker in ('op=="CAMPAIGNRECOVERY"', 'op=="NATIVEINVCHANGES"',
+                   'line=="NETCAPS2"', "world.checkpoint.published_checksum()"):
+        require(marker in server, "Missing current protocol integration: " + marker)
     cmake = read("CMakeLists.txt")
     require("add_test(NAME native_menu_ux " in cmake, "Missing native UX CTest")
     require("add_test(NAME world_archive " in cmake and "python ci/world_archive_wire_test.py " in workflow, "Missing world archive regressions")
@@ -112,6 +164,7 @@ def audit():
         "overlays": len(overlays),
         "literal_copy_inputs_checked": len(sources),
         "verified_generated_copies": {target: digest(target) for target in pairs.values()},
+        "verified_patched_headers": {target: digest(target) for target in patched},
         "manual_only": False,
         "build_request_path": "ci/BUILD_REQUEST.txt",
         "ordinary_source_push_builds": False,
