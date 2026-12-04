@@ -63,6 +63,11 @@ try:
         assert viewer("NETREAD DYNREAD")=="ERR invalid_netread"
         assert viewer("NETCAPS")=="NETCAPS 1" # renegotiation clears baseline
         assert viewer("NETREAD WORLD")==original
+        delta=conn("Delta")
+        # Four slots include Host, Viewer, Delta and the DLL Guest.
+        assert delta("NETCAPS2")=="NETCAPS 2"
+        assert delta("NETREAD WORLD")==original
+        assert delta("NETREAD WORLD")=="NETSAME"
         assert dll.cst_start(b"127.0.0.1",port,b"Guest")
         assert dll.cst_tick(b"marsh",2,0,0)
         wait(lambda:stats().get("cache")=="on")
@@ -78,6 +83,15 @@ try:
         fresh=host("WORLD")
         assert fresh!=original
         assert viewer("NETREAD WORLD")==fresh
+        patch=delta("NETREAD WORLD")
+        assert patch.startswith("NETDELTA "),patch[:80]
+        _,generation,base,prefix,suffix,size,middle=patch.split(" ",6)
+        assert int(generation)==1 and int(base)==len(original)
+        prefix,suffix,size=map(int,(prefix,suffix,size))
+        reconstructed=original[:prefix]+middle+(original[-suffix:] if suffix else "")
+        assert reconstructed==fresh and len(reconstructed)==size
+        assert delta("NETCAPS")=="NETCAPS 1"
+        assert delta("NETREAD WORLD")==fresh
         wait(lambda:snapshot()==fresh)
         assert host("HIDE")=="OK HIDE"
         wait(lambda:snapshot().startswith("WORLD ") and " | E " not in snapshot())
