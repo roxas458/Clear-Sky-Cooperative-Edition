@@ -214,6 +214,60 @@ edit(switcher,'    object->m_bOnline = true;\n\n    NET_Packet tNetPacket;',
 copyfile("ci/spawn_profile_test.cpp","tests/spawn_profile_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_spawn_profile_test tests/spawn_profile_test.cpp)\nadd_test(NAME spawn_profile_catalogue COMMAND cst_spawn_profile_test)\n")
+# Compare full native registries, independently of render visibility.
+for folder in (Path("engine"),root):
+    copyfile("ci/cst_population.hpp",folder/"cst_population.hpp")
+edit(hook,'#include "cst_spawn_profile.hpp"','#include "cst_spawn_profile.hpp"\n#include "cst_population.hpp"')
+edit(hook,'    unsigned zone_corrected=0;',
+    '''    unsigned zone_corrected=0;
+    cst_population::Report population_report;
+    std::chrono::steady_clock::time_point population_at{};
+    unsigned population_owner=0;
+    std::string population_scope;
+    void reset_population(){population_report={};population_at={};population_owner=0;population_scope.clear();}''')
+edit(hook,'void reset_zone_view(){cst_zone::mailbox.reset();',
+    'void reset_zone_view(){reset_population();cst_zone::mailbox.reset();')
+edit(hook,'if(!snapshot.owner){zone_view={};zone_hud=" | Zone: waiting";return;}',
+    'if(!snapshot.owner){reset_population();zone_view={};zone_hud=" | Zone: waiting";return;}')
+edit(hook,'        zone_view=std::move(snapshot);',
+    '''        if(role==1){
+            if(population_owner!=snapshot.owner||population_scope!=map||
+               snapshot.census.scope!=map||!snapshot.census.complete||
+               now-population_at>std::chrono::seconds(3))reset_population();
+            if(!pending.first.empty()){
+                cst_zone::Census local;std::string verb;
+                std::istringstream input(pending.first);
+                if(input>>verb&&verb=="ZONEPUT"&&cst_zone::read(input,local)&&local.scope==map){
+                    population_report=cst_population::compare(local,snapshot.census);
+                    population_at=now;population_owner=snapshot.owner;population_scope=map;
+                }else reset_population();
+            }
+            zone_hud+=cst_population::hud(population_report);
+        }else reset_population();
+        zone_view=std::move(snapshot);''')
+# Refuse to treat inconsistent native squad links as a complete census.
+zone=root/"cst_zone_engine.hpp"
+edit(zone,'            r.members=(unsigned)group->squad_members().size();r.alive=r.members?1:0;',
+    '''            r.members=(unsigned)group->squad_members().size();r.alive=r.members?1:0;
+            for(const auto& member:group->squad_members()){
+                auto* m=member.second;
+                if(!m||registry.object(member.first,true)!=m||m->ID!=member.first||m->m_group_id!=group->ID)
+                    complete=false;
+            }''')
+edit(zone,'            if(creature->m_group_id!=ALife::_OBJECT_ID(-1))\n                r.squad=cst_zone_name(registry.object(creature->m_group_id,true));',
+    '''            if(creature->m_group_id!=ALife::_OBJECT_ID(-1)){
+                auto* group_object=registry.object(creature->m_group_id,true);
+                auto* parent_group=smart_cast<CSE_ALifeOnlineOfflineGroup*>(group_object);
+                r.squad=cst_zone_name(group_object);
+                if(!parent_group)complete=false;
+                else{
+                    const auto member=parent_group->squad_members().find(creature->ID);
+                    if(member==parent_group->squad_members().end()||member->second!=creature)complete=false;
+                }
+            }''')
+copyfile("ci/population_test.cpp","tests/population_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_population_test tests/population_test.cpp)\nadd_test(NAME shared_population COMMAND cst_population_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
