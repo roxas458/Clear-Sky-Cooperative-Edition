@@ -747,6 +747,34 @@ edit(hook,'''            float t=1.f;
             }''')
 edit(hook,'normal.set(to.x-obstacle->x,0.f,to.z-obstacle->z);',
     'normal.set(to.x-obstacle_feet.x,0.f,to.z-obstacle_feet.z);')
+# Automatic host door observation and guest reconciliation, limited to
+# stable non-story doors. No guest-side script commands or lock changes.
+edit(hook,'    cst_inter::Snapshot inter_view;',
+    '    cst_inter::Snapshot inter_view;\n    cst_inter::DoorConfirmations door_confirmations;')
+edit(hook,'void reset_interactions(){inter_view={};',
+    'void reset_interactions(){door_confirmations.clear();inter_view={};')
+edit(hook,'inter_view={};inter_hud=" | objects: waiting";return;',
+    'door_confirmations.clear();inter_view={};inter_hud=" | objects: waiting";return;')
+edit(hook,'        unsigned matched=0,different=0,applied=0;',
+    '''        const bool door_sample=role==1&&doors_enabled&&
+            door_confirmations.observe(snapshot,map,now);
+        unsigned matched=0,different=0,applied=0;''')
+edit(hook,'            if(doors_enabled&&cst_inter::may_apply(here,host)){',
+    '            if(door_sample&&door_confirmations.allows(here,host)){')
+edit(hook,'''                if(auto* door=smart_cast<CPhysicObject*>(candidate->object)){
+                    door->anim_time_set(host.phase);++applied;
+                }''',
+    '''                if(auto* door=smart_cast<CPhysicObject*>(candidate->object)){
+                    cst_inter::Object live;
+                    if(!door->getDestroy()&&level.Objects.net_Find(door->ID())==candidate->object&&
+                       describe_interaction(candidate->object,live)&&
+                       live.id==here.id&&door_confirmations.allows(live,host)){
+                        door->anim_time_set(host.phase);++applied;
+                    }
+                }''')
+copyfile("ci/door_confirmations_test.cpp","tests/door_confirmations_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_door_confirmations_test tests/door_confirmations_test.cpp)\nadd_test(NAME door_confirmations COMMAND cst_door_confirmations_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
