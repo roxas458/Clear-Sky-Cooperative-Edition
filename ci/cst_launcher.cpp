@@ -128,7 +128,9 @@ int wmain(int argc,wchar_t** argv) {
         setvar(L"CST_ALIFE_CAPTURE",host?L"1":L"0"); setvar(L"CST_WORLD_DIAGNOSTICS",L"1");
         setvar(L"CST_VISUALS",visual?L"1":L"0"); setvar(L"CST_LABELS",visual?L"1":L"0");
         setvar(L"CST_HUD",L"1"); setvar(L"CST_NPC_VISUALS",L"0"); setvar(L"CST_ANIMATIONS",L"0");
-        setvar(L"CST_OUTFIT",host?L"0":L"1");
+        // Cooperative participants use the same stock actor appearance.
+        // Host/guest is an authority role, not a cosmetic selection.
+        setvar(L"CST_OUTFIT",L"0");
         setvar(L"CST_MODEL_0",L"actors\\stalker_neutral\\stalker_neutral_1.ogf");
         setvar(L"CST_MODEL_1",L"actors\\stalker_nebo\\stalker_nebo_1.ogf");
         std::wstring command=L"\""+exe.wstring()+L"\""+args;
