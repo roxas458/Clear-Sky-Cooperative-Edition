@@ -10,7 +10,9 @@ struct AreaCounts {
     unsigned host_alive=0,guest_alive=0,host_dead=0,guest_dead=0;
 };
 struct Report {
-    bool ready=false;
+    bool ready=false,sample_ready=false,area_ready=false;
+    unsigned sample_matched=0,sample_conflicts=0,sample_host_only=0,sample_guest_only=0;
+    unsigned sample_ambiguous=0,summary_mismatch=0,graph_mismatch=0;
     std::array<Counts,3> kinds{};
     unsigned life_mismatch=0,location_mismatch=0,team_mismatch=0,
         squad_mismatch=0,site_mismatch=0,online_only=0;
@@ -54,9 +56,53 @@ inline bool coherent(const cst_zone::Census& c){
 }
 inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host){
     Report out;
-    if(!guest.complete||!host.complete||guest.scope!=host.scope||
-        !cst_zone::valid(guest)||!cst_zone::valid(host)||
-        !cst_zone::compatible(guest,host)||!coherent(guest)||!coherent(host))return out;
+    if(guest.scope!=host.scope||!cst_zone::valid(guest)||!cst_zone::valid(host)||
+        !cst_zone::compatible(guest,host))return out;
+    // The global area summaries are bounded independently of detailed rows.
+    // They describe aggregate population, not exact identity or ownership.
+    if(guest.areas_complete&&host.areas_complete){
+        using Key=std::pair<std::string,unsigned>;
+        using Value=std::tuple<unsigned,unsigned,unsigned,unsigned>;
+        std::map<Key,Value> h,g;
+        for(const auto& a:host.areas)h.emplace(Key{a.level,a.team},Value{a.live,a.online,a.dead,a.groups});
+        for(const auto& a:guest.areas)g.emplace(Key{a.level,a.team},Value{a.live,a.online,a.dead,a.groups});
+        for(const auto& row:h){
+            const auto it=g.find(row.first);
+            if(it==g.end()||it->second!=row.second)++out.summary_mismatch;
+        }
+        for(const auto& row:g)if(!h.count(row.first))++out.summary_mismatch;
+        out.area_ready=true;
+    }
+    Index hs,gs;
+    for(const auto& row:host.rows)hs.add(row);
+    for(const auto& row:guest.rows)gs.add(row);
+    for(const auto& row:hs.keys){
+        const auto it=gs.keys.find(row.first);
+        const auto& h=*row.second.front();
+        if(!hs.unique(row.second)||(it!=gs.keys.end()&&!gs.unique(it->second))){
+            ++out.sample_ambiguous;continue;
+        }
+        if(it==gs.keys.end()){
+            if(gs.names.count(h.name))++out.sample_ambiguous;
+            else ++out.sample_host_only;
+            continue;
+        }
+        const auto& g=*it->second.front();
+        ++out.sample_matched;
+        if(h.name!=g.name||h.level!=g.level||h.graph!=g.graph||h.alive!=g.alive||
+           h.team!=g.team||h.online!=g.online||h.site!=g.site||h.squad!=g.squad||
+           h.members!=g.members||
+           (h.native_community>=0&&g.native_community>=0&&h.native_community!=g.native_community)||
+           (h.native_task&&g.native_task&&h.native_task!=g.native_task))
+            ++out.sample_conflicts;
+    }
+    for(const auto& row:gs.keys)if(!hs.keys.count(row.first)){
+        if(!gs.unique(row.second)||hs.names.count(row.second.front()->name))++out.sample_ambiguous;
+        else ++out.sample_guest_only;
+    }
+    out.sample_ready=true;
+    // Sample-only observations never authorize reconciliation.
+    if(!guest.complete||!host.complete||!coherent(guest)||!coherent(host))return out;
     Index a,b;
     std::map<std::string,std::set<std::string>> host_rosters,guest_rosters;
     for(const auto& r:host.rows){
@@ -77,9 +123,15 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
             if(r.alive)++area.guest_alive;else ++area.guest_dead;
         }
     }
-    for(const auto& item:host_rosters)if(guest_rosters[item.first]!=item.second)++out.rosters_mismatch;
+    for(const auto& item:host_rosters){
+        const auto it=guest_rosters.find(item.first);
+        if(it==guest_rosters.end()||it->second!=item.second)++out.rosters_mismatch;
+    }
     for(const auto& item:guest_rosters)if(!host_rosters.count(item.first))++out.rosters_mismatch;
-    for(const auto& item:out.host_sites)if(out.guest_sites[item.first]!=item.second)++out.sites_mismatch;
+    for(const auto& item:out.host_sites){
+        const auto it=out.guest_sites.find(item.first);
+        if(it==out.guest_sites.end()||it->second!=item.second)++out.sites_mismatch;
+    }
     for(const auto& item:out.guest_sites)if(!out.host_sites.count(item.first))++out.sites_mismatch;
     for(const auto& item:out.areas){
         const auto& area=item.second;
@@ -99,6 +151,7 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
         const auto& g=*it->second.front();++c.matched;
         if(h.alive!=g.alive)++out.life_mismatch;
         if(h.level!=g.level)++out.location_mismatch;
+        if(h.graph!=g.graph)++out.graph_mismatch;
         if(h.team!=g.team)++out.team_mismatch;
         if(h.squad!=g.squad||(h.kind=="squad"&&h.members!=g.members))++out.squad_mismatch;
         if(h.site!=g.site)++out.site_mismatch;
@@ -132,7 +185,15 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
     out.ready=true;return out;
 }
 inline std::string hud(const Report& r){
-    if(!r.ready)return " | Population: waiting for complete compatible rosters";
+    if(!r.ready){
+        if(!r.sample_ready)return " | Population: waiting for compatible snapshots";
+        auto text=" | Population sampled: "+std::to_string(r.sample_matched)+" matched / "+
+            std::to_string(r.sample_conflicts)+" conflicting / "+std::to_string(r.sample_ambiguous)+
+            " ambiguous | sample-only H/G "+std::to_string(r.sample_host_only)+"/"+
+            std::to_string(r.sample_guest_only)+" (not missing/extra)";
+        if(r.area_ready)text+=" | area summaries diff "+std::to_string(r.summary_mismatch);
+        return text;
+    }
     const auto& n=r.kinds[0];const auto& m=r.kinds[1];const auto& s=r.kinds[2];
     return " | NPC H/G "+std::to_string(n.host)+"/"+std::to_string(n.guest)+
         " missing "+std::to_string(n.missing)+" extra "+std::to_string(n.extra)+
@@ -140,6 +201,7 @@ inline std::string hud(const Report& r){
         " | Mutants missing/extra "+std::to_string(m.missing)+"/"+std::to_string(m.extra)+
         " | Squads missing/extra "+std::to_string(s.missing)+"/"+std::to_string(s.extra)+
         " links "+std::to_string(r.squad_mismatch)+
+        " graph diff "+std::to_string(r.graph_mismatch)+
         " rosters diff "+std::to_string(r.rosters_mismatch)+
         " | Site affiliation diff "+std::to_string(r.sites_mismatch)+
         " | NPC areas diff "+std::to_string(r.area_mismatch)+
