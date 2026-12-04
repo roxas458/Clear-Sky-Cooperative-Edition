@@ -14,6 +14,9 @@ int main(){
     ++s.revision;CHECK(update(1)==1);
     s.world.rows[0].x=5.f;++s.revision;CHECK(update(2)==1);
     CHECK(v.shown.begin()->second.x==5.f);
+    s.world.rows[0].x=6.f;CHECK(update(2)==1);
+    CHECK(v.shown.begin()->second.x==5.f); // same revision cannot move a preview
+    s.world.rows[0].x=5.f;
     local.rows={r};CHECK(update(2)==0); // nearby original: no duplicate
     local.rows.clear();CHECK(update(2)==0); // repeated snapshot cannot recreate
     ++s.revision;CHECK(update(3)==1);
