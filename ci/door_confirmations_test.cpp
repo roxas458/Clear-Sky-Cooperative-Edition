@@ -29,5 +29,15 @@ int main(){
     ++s.revision;s.host=2;assert(c.observe(s,"marsh",now+std::chrono::seconds(4))&&!c.allows(local,s.objects[0]));
     assert(!c.observe(s,"cordon",now+std::chrono::seconds(4)));
     assert(!c.allows(local,s.objects[0]));
-    std::cout<<"PASS stable door observations, identity, scope, revision and expiry\n";
+    c.clear();s.host=1;s.revision=1;s.objects={host};
+    assert(c.observe(s,"marsh",now));
+    ++s.revision;assert(c.observe(s,"marsh",now));
+    assert(!c.consume(local,host,now+std::chrono::seconds(4)));
+    assert(c.consume(local,host,now));
+    assert(!c.consume(local,host,now));
+    assert(!c.observe(s,"marsh",now));
+    assert(!c.consume(local,host,now));
+    ++s.revision;assert(c.observe(s,"marsh",now));
+    assert(c.consume(local,host,now));
+    std::cout<<"PASS stable door observations and one-use confirmations\n";
 }
