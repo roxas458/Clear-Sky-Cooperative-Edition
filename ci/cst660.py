@@ -198,8 +198,8 @@ edit(root.parent/"xrServerEntities/xrServer_Objects_ALife_Monsters.h",'    void 
 with (root.parent/"xrServerEntities/xrServer_Objects_ALife_Monsters.cpp").open("a",encoding="utf-8") as f:
     f.write('\n#ifdef XRGAME_EXPORTS\n#include "cst_spawn_profile_native.inc"\n#endif\n')
 switcher=root/"alife_switch_manager.cpp"
-edit(switcher,'#include "alife_object_registry.h"',
-    '#include "alife_object_registry.h"\n#include "xrServer_Objects_ALife_Monsters.h"\n#include "cst_spawn_profile.hpp"\n#include "cst_spawn_profile_switch.inc"')
+edit(switcher,'#include "Level.h"',
+    '#include "Level.h"\n#include "xrServer_Objects_ALife_Monsters.h"\n#include "cst_spawn_profile.hpp"\n#include "cst_spawn_profile_switch.inc"')
 edit(switcher,'    object->m_bOnline = true;\n\n    NET_Packet tNetPacket;',
     '''    // This is the original native offline-to-online transition, before
     // the engine creates a client-side model or animation state.
@@ -307,7 +307,7 @@ inline bool valid(const Row& r){''')
         }
         c.rows.push_back(std::move(r));''')
 # The capture path does not choose a new character or modify the host.
-edit(zone,'#include "cst_entity_replication.hpp"','#include "cst_entity_replication.hpp"\n#include "specific_character.h"\n#include "cst_human_capture.inc"')
+edit(zone,'#include "ai_space.h"','#include "ai_space.h"\n#include "specific_character.h"\n#include "cst_human_capture.inc"')
 copyfile("ci/cst_human_capture.inc",root/"cst_human_capture.inc")
 edit(zone,'            r.free_movement=cst_zone_free(creature)?1:0;',
     '''            r.free_movement=cst_zone_free(creature)?1:0;
@@ -589,7 +589,7 @@ edit(root/"id_generator.h",'    IC VALUE_ID tfGetID(VALUE_ID tValueID = tInvalid
 edit(root/"xrServer.h",'    id_generator_type m_tID_Generator;',
     '''    id_generator_type m_tID_Generator;
     xr_map<u16,u64> m_cst_peer_ids;
-    u64 m_cst_peer_ticket=0;''')
+''')
 edit(root/"xrServer.h",'    IC void clear_ids() { m_tID_Generator = id_generator_type(); }',
     '''    IC void clear_ids() {
         // QuickLoad normally removes all client objects before this call.
@@ -610,8 +610,10 @@ edit(root/"xrServer.cpp",'CSE_Abstract* xrServer::ID_to_entity(u16 ID)\n{',
     if(id==u16(-1)||ID_to_entity(id)||m_cst_peer_ids.count(id)){
         Msg("! [CST] local peer ID reservation conflict");return u16(-1);
     }
-    if(++m_cst_peer_ticket==0)++m_cst_peer_ticket;
-    m_cst_peer_ids.emplace(id,m_cst_peer_ticket);ticket=m_cst_peer_ticket;
+    // Main-thread-only, process-wide tickets survive replacement of xrServer.
+    static u64 next_peer_ticket=0;
+    if(++next_peer_ticket==0)++next_peer_ticket;
+    m_cst_peer_ids.emplace(id,next_peer_ticket);ticket=next_peer_ticket;
     return id;
 }
 bool xrServer::CstOwnsPeerId(u16 id,u64 ticket)const
@@ -657,7 +659,7 @@ edit(hook,'    cst_native_player::Registry native_players;',
         const auto retired=native_players.take_retired();
         if(!g_pGameLevel)return;
         for(const auto& h:retired)
-            cst_native_factory::retire(Level(),static_cast<u16>(h.id),h.instance);
+            cst_native_factory::retire(Level(),static_cast<u16>(h.id),h.instance,h.ticket);
     }
     void reset_native_players(){
         native_players.clear();retire_native_players();native_retry.clear();
@@ -668,7 +670,7 @@ edit(hook,'    cst_native_player::Registry native_players;',
         if(!native_players.contains(key))return false;
         const auto h=native_players.handle(key);
         if(h.id!=cst_native_player::no_object){
-            auto* object=cst_native_factory::find(level,static_cast<u16>(h.id),h.instance);
+            auto* object=cst_native_factory::find(level,static_cast<u16>(h.id),h.instance,h.ticket);
             if(object&&!object->getDestroy()&&object->cNameVisual()==model.c_str()&&object->apply_pose(p))
                 return true;
             native_players.detach(key,h);retire_native_players();
@@ -680,8 +682,8 @@ edit(hook,'    cst_native_player::Registry native_players;',
         if(!object)return false;
         auto* engine_object=static_cast<IGameObject*>(object);
         const auto instance=reinterpret_cast<std::uintptr_t>(engine_object);
-        if(!native_players.attach(key,{object->ID(),instance},level.CurrentControlEntity()->ID())){
-            cst_native_factory::retire(level,object->ID(),instance);return false;
+        if(!native_players.attach(key,{object->ID(),instance,object->reservation_ticket()},level.CurrentControlEntity()->ID())){
+            cst_native_factory::retire(level,object->ID(),instance,object->reservation_ticket());return false;
         }
         Msg("[CST] native player ready: peer=%u local=%u",p.id,object->ID());
         return true;
@@ -720,7 +722,7 @@ edit(hook,'    bool player_target(const Fvector& eye,const Fvector& dir,float ra
         if(!g_pGameLevel)return nullptr;
         const auto h=native_players.handle({p.id,p.binding,p.incarnation});
         if(h.id==cst_native_player::no_object)return nullptr;
-        auto* object=cst_native_factory::find(Level(),static_cast<u16>(h.id),h.instance);
+        auto* object=cst_native_factory::find(Level(),static_cast<u16>(h.id),h.instance,h.ticket);
         Fvector feet;unsigned motion;
         return object&&object->body_pose(feet,motion)?object:nullptr;
     }
@@ -797,7 +799,7 @@ edit(hook,'                const auto& peer=peers[i];',
                     const cst_native_player::Peer key{peer.id,peer.binding,peer.incarnation};
                     const auto h=native_players.handle(key);
                     if(h.id!=cst_native_player::no_object){
-                        auto* native=cst_native_factory::find(level,static_cast<u16>(h.id),h.instance);
+                        auto* native=cst_native_factory::find(level,static_cast<u16>(h.id),h.instance,h.ticket);
                         if(!native||peer.outfit>=profiles.size()||
                            cst_equipment::mesh_key(native->cNameVisual().c_str()?native->cNameVisual().c_str():"")!=
                            cst_equipment::mesh_key(profiles[peer.outfit].model)){
