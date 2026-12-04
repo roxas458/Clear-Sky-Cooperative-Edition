@@ -905,8 +905,8 @@ edit(hook,'    cst_profile::Profiles profiles;',
             appearance_catalog.clear();
             for(const auto& profile:profiles)appearance_catalog.add(profile.model);
             for(const auto* section:pSettings->sections()){
-                if(section&&section->Name.c_str()&&pSettings->line_exist(section->Name,"actor_visual")){
-                    const auto* asset=pSettings->r_string(section->Name,"actor_visual");
+                if(section&&section->Name.c_str()&&pSettings->line_exist(section->Name.c_str(),"actor_visual")){
+                    const auto* asset=pSettings->r_string(section->Name.c_str(),"actor_visual");
                     if(asset&&*asset)appearance_catalog.add(asset);
                 }
             }
@@ -941,6 +941,8 @@ edit(hook,'present_native(level,peer,profiles[peer.outfit].model,now);','present
 edit(hook,'void clear_players() { reset_native_players(); proxies.clear();','void clear_players() { reset_native_players(); player_models.clear(); proxies.clear();')
 edit(hook,'if(!present)it=player_bindings.erase(it);else ++it;',
     'if(!present){player_models.erase(it->first);it=player_bindings.erase(it);}else ++it;')
+edit(hook,'} else { reset_native_players(); proxies.clear(); player_failed.clear(); player_bindings.clear(); }',
+    '} else { reset_native_players(); player_models.clear(); proxies.clear(); player_failed.clear(); player_bindings.clear(); }')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
