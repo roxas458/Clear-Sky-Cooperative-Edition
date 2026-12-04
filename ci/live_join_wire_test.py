@@ -88,9 +88,41 @@ with tempfile.TemporaryDirectory() as td:
                 assert game("JOIN Guest").startswith("OK JOIN ")
                 assert h("CAMPAIGNPLAYER")=="CAMPAIGNPLAYER 1 1"
                 assert game("CHECKPOINT META")==f"SAVE 2 {len(data+b' updated')}"
+                # An already-connected name can be rejected by an earlier
+                # duplicate-player guard. That alone does not prove ticket use.
+                roster=h("CAMPAIGNROSTER")
+                assert roster.startswith("CAMPAIGNROSTER 1 2 "),roster
                 with peer(port) as replay:
                     assert replay("HANDOFF Guest "+ticket)=="OK HANDOFF"
-                    assert replay("JOIN Guest")=="ERR handoff_invalid"
+                    reply=replay("JOIN Guest")
+                    assert reply.startswith("ERR "),reply
+                    assert h("CAMPAIGNROSTER")==roster
+            # Remove the duplicate-name condition and check the consumed
+            # ticket itself. Do not allow arbitrary rejection here.
+            deadline=time.monotonic()+5
+            while True:
+                roster=h("CAMPAIGNROSTER")
+                if roster.startswith("CAMPAIGNROSTER 1 1 "):break
+                assert time.monotonic()<deadline,roster
+                time.sleep(.05)
+            host_loaded(h)
+            with peer(port) as replay:
+                assert replay("HANDOFF Guest "+ticket)=="OK HANDOFF"
+                reply=replay("JOIN Guest")
+                assert reply=="ERR handoff_invalid",reply
+            assert h("CAMPAIGNROSTER")==roster
+            # A genuinely new reservation still works for the disconnected
+            # participant, proving that the consumed token was the rejection.
+            with peer(port) as fresh:
+                host_loaded(h)
+                fresh_ticket=prepare(fresh,"Guest")
+                assert fresh_ticket!=ticket
+                assert fresh("PRESEAL "+fresh_ticket)=="OK SEAL"
+                with peer(port) as rejoined:
+                    assert rejoined("HANDOFF Guest "+fresh_ticket)=="OK HANDOFF"
+                    reply=rejoined("JOIN Guest")
+                    assert reply.startswith("OK JOIN "),reply
+                    assert h("CAMPAIGNROSTER").startswith("CAMPAIGNROSTER 1 2 ")
     finally:
         if process.poll() is None:process.kill()
         process.wait(timeout=5)
