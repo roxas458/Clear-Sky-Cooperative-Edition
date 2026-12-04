@@ -99,5 +99,21 @@ int main(){
     assert(states.state_view(2,1,t)=="ERR native_state_unavailable");
     states.remove(1);
     assert(states.state_view(1,1,t)=="ERR native_state_unavailable");
-    std::cout<<"PASS actor lifecycle, independent inventory and native state observations\n";
+    Registry equipment;
+    assert(equipment.observe(1,1,0,1,"marsh",1,t));
+    std::istringstream equip1("0 1 marsh 2 1 2 3 detector 1000 2 1 4 outfit 800 2 6 E 3 4");
+    assert(equipment.inventory_submit(1,equip1,t)=="OK NATIVEINV");
+    auto equipped=equipment.inventory_view(1,1,t);
+    assert(equipped.find(" E 3 4")!=std::string::npos);
+    std::istringstream equip2("0 1 marsh 2 1 2 3 detector 1000 2 1 4 outfit 800 2 6 E 65535 4");
+    assert(equipment.inventory_submit(1,equip2,t)=="OK NATIVEINV");
+    auto changed=equipment.inventory_view(1,1,t);
+    assert(changed!=equipped&&changed.find(" E 65535 4")!=std::string::npos);
+    std::istringstream missing("0 1 marsh 2 1 2 3 detector 1000 2 1 4 outfit 800 2 6 E 999 4");
+    assert(equipment.inventory_submit(1,missing,t)=="ERR native_inventory_identity");
+    assert(equipment.inventory_view(1,1,t)==changed);
+    std::istringstream retry_equipment("0 1 marsh 2 1 2 3 detector 1000 2 1 4 outfit 800 2 6 E 65535 4");
+    assert(equipment.inventory_submit(1,retry_equipment,t)=="OK NATIVEINV");
+    assert(equipment.inventory_view(1,1,t)==changed);
+    std::cout<<"PASS actor lifecycle, inventory, state and active equipment observations\n";
 }
