@@ -1680,6 +1680,23 @@ edit(hook,'''            Fvector feet;feet.set(p.x,p.y,p.z);unsigned motion=p.mo
 # only for confirmed NPC pairs. The idle guard is in the binding helper.
 edit(hook,'                npc_hud+=" | host AI leases";',
     '                npc_hud+=" | host AI leases"+npc_bindings.behavior().text();')
+# Inventory & Interaction: expose observational changes only to the
+# owning live actor. A consumed door confirmation cannot apply twice.
+edit(hook,'live.id==here.id&&door_confirmations.allows(live,host))',
+    'live.id==here.id&&door_confirmations.consume(live,host,now))')
+edit("src/server.cpp",'    if(op=="NATIVEINVREAD"){',
+    '''    if(op=="NATIVEINVCHANGES"&&end(in)){
+        const auto* row=world.actor_registry.inventory_record(id);
+        if(!row)return "ERR native_inventory_unavailable";
+        const auto& c=row->changes;
+        return "NATIVEINVCHANGES 1 "+std::to_string(row->binding)+" "+
+            std::to_string(row->revision)+" "+std::to_string(c.known)+" "+
+            std::to_string(c.added)+" "+std::to_string(c.removed)+" "+
+            std::to_string(c.replaced)+" "+std::to_string(c.relocated)+" "+
+            std::to_string(c.condition_changed)+" "+std::to_string(c.equipment_known)+" "+
+            std::to_string(c.active_changed)+" "+std::to_string(c.outfit_changed);
+    }
+    if(op=="NATIVEINVREAD"){''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
