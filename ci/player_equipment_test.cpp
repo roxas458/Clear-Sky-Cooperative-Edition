@@ -52,7 +52,15 @@ int main(){
     assert(!valid_presentation("-~1:2:3:4:4294967296"));
     assert(!valid_presentation("-~1:2:3:4"));
     assert(!valid_presentation("-~01:2:3:4:5"));
-    assert(!valid_presentation("-~1:2:3:4:5:6"));
+    assert(valid_presentation("-~1:2:3:4:5:6"));
+    assert(!valid_presentation("-~1:2:3:4:5:7"));
+    assert(!valid_presentation("-~1:2:3:4:5:6:1"));
+    assert(!valid_presentation("-~1:2:3:4:5:"));
+    actor.grounding=Grounding::jump;
+    assert(parse_presentation(actor_presentation(extra,"torch",actor),state)&&state.actor.grounding==Grounding::jump);
+    assert(parse_presentation(combined,state)&&state.actor.grounding==Grounding::unknown);
+    assert(surface_height(Grounding::ground)&&surface_height(Grounding::landing)&&surface_height(Grounding::climb));
+    assert(!surface_height(Grounding::fall)&&!surface_height(Grounding::jump));
     assert(!valid_presentation("-~1:2:3:4:-5"));
     const auto compact=actor_presentation("actors\\ "+std::string(145,'a'),"torch",actor);
     assert(parse_presentation(compact,state)&&state.actor.present&&compact.size()<=160);
