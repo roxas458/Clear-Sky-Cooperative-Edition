@@ -83,6 +83,15 @@ inline bool transition_allowed(const std::string& name){
            (part("begin")||part("end")||part("start")||part("stop")||part("enter")||part("exit")));
 }
 inline bool clip_allowed(const std::string& name){return allowed(name)||transition_allowed(name);}
+// A specific stationary full-body activity is stronger evidence than
+// a stale target gait. Generic "idle" alone is not sufficient.
+inline bool specific_rest(const std::string& clip){
+    if(!clip_allowed(clip))return false;
+    return has_part(clip,"sit")||has_part(clip,"sitting")||
+        has_part(clip,"sleep")||has_part(clip,"sleeping")||
+        has_part(clip,"rest")||has_part(clip,"campfire")||
+        activity(clip)!=Activity::None;
+}
 inline constexpr unsigned unknown_phase=1000;
 inline bool phase_valid(unsigned phase){return phase<=unknown_phase;}
 inline unsigned sample_phase(float current,float total,bool once){

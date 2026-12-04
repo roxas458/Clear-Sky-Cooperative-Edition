@@ -401,7 +401,14 @@ int main(){
     al.x+=2.f;sp=state_plan(al,ah,true,true,true,true);
     assert(sp.mode==Mode::Route&&!sp.animation&&sp.audio);
     al.x=ah.x;ah.detail.gait=2;
+    assert(observed_state(ah)==State::Sitting&&state_plan(al,ah,true,true,true,true).animation);
+    ah.detail.speed=.5f;
     assert(observed_state(ah)==State::Moving&&!state_plan(al,ah,true,true,true,true).animation);
+    ah.detail.speed=0;ah.detail.rest_cycle="norm_idle_0";
+    assert(observed_state(ah)==State::Moving&&!state_plan(al,ah,true,true,true,true).animation);
+    ah.detail.rest_cycle="sit_idle_0";al.detail.speed=.2f;
+    assert(!state_plan(al,ah,true,true,true,true).animation);
+    al.detail.speed=0;
     ah.detail.gait=1;ah.detail.rest_cycle="sleep_idle_0";
     assert(observed_state(ah)==State::Sleeping);
     ah.detail.rest_cycle="sit_begin_0";assert(observed_state(ah)==State::Transition);
@@ -435,5 +442,19 @@ int main(){
     std::ostringstream instance_wire;cst_detail::write(instance_wire,ah.detail);
     std::istringstream instance_read(instance_wire.str());cst_detail::Detail instance_decoded;
     assert(cst_detail::read(instance_read,instance_decoded)&&instance_decoded.instance==11);
+    // Real playtest regression: an observed seated host may retain a
+    // stale walking gait; changing that gait alone must not drop rest.
+    life.clear();ah.detail.gait=2;ah.detail.speed=0;
+    assert(frame(1).stationary.empty());
+    auto seated=frame(2);
+    assert(seated.stationary.count(7)&&seated.rest_confirmed.count(7)&&seated.plan(7)->animation);
+    ah.detail.gait=3;
+    auto still_seated=frame(3);
+    assert(still_seated.stationary.count(7)&&still_seated.plan(7)->animation);
+    ah.detail.speed=.5f;
+    auto walking=frame(4);
+    assert(walking.stationary.empty()&&!walking.plan(7)->animation);
+    ah.detail.speed=0;ah.detail.rest_cycle="norm_idle_0";
+    assert(frame(5).stationary.empty()&&frame(6).stationary.empty());
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }

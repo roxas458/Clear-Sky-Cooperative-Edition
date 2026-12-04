@@ -2707,19 +2707,86 @@ edit(menu_header,'    bool m_cst_native_capture=false;',
 menu_source=menu.read_text(encoding="utf-8")
 if menu_source.count('else if(m_page==epi_cst)return static_cast<int>(m_cst_rows.size());')!=1 or 'else if(m_page==epi_cst)return static_cast<int>(m_cst_buttons.size());' in menu_source:
     raise RuntimeError("Native cooperative menu active-row count mismatch")
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.5"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.5",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.5",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.5] frame hook active:")
+# 0.76.6: stabilize ordinary human arrival/rest. Preserve protected
+# native script execution; no forced movement or animation of story NPCs.
+edit(hook,'''                const bool settled=authority==cst_ai_authority::Mode::Rest&&cst_exp::idle_lease(here,host);
+                if(settled&&npc->cst_host_idle(true)){
+                    if(plan&&plan->animation&&confirmed.rest_confirmed.count(match.host_id))
+                        if(auto* stalker=smart_cast<CAI_Stalker*>(npc))
+                            stalker->animation().cst_rest_grant(host.detail.rest_cycle,host.detail.rest_phase);
+                    ++npc_idle_applied;++managed_parked;
+                    npc->cst_apply_pose(host.detail.yaw,
+                        host.detail.locomotion?host.detail.stance:0,
+                        host.detail.locomotion?host.detail.gait:0,true);
+                    continue;
+                }''','''                // A settled target must not cancel the route and restore
+                // the pre-network local destination. Park at the guest's
+                // current graph vertex, not a new path into the campfire.
+                const bool settled=authority==cst_ai_authority::Mode::Rest&&
+                    cst_npc_binding::position_aligned(here,host)&&
+                    confirmed.stationary.count(match.host_id);
+                if(settled&&ai().get_level_graph()){
+                    Fvector at;at.set(here.x,here.y,here.z);
+                    const auto& graph=ai().level_graph();
+                    const auto vertex=graph.vertex_id(at);
+                    if(graph.valid_vertex_id(vertex)&&graph.inside(vertex,at)&&
+                       npc->movement().cst_follow(vertex)){
+                        // A stale host walk gait is not a rest command.
+                        npc->cst_apply_pose(host.detail.yaw,
+                            host.detail.locomotion?host.detail.stance:0,1,true);
+                        ++rest_braked;
+                        if(cst_exp::idle_lease(here,host)&&npc->cst_host_idle(true,true)){
+                            ++npc_idle_applied;++managed_parked;
+                            if(plan&&plan->animation&&confirmed.rest_confirmed.count(match.host_id)){
+                                if(auto* stalker=smart_cast<CAI_Stalker*>(npc)){
+                                    if(stalker->animation().cst_rest_grant(host.detail.rest_cycle,host.detail.rest_phase))
+                                        ++rest_granted;
+                                    else ++rest_rejected;
+                                }
+                            }else ++rest_waiting;
+                        }
+                        continue;
+                    }
+                }''')
+edit(hook,'unsigned routed=0, outside=0, close=0, managed_routed=0, managed_parked=0, managed_deferred=0;',
+    'unsigned routed=0, outside=0, close=0, managed_routed=0, managed_parked=0, managed_deferred=0, rest_braked=0, rest_granted=0, rest_rejected=0, rest_waiting=0;')
+edit(hook,'''                            if(plan&&plan->animation)
+                                if(auto* stalker=smart_cast<CAI_Stalker*>(npc))
+                                    stalker->animation().cst_rest_grant(host.detail.rest_cycle,host.detail.rest_phase);''',
+    '''                            if(plan&&plan->animation){
+                                if(auto* stalker=smart_cast<CAI_Stalker*>(npc)){
+                                    if(stalker->animation().cst_rest_grant(host.detail.rest_cycle,host.detail.rest_phase))
+                                        ++rest_granted;
+                                    else ++rest_rejected;
+                                }
+                            }else ++rest_waiting;''')
+edit(hook,'host.detail.locomotion?host.detail.gait:0,parked);',
+    'parked?1u:(host.detail.locomotion?host.detail.gait:0),parked);')
+# The parked path still needs a movement update to consume target Stand.
+# The planner itself remains paused by the existing route lease.
+edit(stalker_cpp,'''            // Host idle lease: suppress only local decision making.
+            // Native scheduled object updates below must still execute.''',
+    '''            // Host idle lease: suppress only local decision making.
+            // Advance the parked native controller so Stand becomes current.
+            if(movement().cst_follow_active())
+                movement().update(Device.dwTimeGlobal-m_dwLastUpdateTime);''')
+edit(hook,'authority=host_state_machine states=%u changes=%u activated=%u retired=%u rebound=%u',
+    'authority=host_state_machine states=%u changes=%u activated=%u retired=%u rebound=%u rest_braked=%u rest_granted=%u rest_rejected=%u rest_waiting=%u')
+edit(hook,'confirmed.state_changed,confirmed.activated,confirmed.retired,confirmed.rebound);',
+    'confirmed.state_changed,confirmed.activated,confirmed.retired,confirmed.rebound,rest_braked,rest_granted,rest_rejected,rest_waiting);')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.6"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.6",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.6",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.6] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.5")
+    edit(path,"0.65.5","0.76.6")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.5_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.5 - Native Menu Repair",1)+"""
+new=old.with_name("CST_0.76.6_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.6 - NPC Behavior Stabilization",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2787,7 +2854,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.5",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.6",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2825,6 +2892,10 @@ copyfile("ci/UNIFIED_NPC_LIFECYCLE_0762.md","ci-runtime/UNIFIED_NPC_LIFECYCLE_07
 copyfile("ci/NATIVE_CLEAR_SKY_MENU_0763.md","ci-runtime/NATIVE_CLEAR_SKY_MENU_0763.md")
 copyfile("ci/NATIVE_MULTIPLAYER_LOBBY_0764.md","ci-runtime/NATIVE_MULTIPLAYER_LOBBY_0764.md")
 copyfile("ci/NATIVE_MENU_REPAIR_0765.md","ci-runtime/NATIVE_MENU_REPAIR_0765.md")
+copyfile("ci/NPC_BEHAVIOR_STABILIZATION_0766.md","ci-runtime/NPC_BEHAVIOR_STABILIZATION_0766.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.6: stationary activity evidence takes priority over stale gait, current-vertex parking with explicit Stand, native movement update and loop recovery, rest diagnostics. See NPC_BEHAVIOR_STABILIZATION_0766.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.76.5: native menu repair, XML-aware top-down row order, original uniform text rows, simple selection marker, no magnifier overlap or nested table cells. See NATIVE_MENU_REPAIR_0765.md.\n")
@@ -2867,4 +2938,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.5 Native Menu Repair overlay applied")
+print("CST 0.76.6 NPC Behavior Stabilization overlay applied")

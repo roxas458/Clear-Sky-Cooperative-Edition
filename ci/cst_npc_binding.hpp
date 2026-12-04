@@ -85,8 +85,9 @@ inline State observed_state(const Entity& e){
     if(e.kind!="npc"||!e.alive||!e.detail.extended||e.detail.story)return State::Protected;
     if(e.detail.flags&4u)return State::Dialogue;
     if(e.detail.flags&~1u)return State::Protected;
-    if(!stationary(e.detail.speed)||(e.detail.locomotion&&e.detail.gait>1))return State::Moving;
     const auto& clip=e.detail.rest_cycle;
+    if(!stationary(e.detail.speed)||
+       (e.detail.locomotion&&e.detail.gait>1&&!specific_rest(clip)))return State::Moving;
     if(!clip_allowed(clip))return State::Idle;
     if(transition_allowed(clip))return State::Transition;
     switch(activity(clip)){
@@ -117,6 +118,7 @@ inline StatePlan state_plan(const Entity& local,const Entity& host,bool confirme
     plan.mode=authority_mode(local,host,true,stationary_confirmed&&plan.state!=State::Moving);
     if(plan.mode==Mode::Local)return plan;
     plan.animation=clip_confirmed&&plan.state!=State::Moving&&
+        cst_rest_animation::stationary(local.detail.speed)&&
         (plan.mode==Mode::Rest||plan.mode==Mode::Visual);
     plan.props=props_confirmed;
     plan.audio=true;
@@ -160,7 +162,8 @@ inline bool same_instance(const Binding& a,const Binding& b){
 // They do not execute an animation, script, or NPC behavior graph.
 inline bool resting(const Entity& e){
     return e.alive&&std::isfinite(e.detail.speed)&&e.detail.speed<.1f&&
-        (!e.detail.locomotion||e.detail.gait==1);
+        (!e.detail.locomotion||e.detail.gait==1||
+            (e.kind=="npc"&&cst_rest_animation::specific_rest(e.detail.rest_cycle)));
 }
 struct BehaviorReport {
     unsigned compared=0,stance_diff=0,gait_diff=0,rest_diff=0,unknown=0;
@@ -309,8 +312,11 @@ public:
                         if(resting(a)!=resting(*b))++behavior_.rest_diff;
                     }else ++behavior_.unknown;
                 }
-                const bool stable_pose=p.locomotion==binding.locomotion&&
-                    (!binding.locomotion||(p.stance==binding.stance&&p.gait==binding.gait));
+                const bool stable_clip=a.kind=="npc"&&
+                    cst_rest_animation::specific_rest(binding.rest_cycle)&&
+                    cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase);
+                const bool stable_pose=stable_clip||(p.locomotion==binding.locomotion&&
+                    (!binding.locomotion||(p.stance==binding.stance&&p.gait==binding.gait)));
                 if(p.stationary&&binding.stationary&&stable_pose&&
                    cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z))
                     result.stationary.insert(binding.host_id);

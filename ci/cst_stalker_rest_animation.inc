@@ -85,17 +85,20 @@ bool CStalkerAnimationManager::cst_rest_play(){
         const auto motion=m_skeleton_animated->ID_Cycle_Safe(m_cst_rest_name.c_str());
         const auto* def=motion?m_skeleton_animated->LL_GetMotionDef(motion):nullptr;
         if(cst_rest_definition(m_cst_rest_name,def)){
-            const bool first=!m_cst_rest_playing||m_cst_rest_pair.animation()!=motion;
+            bool first=!m_cst_rest_playing||m_cst_rest_pair.animation()!=motion;
             if(!m_cst_rest_playing){
                 global().reset();head().reset();torso().reset();legs().reset();
                 m_cst_rest_playing=true;
             }
-            // If a native subsystem retired the previous blend, do not use the
-            // stale pointer or silently restart a completed one-shot.
+            // Reacquire a missing looping blend on a valid renewed grant.
+            // Never restart a finite transition just because its blend ended.
             if(!first&&!cst_live_rest_blend(*m_skeleton_animated,m_cst_rest_pair)){
-                global().reset();head().reset();torso().reset();legs().reset();
-                cst_rest_reset();
-                return false;
+                if(def->flags&esmStopAtEnd){
+                    global().reset();head().reset();torso().reset();legs().reset();
+                    cst_rest_reset();return false;
+                }
+                m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
+                first=true;
             }
             m_cst_rest_pair.animation(motion);
 #ifdef USE_HEAD_BONE_PART_FAKE
