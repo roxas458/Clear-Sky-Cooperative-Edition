@@ -50,7 +50,7 @@ void CUIMMShniaga::CstLabels(){
         case CstAction::Create:label="Create server";break;
         case CstAction::Continue:label="Continue campaign";break;
         case CstAction::Join:label="Join by IP";break;
-        case CstAction::Campaign:label="Campaign: "+m_cst_campaign;break;
+        case CstAction::Campaign:label="Campaign: "+m_cst_campaign+"  [Edit]";break;
         case CstAction::Name:label="Player: "+(m_cst_page==CstPageId::Join?m_cst_guest_name:m_cst_name);break;
         case CstAction::Address:label="IPv4: "+m_cst_ip;break;
         case CstAction::Slots:label="Players: "+std::to_string(m_cst_slots)+"  [- / +]";break;
@@ -128,6 +128,12 @@ void CUIMMShniaga::CstPage(CstPageId page){
     else for(std::size_t i=0;i<m_cst_rows.size();++i)m_view->AddWindow(m_cst_buttons[i],false);
     CstLabels();m_selected=nullptr;m_selected_btn=-1;
     if(!m_cst_rows.empty())SelectBtn(0);
+    if(page==CstPageId::Create){
+        m_cst_edit=0;m_cst_field=CstAction::Campaign;m_cst_backup=m_cst_campaign;
+        m_cst_editor.begin(m_cst_campaign);
+        m_cst_status="Type campaign ID or Ctrl+V; Enter to confirm";
+    }
+    CstLabels();
 }
 void CUIMMShniaga::CstShow(){
     if(g_pGameLevel||GEnv.isDedicatedServer||m_cst_buttons.size()!=8)return;
@@ -163,7 +169,16 @@ std::string CUIMMShniaga::CstArgs() const{
         (join?"story_01":m_cst_campaign)+" "+std::to_string(m_cst_slots);
 }
 void CUIMMShniaga::CstClick(){
-    if(m_cst_edit>=0){m_cst_edit=-1;m_cst_status.clear();CstLabels();return;}
+    if(m_cst_edit>=0){
+        // Clicking the same field must not toggle editing off. Clicking a
+        // different row confirms the field and activates that row once.
+        if(m_selected_btn==m_cst_edit){CstLabels();return;}
+        const auto& value=CstField();
+        const bool valid=m_cst_field==CstAction::Campaign?cst_native::campaign_ok(value):
+            m_cst_field==CstAction::Address?cst_native::ipv4(value):cst_native::name_ok(value);
+        if(!valid){m_cst_status="Invalid field - correct it or press Esc";CstLabels();return;}
+        m_cst_edit=-1;m_cst_status.clear();
+    }
     if(m_selected_btn<0||static_cast<std::size_t>(m_selected_btn)>=m_cst_rows.size())return;
     const auto r=m_cst_rows[m_selected_btn];
     if(r.action==CstAction::Back){CstBack();return;}
@@ -176,8 +191,15 @@ void CUIMMShniaga::CstClick(){
     case CstAction::RoomEnter:
         if(!m_cst_room&&!m_cst_room_args.empty()){CstRoomBegin(m_cst_room_args);return;}
         if(m_cst_room_view.released)CstRoomSend("E");return;
-    case CstAction::Create:CstPage(CstPageId::Create);return;
-    case CstAction::Continue:CstPage(CstPageId::Continue);return;
+    case CstAction::Create:
+        try{m_cst_campaign=cst_native_new_campaign();}catch(...){m_cst_campaign.clear();}
+        CstPage(CstPageId::Create);return;
+    case CstAction::Continue:
+        try{
+            const auto saved=cst_native_campaigns();
+            if(!saved.empty()&&std::find(saved.begin(),saved.end(),m_cst_campaign)==saved.end())m_cst_campaign=saved.front();
+        }catch(...){}
+        CstPage(CstPageId::Continue);return;
     case CstAction::Join:CstPage(CstPageId::Join);return;
     case CstAction::Settings:CstPage(CstPageId::JoinSettings);return;
     case CstAction::ManageLocal:CstPage(CstPageId::StopLocal);return;
@@ -259,13 +281,32 @@ bool CUIMMShniaga::CstKey(int dik,EUIMessages action){
             m_cst_slots=dik==SDL_SCANCODE_RIGHT?m_cst_slots%4+1:(m_cst_slots==1?4:m_cst_slots-1);
             m_cst_status.clear();CstLabels();return true;
         }
+        if(action==WINDOW_KEY_PRESSED){
+            if(dik==SDL_SCANCODE_RETURN||dik==SDL_SCANCODE_KP_ENTER){CstClick();return true;}
+            if(dik==SDL_SCANCODE_UP||dik==SDL_SCANCODE_DOWN||dik==SDL_SCANCODE_TAB){
+                const int next=cst_native::move_selection(m_selected_btn,m_cst_rows.size(),dik!=SDL_SCANCODE_UP);
+                if(next>=0){SelectBtn(next);CstLabels();}
+                return true;
+            }
+        }
         return false;
     }
     if(action!=WINDOW_KEY_PRESSED)return true;
     auto& value=CstField();auto& e=m_cst_editor;
     const bool ctrl=pInput&&(pInput->iGetAsyncKeyState(SDL_SCANCODE_LCTRL)||pInput->iGetAsyncKeyState(SDL_SCANCODE_RCTRL));
     if(dik==SDL_SCANCODE_ESCAPE){value=m_cst_backup;m_cst_edit=-1;m_cst_status.clear();}
-    else if(dik==SDL_SCANCODE_RETURN||dik==SDL_SCANCODE_KP_ENTER){m_cst_edit=-1;m_cst_status.clear();}
+    else if(dik==SDL_SCANCODE_RETURN||dik==SDL_SCANCODE_KP_ENTER||dik==SDL_SCANCODE_TAB){
+        const bool valid=m_cst_field==CstAction::Campaign?cst_native::campaign_ok(value):
+            m_cst_field==CstAction::Address?cst_native::ipv4(value):cst_native::name_ok(value);
+        if(valid){
+            const int edited=m_cst_edit;
+            m_cst_edit=-1;m_cst_status.clear();
+            if(dik==SDL_SCANCODE_TAB){
+                const int next=cst_native::move_selection(edited,m_cst_rows.size(),true);
+                if(next>=0)SelectBtn(next);
+            }
+        }else m_cst_status="Invalid field - correct it or press Esc";
+    }
     else if(ctrl&&dik==SDL_SCANCODE_A)e.begin(value);
     else if(ctrl&&dik==SDL_SCANCODE_V)e.insert(value,cst_native_paste(),m_cst_field);
     else if(dik==SDL_SCANCODE_BACKSPACE)e.backspace(value);
@@ -288,6 +329,12 @@ void CUIMMShniaga::CstPoll(){
     DWORD code=1;GetExitCodeProcess(m_cst_check,&code);CloseHandle(m_cst_check);m_cst_check=nullptr;
     if(m_cst_abandoned||m_page!=epi_cst){m_cst_start=false;CstLabels();return;}
     m_cst_status=cst_native_error(code);
+    if(code==3&&m_cst_page==CstPageId::Create){
+        m_cst_start=false;SelectBtn(0);m_cst_edit=0;m_cst_field=CstAction::Campaign;
+        m_cst_backup=m_cst_campaign;m_cst_editor.begin(m_cst_campaign);
+        m_cst_status="Name already used - type another or Continue";
+        CstLabels();return;
+    }
     if(!code&&m_cst_start){
         const auto args=CstArgs();
         if(!args.empty()){
