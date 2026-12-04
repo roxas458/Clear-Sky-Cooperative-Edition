@@ -33,6 +33,7 @@ class CstRemotePlayerObject final : public CGameObject {
     bool initialized_=false;
     bool adopted_=false;
     cst_native_player::Identity peer_identity_;
+    cst_native_player::MotionFilter motion_filter_;
     unsigned previous_motion_=~0u;
     Fbox fallback_box_{};
     CCF_Shape* body_query_=nullptr;
@@ -203,7 +204,7 @@ public:
     template<class Pose>
     bool apply_pose(const Pose& p){
         if(!initialized_||getDestroy()||!Visual()||!matches_peer({p.id,p.binding,p.incarnation})||
-           !std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)||!std::isfinite(p.yaw))return false;
+           !motion_filter_.update({p.x,p.y,p.z,p.yaw}))return false;
         auto* anim=Visual()->dcast_PKinematicsAnimated();
         if(!anim)return false;
         if(previous_motion_!=p.motion){
@@ -225,7 +226,10 @@ public:
         if(auto* bones=Visual()->dcast_PKinematics()){
             bones->CalculateBones_Invalidate();bones->CalculateBones();
         }
-        XFORM().rotateY(p.yaw);Position().set(p.x,p.y,p.z);
+        // Render, attachments and native body queries all use this exact
+        // transform; do not smooth the collision shape independently.
+        const auto& pose=motion_filter_.current();
+        XFORM().rotateY(pose.yaw);Position().set(pose.x,pose.y,pose.z);
         update_body(p.motion);
         cst_equipment::Presentation observed;
         actor_state_={};
@@ -241,7 +245,7 @@ public:
         return true;
     }
     void net_Destroy() override {
-        clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();
+        clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();motion_filter_.clear();
         xr_delete(body_query_);body_stance_=~0u;
         if(spatial_registered_){SpatialBase::spatial_unregister();spatial_registered_=false;}
         if(initialized_){CstDestroyRemoteIdentity();initialized_=false;}
