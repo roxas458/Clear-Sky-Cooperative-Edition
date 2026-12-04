@@ -90,3 +90,27 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         cleanup(proc)
 print("PASS managed local lifecycle: scope, legacy isolation, busy refusal, normal exit and persistence")
+
+# The real native preflight must distinguish unused names from existing
+# campaign folders (including incomplete ones) without creating either.
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp)
+    menu = install_helper(root)
+    (root / "fsgame.ltx").touch()
+    for name in ("xrEngine.exe", "cst_launcher.exe", "cst_bridge.dll", "cst_server.exe"):
+        (menu.parent / name).touch()
+    occupied = root / "cst_campaigns" / "campaign_story_01"
+    occupied.mkdir(parents=True)
+    sentinel = occupied / "keep.txt"
+    sentinel.write_bytes(b"preserve")
+    def check(name):
+        return subprocess.run([str(menu), "--native-check", "0", "127.0.0.1",
+                               "Host", name, "2"], cwd=root, timeout=8,
+                              creationflags=subprocess.CREATE_NO_WINDOW).returncode
+    assert check("story_01") == 3
+    assert check("story_02") == 0
+    assert check("coop_friends-2") == 0
+    assert check("../bad") == 2
+    assert sentinel.read_bytes() == b"preserve"
+    assert sorted(p.name for p in occupied.parent.iterdir()) == ["campaign_story_01"]
+print("PASS native campaign preflight: custom and free names, duplicate rejection, no storage mutation")
