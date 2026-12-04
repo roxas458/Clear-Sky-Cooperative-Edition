@@ -34,7 +34,7 @@ inline const char* life_name(Life life){
 }
 inline Life life_of(const Actor& a,Clock::time_point now){
     if(!a.loaded)return Life::Hidden;
-    if(now-a.at>std::chrono::seconds(3))return Life::Stale;
+    if(now<a.at||now-a.at>std::chrono::seconds(3))return Life::Stale;
     return a.alive?Life::Loaded:Life::Dead;
 }
 class Registry {
