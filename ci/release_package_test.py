@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as td:
     credentials.write_text("synthetic credential fixture")
     rejects(lambda: inventory(root))
     credentials.unlink()
-    for forbidden in ("fsgame.ltx", "patches/xpatch_openxray_plus.db"):
+    for forbidden in ("fsgame.ltx", "patches/xpatch_openxray_plus.db", "CST_LAUNCHER.exe", "bin/cst_gui.exe", "cst_gui.exe"):
         bad = root / forbidden
         bad.parent.mkdir(parents=True, exist_ok=True)
         bad.write_bytes(b"fixture")
@@ -72,6 +72,8 @@ with tempfile.TemporaryDirectory() as td:
     assert (out / (path.name + ".sha256")).read_text().split()[0] == sha256(path)
     assert verify(path,sha256(path))["external_hash_checked"]
     rejects(lambda: verify(path,"0"*64))
+    assert safe_name("bin/cst_launcher.exe") and safe_name("bin/xrEngine.exe")
+    assert not safe_name("CST_LAUNCHER.exe") and not safe_name("bin/CST_GUI.EXE")
     assert not safe_name("../evil") and not safe_name("cst_campaigns/test") and not safe_name(".")
     tampered=Path(td)/"tampered.zip"
     with zipfile.ZipFile(path) as src,zipfile.ZipFile(tampered,"w") as dst:
