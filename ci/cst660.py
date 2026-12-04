@@ -714,7 +714,7 @@ edit(hook,'} else { proxies.clear(); player_failed.clear(); player_bindings.clea
 # Native body query for the focused teammate. Keep the existing swept local
 # movement constraint, now driven by the actual registered remote transform.
 # No global collision-spatial flags or server physics ownership yet.
-edit(hook,'#include "cst_native_remote_object.inc"','#include "xrEngine/xr_collide_form.h"\n#include "cst_native_remote_object.inc"')
+edit(hook,'#include "cst_native_remote_object.inc"','#include "xrEngine/xr_collide_form.h"\n#include "PhysicsShellHolder.h"\n#include "attachable_item.h"\n#include "cst_native_remote_object.inc"')
 edit(hook,'    bool player_target(const Fvector& eye,const Fvector& dir,float range,std::string& name,std::string& faction){',
     '''    CstRemotePlayerObject* native_body_for(const Remote& p){
         if(!g_pGameLevel)return nullptr;
@@ -821,24 +821,28 @@ edit("src/cst_actor_registry.hpp",'    void hide(unsigned connection){',
     void hide(unsigned connection){''')
 edit("src/server.cpp",'#include "cst_actor_registry.hpp"','#include "cst_actor_registry.hpp"\n#include "cst_player_equipment.hpp"')
 edit("src/server.cpp",'std::string state_line(bool detailed,bool presence=false,bool replica=false)',
-    'std::string state_line(bool detailed,bool presence=false,bool replica=false,bool appearance=false)')
+    'std::string state_line(bool detailed,bool presence=false,bool replica=false,unsigned appearance=0)')
 edit("src/server.cpp",'''            out<<' '<<(fresh?binding->binding:0)<<' '<<(fresh?binding->incarnation:0);''',
     '''            out<<' '<<(fresh?binding->binding:0)<<' '<<(fresh?binding->incarnation:0);
-            if(appearance)out<<' '<<(fresh?binding->appearance:"-");''')
+            if(appearance){
+                cst_equipment::Presentation visual;
+                if(fresh)cst_equipment::parse_presentation(binding->appearance,visual);
+                out<<' '<<(appearance==2&&fresh?binding->appearance:visual.mesh);
+            }''')
 edit("src/server.cpp",'    const bool replica_pose=op=="POSEACTOR2";',
-    '    const bool appearance_pose=op=="POSEACTOR3";\n    const bool replica_pose=op=="POSEACTOR2"||appearance_pose;')
+    '    const bool attachment_pose=op=="POSEACTOR4";\n    const bool appearance_pose=op=="POSEACTOR3"||attachment_pose;\n    const bool replica_pose=op=="POSEACTOR2"||appearance_pose;')
 edit("src/server.cpp",'''        if(!end(in)) return "ERR invalid_position";
         if(native_actor&&!world.actor_registry.observe''',
     '''        std::string appearance="-";
-        if(appearance_pose&&(!(in>>appearance)||!cst_equipment::valid_wire(appearance)))return "ERR actor_appearance";
+        if(appearance_pose&&(!(in>>appearance)||!(attachment_pose?cst_equipment::valid_presentation(appearance):cst_equipment::valid_wire(appearance))))return "ERR actor_appearance";
         if(!end(in)) return "ERR invalid_position";
         if(native_actor&&!world.actor_registry.observe''')
 edit("src/server.cpp",'        if(!native_actor)world.actor_registry.hide(id);',
     '        if(native_actor)world.actor_registry.appearance(id,appearance);\n        else world.actor_registry.hide(id);')
 edit("src/server.cpp",'if(combined)return state_line(true,presence,replica_pose);',
-    'if(combined)return state_line(true,presence,replica_pose,appearance_pose);')
+    'if(combined)return state_line(true,presence,replica_pose,appearance_pose?(attachment_pose?2u:1u):0u);')
 edit("src/server.cpp",'    if(op=="STATE4" && end(in))return state_line(true,true,true);',
-    '    if(op=="STATE5" && end(in))return state_line(true,true,true,true);\n    if(op=="STATE4" && end(in))return state_line(true,true,true);')
+    '    if(op=="STATE6" && end(in))return state_line(true,true,true,2);\n    if(op=="STATE5" && end(in))return state_line(true,true,true,1);\n    if(op=="STATE4" && end(in))return state_line(true,true,true);')
 edit("src/remote_players.hpp",'uint64_t binding=0,incarnation=0; };',
     'uint64_t binding=0,incarnation=0; std::string appearance="-"; };')
 p=Path("src/remote_players.hpp")
@@ -851,7 +855,7 @@ edit(p,'''!replica_number(incarnation,p.incarnation)||(!p.binding!=!p.incarnatio
     '''!replica_number(incarnation,p.incarnation)||(!p.binding!=!p.incarnation))return false;
                     has_replica=true;in>>std::ws;
                     if(!in.eof()){
-                        if(!(in>>p.appearance)||!cst_equipment::valid_wire(p.appearance)||(in>>word))return false;
+                        if(!(in>>p.appearance)||!cst_equipment::valid_presentation(p.appearance)||(in>>word))return false;
                         has_appearance=true;
                     }''')
 edit(p,'if(require_replica&&!has_replica)return false;',
@@ -860,14 +864,14 @@ edit(p,'a.binding!=b.binding||a.incarnation!=b.incarnation)return false;',
     'a.binding!=b.binding||a.incarnation!=b.incarnation||a.appearance!=b.appearance)return false;')
 bridge=Path("src/bridge.cpp")
 edit(bridge,'bool replica_stream=false;','bool replica_stream=false,appearance_stream=false;')
-edit(bridge,'replica_stream?"STATE4":"STATE2"','appearance_stream?"STATE5":replica_stream?"STATE4":"STATE2"')
+edit(bridge,'replica_stream?"STATE4":"STATE2"','appearance_stream?"STATE6":replica_stream?"STATE4":"STATE2"')
 edit(bridge,'''if(p.rfind("POSEACTOR2 ",0)==0){replica_stream=true;motion=p;}''',
-    '''if(p.rfind("POSEACTOR3 ",0)==0){appearance_stream=replica_stream=true;motion=p;}
+    '''if(p.rfind("POSEACTOR4 ",0)==0){appearance_stream=replica_stream=true;motion=p;}
             else if(p.rfind("POSEACTOR2 ",0)==0){appearance_stream=false;replica_stream=true;motion=p;}''')
 edit(bridge,'{replica_stream=false;motion=p;}','{appearance_stream=replica_stream=false;motion=p;}')
 edit(bridge,'cst::parse(reply,poses,replica_stream)','cst::parse(reply,poses,replica_stream,appearance_stream)')
 edit(bridge,'command== "STATE4"||' if 'command== "STATE4"||' in bridge.read_text(encoding="utf-8") else 'command=="STATE4"||',
-    'command=="STATE4"||command=="STATE5"||command.rfind("POSEACTOR3 ",0)==0||')
+    'command=="STATE4"||command=="STATE5"||command=="STATE6"||command.rfind("POSEACTOR3 ",0)==0||command.rfind("POSEACTOR4 ",0)==0||')
 # Derive new ABI declarations from the existing size-checked exports.
 header=Path("src/bridge.h")
 s=header.read_text(encoding="utf-8")
@@ -883,9 +887,9 @@ CST_API void cst_stop();''')
 s=bridge.read_text(encoding="utf-8")
 def appearance_export(name):
     a=s.index("int "+name+"(");b=s.index("\n}",a)+2;return s[a:b]
-pose=appearance_export("cst_pose_replica").replace("cst_pose_replica(","cst_pose_appearance(").replace("unsigned long long incarnation){","unsigned long long incarnation,const char* appearance){").replace("if(stop||","if(!appearance||!cst_equipment::valid_wire(appearance)||stop||",1).replace('"POSEACTOR2 "','"POSEACTOR3 "').replace("<<incarnation;","<<incarnation<<' '<<appearance;")
-read=appearance_export("cst_remote_replicas").replace("cst_remote_replicas(","cst_remote_appearance(").replace("CstReplicaPresence","CstAppearancePresence").replace("==152","==320").replace("o.incarnation=p.incarnation;","o.incarnation=p.incarnation;\n            const auto& appearance=p.appearance;\n            if(!cst_equipment::valid_wire(appearance))return -1;\n            std::memcpy(o.appearance,appearance.c_str(),appearance.size()+1);")
-if "POSEACTOR3" not in pose or "appearance[161]" not in decl or "o.appearance" not in read or "<<appearance" not in pose:raise RuntimeError("Appearance ABI generation")
+pose=appearance_export("cst_pose_replica").replace("cst_pose_replica(","cst_pose_appearance(").replace("unsigned long long incarnation){","unsigned long long incarnation,const char* appearance){").replace("if(stop||","if(!appearance||!cst_equipment::valid_presentation(appearance)||stop||",1).replace('"POSEACTOR2 "','"POSEACTOR4 "').replace("<<incarnation;","<<incarnation<<' '<<appearance;")
+read=appearance_export("cst_remote_replicas").replace("cst_remote_replicas(","cst_remote_appearance(").replace("CstReplicaPresence","CstAppearancePresence").replace("==152","==320").replace("o.incarnation=p.incarnation;","o.incarnation=p.incarnation;\n            const auto& appearance=p.appearance;\n            if(!cst_equipment::valid_presentation(appearance))return -1;\n            std::memcpy(o.appearance,appearance.c_str(),appearance.size()+1);")
+if "POSEACTOR4" not in pose or "appearance[161]" not in decl or "o.appearance" not in read or "<<appearance" not in pose:raise RuntimeError("Appearance ABI generation")
 with bridge.open("a",encoding="utf-8") as f:f.write("\n"+pose+"\n"+read+"\n")
 edit(hook,'using Tick = int (*)(const char*, float,float,float,float,unsigned,unsigned,const char*,unsigned,unsigned,unsigned long long);',
     'using Tick = int (*)(const char*, float,float,float,float,unsigned,unsigned,const char*,unsigned,unsigned,unsigned long long,const char*);')
@@ -923,12 +927,14 @@ edit(hook,'                const auto visual=actor->cNameVisual();',
                 const auto mesh=cst_equipment::mesh_key(visual.c_str()?visual.c_str():"");
                 if(cst_equipment::valid_wire(mesh)&&appearance_catalog.contains(mesh))appearance=mesh;''')
 edit(hook,'key&&*key?key:"-",actor->g_Alive()?1u:0u,actor->ID(),incarnation);',
-    'key&&*key?key:"-",actor->g_Alive()?1u:0u,actor->ID(),incarnation,appearance.c_str());')
+    'key&&*key?key:"-",actor->g_Alive()?1u:0u,actor->ID(),incarnation,cst_equipment::presentation(appearance,cst_attachment::observe(*actor)).c_str());')
 edit(hook,'                const auto& peer=peers[i];',
     '''                const auto& peer=peers[i];
                 if(peer.outfit>=profiles.size())continue;
                 auto selected_profile=profiles[peer.outfit];
-                const auto requested=appearance_catalog.resolve(peer.appearance,selected_profile.model);
+                cst_equipment::Presentation presentation;
+                cst_equipment::parse_presentation(peer.appearance,presentation);
+                const auto requested=appearance_catalog.resolve(presentation.mesh,selected_profile.model);
                 if(!requested.empty()&&FS.exist("$game_meshes$",requested.c_str()))selected_profile.model=requested;
                 auto& known_model=player_models[peer.id];
                 if(known_model!=selected_profile.model){
