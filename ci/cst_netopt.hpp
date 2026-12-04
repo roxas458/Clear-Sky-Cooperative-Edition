@@ -37,6 +37,12 @@ inline bool decimal(const std::string& s,size_t& pos,uint64_t& value){
     }
     pos=end+1;return true;
 }
+// Non-cryptographic integrity check for accidental baseline mismatch.
+inline uint64_t fingerprint(const std::string& value){
+    uint64_t hash=14695981039346656037ULL;
+    for(unsigned char c:value){hash^=c;hash*=1099511628211ULL;}
+    return hash;
+}
 inline std::string splice(const std::string& old,const std::string& next,uint64_t generation){
     if(old.empty()||!generation||next.size()<64)return {};
     const auto n=std::min(old.size(),next.size());
@@ -45,19 +51,23 @@ inline std::string splice(const std::string& old,const std::string& next,uint64_
     while(suffix<n-prefix&&old[old.size()-1-suffix]==next[next.size()-1-suffix])++suffix;
     auto delta="NETDELTA "+std::to_string(generation)+" "+std::to_string(old.size())+" "+
         std::to_string(prefix)+" "+std::to_string(suffix)+" "+std::to_string(next.size())+" "+
-        next.substr(prefix,next.size()-prefix-suffix);
+        std::to_string(fingerprint(old))+" "+std::to_string(fingerprint(next))+" "+
+        next.substr(prefix,next.size()-prefix-suffix)+"#";
     return delta.size()+32<next.size()?std::move(delta):std::string{};
 }
 inline bool expand(const std::string& old,const std::string& wire,uint64_t generation,std::string& out){
     if(old.empty()||wire.rfind("NETDELTA ",0)!=0)return false;
-    size_t pos=9;uint64_t gen=0,base=0,prefix=0,suffix=0,size=0;
+    size_t pos=9;uint64_t gen=0,base=0,prefix=0,suffix=0,size=0,base_hash=0,next_hash=0;
     if(!decimal(wire,pos,gen)||!decimal(wire,pos,base)||!decimal(wire,pos,prefix)||
-       !decimal(wire,pos,suffix)||!decimal(wire,pos,size)||gen!=generation||!gen||
+       !decimal(wire,pos,suffix)||!decimal(wire,pos,size)||!decimal(wire,pos,base_hash)||
+       !decimal(wire,pos,next_hash)||gen!=generation||!gen||
        base!=old.size()||size>=max_snapshot||prefix>base||suffix>base-prefix||
-       prefix>size||suffix>size-prefix||wire.size()-pos!=size-prefix-suffix)return false;
-    out=old.substr(0,static_cast<size_t>(prefix))+wire.substr(pos)+
-        old.substr(old.size()-static_cast<size_t>(suffix));
-    return true;
+       prefix>size||suffix>size-prefix||pos>=wire.size()||wire.back()!='#'||
+       wire.size()-pos-1!=size-prefix-suffix||fingerprint(old)!=base_hash)return false;
+    auto decoded=old.substr(0,static_cast<size_t>(prefix))+
+        wire.substr(pos,wire.size()-pos-1)+old.substr(old.size()-static_cast<size_t>(suffix));
+    if(fingerprint(decoded)!=next_hash)return false;
+    out=std::move(decoded);return true;
 }
 struct Cache {
     std::array<std::string,reads.size()> entries;
