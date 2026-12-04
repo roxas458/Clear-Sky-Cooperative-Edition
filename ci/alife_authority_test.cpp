@@ -40,6 +40,16 @@ int main(){
     CHECK(compare(a,changed,h).groups_aligned==0);
     changed=b;changed.rows[1].site="base";
     CHECK(compare(a,changed,h).site_diff==1&&compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows[1].level="cordon";
+    CHECK(compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows[1].team=2;
+    CHECK(compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows[1].online=1;
+    CHECK(compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows[2].site="base";
+    CHECK(compare(a,changed,h).groups_aligned==0);
+    changed=b;changed.rows[1].name="one";changed.rows[1].section="other_stalker";
+    CHECK(compare(a,changed,h).ambiguous==2&&compare(a,changed,h).groups_aligned==0);
     changed=b;changed.rows[1].story=2;
     CHECK(compare(a,changed,h).groups_aligned==0);
     changed=b;changed.rows[1]=changed.rows[0];
