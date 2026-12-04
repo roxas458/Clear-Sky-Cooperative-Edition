@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 
 VERSION = "0.66.0"
 REQUIRED = {"gamedata/textures/cst/menu_fill.dds",
-            "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll", "bin/cst_bridge.dll",
+            "bin/xrEngine.exe", "bin/xrGame.dll", "bin/cst_bridge.dll",
             "bin/cst_server.exe", "bin/cst_client.exe", "bin/cst_launcher.exe",
             "bin/cst_coop_menu.exe", "COOPERATIVE_BETA_050.md", "NATIVE_MENU_UX_051.md", "NATIVE_SERVER_BROWSER_052.md", "COOPERATIVE_LOBBY_053.md", "NEXT_GENERATION_060.md", "SESSION_STABILIZATION_061.md", "SEAMLESS_SESSION_0610.md", "NATIVE_ACTOR_LIFECYCLE_062.md", "NATIVE_NPC_INTEGRATION_063.md", "SHARED_ALIFE_064.md", "WORLD_CONVERGENCE_0641.md", "NATIVE_ENTITY_REPLICATION_0642.md", "AI_AUTHORITY_0643.md", "SHARED_COMBAT_0644.md", "SHARED_SQUADS_0645.md", "SHARED_ENVIRONMENT_0646.md", "SHARED_OBJECTS_0647.md", "WORLD_PERSISTENCE_0648.md", "verify_beta_zip.py",
             "CST_0.66.0_README.txt", "OPENXRAY_COMMIT.txt"}
@@ -24,6 +24,7 @@ def safe_name(name):
     return (bool(p.parts) and not p.is_absolute() and p.as_posix()==name and
             not any(c in name for c in ("\\",":","\x00")) and
             all(x not in (".","..") and x.rstrip(" .")==x and x.casefold() not in PRIVATE for x in p.parts)
+            and name.casefold() not in {"cst_launcher.exe","cst_gui.exe","bin/cst_gui.exe"}
             and p.parts[0].casefold() not in {"patches","fsgame.ltx"} and p.suffix.casefold() not in SUFFIXES)
 def verify(path, expected=None):
     if expected is not None:
