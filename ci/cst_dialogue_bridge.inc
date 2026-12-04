@@ -27,9 +27,11 @@ bool cst_dialogue_exchange(Sock fd){
         sample=cst_dialogue_box.local;fresh=now-cst_dialogue_box.sampled<cst_dialogue::lease;
     }
     std::string reply;
-    if(self==host&&fresh){
-        if(!exchange(fd,"DIALOGUE "+cst_dialogue::fields(sample),reply))return false;
-        if(reply!="OK DIALOGUE")return true;
+    if(fresh){
+        const std::string op=self==host?"DIALOGUE ":"DIALOGUEGUEST ";
+        if(!exchange(fd,op+cst_dialogue::fields(sample),reply))return false;
+        // A busy guest request must not suppress receiving the host state.
+        if(self==host&&reply!="OK DIALOGUE")return true;
     }
     if(!exchange(fd,"DIALOGUEREAD",reply))return false;
     cst_dialogue::View view;

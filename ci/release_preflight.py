@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.74.8",
-        "src/server.cpp": "Clear Sky Together 0.74.8",
-        "src/cst_gui.cpp": "0.74.8",
-        "src/cst_launcher.cpp": "0.74.8",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.8] frame hook active:",
-        "ci-runtime/CST_0.74.8_README.txt": "0.74.8",
+        "CMakeLists.txt": "VERSION 0.74.9",
+        "src/server.cpp": "Clear Sky Together 0.74.9",
+        "src/cst_gui.cpp": "0.74.9",
+        "src/cst_launcher.cpp": "0.74.9",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.9] frame hook active:",
+        "ci-runtime/CST_0.74.9_README.txt": "0.74.9",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.74.8"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.74.9"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -200,7 +200,11 @@ if "--generated" in sys.argv:
     talk_native = (root / "upstream/src/xrGame/ui/UITalkWnd.cpp").read_text(encoding="utf-8")
     talk_capture = (root / "upstream/src/xrGame/cst_dialogue_capture.inc").read_text(encoding="utf-8")
     talk_bridge = (root / "src/cst_dialogue_bridge.inc").read_text(encoding="utf-8")
-    assert 'op=="DIALOGUE"||op=="DIALOGUEREAD"' in server
+    assert 'op=="DIALOGUE"||op=="DIALOGUEREAD"||op=="DIALOGUEGUEST"' in server
+    assert "guest_hold.update(id,world.host,sample)" in server
+    assert "guest_dialogue_request()" in scene_hook and "guest_dialogue_hold(view.talk)" in scene_hook
+    assert "if(settled&&npc->cst_host_idle(true))" in movement_hook
+    assert (root / "ci-runtime/SHARED_NPC_BEHAVIOR_0749.md").is_file()
     assert "dialogue.update(id,world.host,sample)" in server
     assert "cst_talk_begin(m_pOthersInvOwner->object_id());" in talk_native
     assert "cst_talk_choice(m_pCurrentDialog->GetDialogID().c_str(),phrase_id.c_str());" in talk_native

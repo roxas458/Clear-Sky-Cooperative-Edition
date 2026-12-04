@@ -1,4 +1,4 @@
-"""CST 0.74.8: Native Seamless Transition (phase 1).
+"""CST 0.74.9: Shared NPC Behavior.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2168,19 +2168,123 @@ edit(debug,'        cst_shutdown::structured_exception(exPtrs->ExceptionRecord->
         cst_shutdown::structured_exception(exPtrs->ExceptionRecord->ExceptionCode);
         cst_shutdown::exception_origin(exPtrs->ExceptionRecord->ExceptionAddress);
     }''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.8"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.8",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.8",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.8] frame hook active:")
+# 0.74.9: ordinary NPC rest and guest dialogue leases.
+# Keep the host's existing native dialog and story control authoritative.
+edit("src/server.cpp",'        static cst_dialogue::State dialogue;',
+    '        static cst_dialogue::State dialogue;\n        static cst_dialogue::GuestHold guest_hold;')
+edit("src/server.cpp",'    if(op=="DIALOGUE"||op=="DIALOGUEREAD"){',
+    '    if(op=="DIALOGUE"||op=="DIALOGUEREAD"||op=="DIALOGUEGUEST"){')
+edit("src/server.cpp",'            return cst_dialogue::encode(dialogue.read(world.host,host->second.level));',
+    '''            const auto own=dialogue.read(world.host,host->second.level);
+            if(id==world.host){
+                if(own.talk.active)return cst_dialogue::encode({});
+                const auto requester=world.players.find(guest_hold.owner());
+                if(requester==world.players.end()||requester->second.level!=host->second.level){
+                    guest_hold.clear();return cst_dialogue::encode({});
+                }
+                return cst_dialogue::encode(guest_hold.read(world.host,host->second.level));
+            }
+            return cst_dialogue::encode(own);''')
+edit("src/server.cpp",'        return dialogue.update(id,world.host,sample)?"OK DIALOGUE":"ERR dialogue_owner_or_revision";',
+    '''        if(op=="DIALOGUEGUEST"){
+            if(host==world.players.end()||host->second.level!=world.players.at(id).level)
+                return "ERR dialogue_map";
+            if(dialogue.read(world.host,host->second.level).talk.active&&sample.active)
+                return "ERR dialogue_busy";
+            return guest_hold.update(id,world.host,sample)?"OK DIALOGUE":"ERR dialogue_busy";
+        }
+        return dialogue.update(id,world.host,sample)?"OK DIALOGUE":"ERR dialogue_owner_or_revision";''')
+edit(hook,'    std::string dialogue_notice="Dialogue: waiting";',
+    '''    std::string dialogue_notice="Dialogue: waiting";
+    cst_dialogue::Sample guest_dialogue_sent;
+    cst_dialogue::Sample guest_dialogue_request(){
+        cst_dialogue::Sample next;
+        const auto talk=::cst_talk_sample();
+        if(talk.active&&g_pGameLevel&&Actor()&&replica.owner&&replica.level==talk.map){
+            auto* obj=Level().Objects.net_Find(static_cast<u16>(talk.npc));
+            auto* npc=smart_cast<CCustomMonster*>(obj);
+            if(npc&&!smart_cast<CActor*>(obj)&&npc->g_Alive()&&
+                npc->Position().distance_to_sqr(Actor()->Position())<=25.f){
+                const auto local=describe(*npc,talk.map.c_str());
+                unsigned count=0;
+                for(const auto& row:replica.records){
+                    const auto& remote=row.second;
+                    if(remote.kind!="npc"||!remote.alive||remote.detail.story||
+                       !remote.detail.extended||!cst_exp::identity(local,remote)||
+                       !cst_npc_binding::compatible_profile(local.detail.profile,remote.detail.profile))continue;
+                    if(!row.first||row.first>65536||row.first!=remote.id)continue;
+                    ++count;next.active=true;next.npc=row.first-1;next.map=talk.map;
+                    next.target_name=remote.detail.name;next.target_section=remote.detail.section;
+                }
+                if(count!=1)next={};
+            }
+        }
+        next.revision=guest_dialogue_sent.revision;
+        if(next.active&&(!next.revision||!next.valid())){
+            // Revision zero is not a valid active sample; check on a temporary revision.
+            next.revision=1;
+            if(!next.valid())next={};
+            next.revision=guest_dialogue_sent.revision;
+        }
+        if(cst_dialogue::fields(next)!=cst_dialogue::fields(guest_dialogue_sent))
+            ++next.revision;
+        guest_dialogue_sent=next;return next;
+    }
+    bool guest_dialogue_hold(const cst_dialogue::Sample& request){
+        if(!request.active||request.target_name=="-"||!g_pGameLevel||!Actor()||
+           Actor()->IsTalking()||request.map!=Level().name().c_str())return false;
+        auto* obj=Level().Objects.net_Find(static_cast<u16>(request.npc));
+        auto* npc=smart_cast<CCustomMonster*>(obj);
+        if(!npc||smart_cast<CActor*>(obj)||!npc->cst_can_follow())return false;
+        const auto local=describe(*npc,request.map.c_str());
+        if(local.kind!="npc"||!local.alive||local.detail.story||local.detail.flags||
+            local.detail.name!=request.target_name||local.detail.section!=request.target_section||
+            !ai().get_level_graph())return false;
+        const auto& graph=ai().level_graph();
+        const auto vertex=graph.vertex_id(npc->Position());
+        if(!graph.valid_vertex_id(vertex)||!graph.inside(vertex,npc->Position()))return false;
+        if(!npc->movement().cst_follow(vertex))return false;
+        npc->cst_set_busy(true);
+        // Once the native route settles, suppress competing local thinking.
+        // Both the route and the hold expire without a fresh guest lease.
+        npc->cst_host_idle(true,true);
+        return true;
+    }''')
+edit(hook,'        else dialogue_submit(cst_dialogue::fields({}).c_str()); // enable guest mailbox',
+    '        else dialogue_submit(cst_dialogue::fields(guest_dialogue_request()).c_str());')
+edit(hook,'        dialogue_notice=view.talk.active?(view.talk.speaker==2?',
+    '''        if(world_role()==2){
+            dialogue_notice=guest_dialogue_hold(view.talk)?"Dialogue: guest NPC hold":"Dialogue: idle";
+            return;
+        }
+        dialogue_notice=view.talk.active?(view.talk.speaker==2?''')
+# The aligned rest path must not depend on a route being accepted near the actor.
+# It retains native guard checks and never forces a scripted animation.
+edit(hook,'            if(host.kind=="npc"){\n                Fvector goal;goal.set(host.x,host.y,host.z);',
+    '''            if(host.kind=="npc"){
+                const bool settled=confirmed.stationary.count(match.host_id)&&
+                    cst_npc_binding::position_aligned(here,host)&&cst_exp::idle_lease(here,host);
+                if(settled&&npc->cst_host_idle(true)){
+                    ++npc_idle_applied;++managed_parked;
+                    npc->cst_apply_pose(host.detail.yaw,
+                        host.detail.locomotion?host.detail.stance:0,
+                        host.detail.locomotion?host.detail.gait:0,true);
+                    continue;
+                }
+                Fvector goal;goal.set(host.x,host.y,host.z);''')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.9"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.9",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.9",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.9] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.8")
+    edit(path,"0.65.5","0.74.9")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.8_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.8 - Native Seamless Transition (phase 1)",1)+"""
+new=old.with_name("CST_0.74.9_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.9 - Shared NPC Behavior",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2248,7 +2352,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.8",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.9",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2274,10 +2378,14 @@ copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 copyfile("ci/COOPERATIVE_STABILIZATION_0745.md","ci-runtime/COOPERATIVE_STABILIZATION_0745.md")
 copyfile("ci/ENGINE_LIFECYCLE_0747.md","ci-runtime/ENGINE_LIFECYCLE_0747.md")
 copyfile("ci/NATIVE_SEAMLESS_TRANSITION_0748.md","ci-runtime/NATIVE_SEAMLESS_TRANSITION_0748.md")
+copyfile("ci/SHARED_NPC_BEHAVIOR_0749.md","ci-runtime/SHARED_NPC_BEHAVIOR_0749.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.74.9: guest dialogue hold for verified ordinary NPCs, aligned idle fallback, separate short guest lease. Scripted campfire animations and full dialogue authority remain unimplemented. See SHARED_NPC_BEHAVIOR_0749.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.74.8 Native Seamless Transition, phase 1: guarded same-process private locator transitions, three profiles, cache refresh and rollback regression. The production lobby still uses the validated 0.74.7 process handoff. See NATIVE_SEAMLESS_TRANSITION_0748.md.\n")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.8 Native Seamless Transition phase 1 overlay applied")
+print("CST 0.74.9 Shared NPC Behavior overlay applied")

@@ -41,5 +41,25 @@ int main(){
         "DIALOG1 1 3 1 3 2 marsh topic reply - - extra",
         "DIALOG1 1 3 1 3 2 marsh topic reply topic -"})
         assert(!decode(line,v));
+    GuestHold hold;Sample request;
+    request.active=true;request.revision=1;request.map="marsh";request.npc=42;
+    request.target_name="marsh_stalker_42";request.target_section="stalker";
+    assert(decode(encode({1,request}),v)&&v.talk.target_name==request.target_name);
+    assert(!state.update(1,1,request,now));
+    assert(!hold.update(1,1,request,now));
+    assert(hold.update(2,1,request,now));
+    assert(!hold.update(3,1,request,now));
+    assert(hold.read(1,"marsh",now).talk.npc==42);
+    assert(!hold.read(1,"other",now).host);
+    assert(!hold.read(3,"marsh",now).host);
+    assert(!hold.read(1,"marsh",now+lease).host);
+    auto wrong_request=request;wrong_request.target_section="other";
+    assert(!hold.update(2,1,wrong_request,now));
+    auto scripted=request;scripted.speaker=2;scripted.phrase="reply";
+    assert(!hold.update(2,1,scripted,now));
+    Sample release;release.revision=2;
+    assert(hold.update(2,1,release,now)&&!hold.read(1,"marsh",now).host);
+    assert(!hold.update(2,1,request,now));
+    assert(hold.update(3,1,request,now));
     std::cout<<"PASS dialogue snapshot, host ownership, map, revision and expiry\n";
 }
