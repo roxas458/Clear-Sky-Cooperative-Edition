@@ -19,7 +19,8 @@ static unsigned cst_entity_update(CALifeUpdateManager& manager,const CALifeObjec
     if(!request.entities||!request.reconcile||request.role!=1){
         tracker.clear();owned.clear();return 0;
     }
-    if(!local.complete||!request.remote.owner){tracker.clear();return 0;}
+    if(!request.remote.owner){tracker.clear();return 0;}
+    if(!local.complete){tracker.invalidate();return 0;}
     std::set<std::string> keys,names;
     std::map<std::string,std::set<unsigned>> templates;
     for(const auto& row:rows)
