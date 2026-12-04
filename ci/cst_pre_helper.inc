@@ -54,7 +54,7 @@ static int native_room(int argc,wchar_t** argv){
     // synchronization features. The native session policy is automatic.
     if(argc==9&&(m!=Mode::Join||(std::wstring(argv[8])!=L"--native-entities"&&
        std::wstring(argv[8])!=L"--native-npc")))return 2;
-    HANDLE old=OpenProcess(SYNCHRONIZE,FALSE,static_cast<DWORD>(parent_id));if(!old)return 2;
+    HANDLE old=OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,static_cast<DWORD>(parent_id));if(!old)return 2;
     struct Close{HANDLE h;~Close(){if(h)CloseHandle(h);}} parent_guard{old};
     const auto trace_dir=root/L"cst_profiles"/L"service_logs";
     std::error_code trace_ec;fs::create_directories(trace_dir,trace_ec);
@@ -260,7 +260,15 @@ static int native_room(int argc,wchar_t** argv){
                         bool closed=false;
                         while(std::chrono::steady_clock::now()<deadline){
                             const auto w=WaitForSingleObject(old,1000);
-                            if(w==WAIT_OBJECT_0){closed=true;trace("original engine exited");break;}
+                            if(w==WAIT_OBJECT_0){
+                                closed=true;
+                                DWORD exit_code=0;
+                                if(GetExitCodeProcess(old,&exit_code)){
+                                    const auto message=std::string(exit_code?"original engine abnormal exit code ":"original engine clean exit code ")+std::to_string(exit_code);
+                                    trace(message.c_str());
+                                }else trace("original engine exit code unavailable");
+                                break;
+                            }
                             if(w!=WAIT_TIMEOUT){trace("parent process wait failed");break;}
                             if(waiting||live_join){if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot)){trace("server plan changed during shutdown");break;}}
                             else if(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
