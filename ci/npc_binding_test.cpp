@@ -73,7 +73,14 @@ int main(){
     // A stationary host must not hold its guest counterpart 1 m away.
     local=host;local.id=99;local.x=host.x+1.f;
     assert(!position_aligned(local,host));
+    assert(managed_route(local,host));
     local.x=host.x+.2f;assert(position_aligned(local,host));
+    assert(managed_route(local,host)); // retain ownership at the deadband
+    local.detail.flags=4;assert(!managed_route(local,host));local.detail.flags=0;
+    local.x=host.x+81.f;assert(!managed_route(local,host));
+    local.x=host.x;local.y=host.y+4.f;assert(!managed_route(local,host));
+    local.y=host.y;local.alive=0;assert(!managed_route(local,host));
+    local.alive=1;local.x=host.x+.2f;
     // Direct correction rejects vertical differences > .6 m. The existing
     // validated graph route is now allowed within the former 6 m gap.
     local=host;local.id=99;local.y=host.y+1.f;
