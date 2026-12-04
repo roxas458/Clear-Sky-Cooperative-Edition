@@ -1,6 +1,7 @@
 #include "../engine/cst_ai_authority.hpp"
 #include <cassert>
 #include <iostream>
+#include <limits>
 using namespace cst_ai_authority;
 int main(){
     const auto first=current();
@@ -13,5 +14,19 @@ int main(){
     assert(time_valid(32,0xfffffff0u));
     assert(!time_valid(32,33));
     assert(settled(0,0,0,.4f,0,0)&&!settled(0,0,0,1,0,0));
-    std::cout<<"PASS revocable AI grants, deadlines, wraparound and settled position\n";
+    assert(route_candidate(0,0,0));
+    assert(route_candidate(.2f,0,.2f));
+    assert(route_candidate(80,0,0));
+    assert(!route_candidate(80.01f,0,0));
+    assert(!route_candidate(0,3.01f,0));
+    assert(!route_candidate(std::numeric_limits<float>::quiet_NaN(),0,0));
+    assert(!route_candidate(0,0,std::numeric_limits<float>::infinity()));
+    assert(!destination_changed(42,42)&&destination_changed(42,43));
+    const auto route=current();
+    assert(valid(route,100+route_lease_ms,2000));
+    assert(!valid(route,100+route_lease_ms,2600));
+    revoke();
+    assert(!valid(route,100+route_lease_ms,150));
+    assert(valid(current(),150+hold_lease_ms,151));
+    std::cout<<"PASS revocable AI grants, continuous navigation and settled position\n";
 }
