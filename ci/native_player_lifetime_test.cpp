@@ -84,5 +84,16 @@ int main(){
     assert(motion.update({1,.8f,0,0},t+std::chrono::milliseconds(32),false));
     assert(motion.current().y>.4f&&motion.current().y<.8f);
     assert(motion.update({1,.5f,0,0},t+std::chrono::milliseconds(48),true)&&motion.current().y==.5f);
-    std::cout<<"PASS native player lifecycle, smooth movement, surface height and discontinuity guards\n";
+    Fresh fresh;
+    const auto at=Fresh::Clock::now();
+    assert(!fresh.current(at));fresh.observe(at);
+    assert(fresh.current(at)&&fresh.current(at+std::chrono::seconds(1)));
+    assert(!fresh.current(at-std::chrono::milliseconds(1))&&!fresh.current(at+std::chrono::milliseconds(1001)));
+    fresh.clear();assert(!fresh.current(at));
+    assert(r.update("marsh",{a,b})&&r.entries().size()==2);
+    assert(r.attach(a,{4,123,7},1));
+    assert(r.entries().at(a.connection).handle.ticket==7);
+    assert(r.update("marsh",{b})&&!r.entries().count(a.connection));
+    assert(r.entries().at(b.connection).handle.id==no_object);
+    std::cout<<"PASS native player lifecycle, movement, interaction freshness and registered peer selection\n";
 }
