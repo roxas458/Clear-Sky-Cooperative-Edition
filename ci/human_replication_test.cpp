@@ -77,5 +77,23 @@ int main(){
     h.census.rows={n};h.census.complete=true;
     ++h.revision;assert(t.update(local,h,{}).create.empty());
     ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
-    std::cout<<"PASS human roster metadata, lifecycle, authority and non-withdrawal guards\n";
+    // Native graph routing requires a matching profile and neither loaded map.
+    local.scope=h.census.scope="marsh";local.complete=h.census.complete=true;
+    local.rows={n};local.total=1;
+    auto destination=n;destination.level="garbage";destination.graph=20;
+    h.census.rows={destination};h.census.total=1;
+    assert(human_movable(n,destination,local,h.census));
+    auto mismatch=destination;mismatch.appearance.profile.specific_id="different";
+    assert(!human_movable(n,mismatch,local,h.census));
+    mismatch=destination;mismatch.level="marsh";
+    assert(!human_movable(n,mismatch,local,h.census));
+    mismatch=destination;mismatch.online=1;mismatch.appearance={};
+    assert(!human_movable(n,mismatch,local,h.census));
+    mismatch=destination;mismatch.squad="group1";mismatch.appearance={};
+    assert(!human_movable(n,mismatch,local,h.census));
+    h.census.complete=false;
+    assert(!human_movable(n,destination,local,h.census));
+    h.census.complete=true;h.census.scope="garbage";
+    assert(!human_movable(n,destination,local,h.census));
+    std::cout<<"PASS human roster metadata, lifecycle, authority and bounded route guards\n";
 }
