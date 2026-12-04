@@ -119,5 +119,22 @@ int main(){
     CHECK(cst_detail::read(legacy,roundtrip)&&!roundtrip.locomotion);
     std::istringstream invalid("D 0 stalker one actors\\stalker_nebo\\stalker_nebo_1.ogf 0.3 0.7 X 1 1 0 2 A 3 4");
     CHECK(!cst_detail::read(invalid,roundtrip));
+    // Combined extensions must round-trip in canonical X, A, N, P order.
+    d.display_name="Stalker One";
+    d.profile={true,"template_one","specific_one","icon_one","voice_one",10,0,1};
+    CHECK(cst_detail::valid(d));
+    std::ostringstream combined;cst_detail::write(combined,d);
+    std::istringstream input_combined(combined.str());
+    CHECK(cst_detail::read(input_combined,roundtrip)&&cst_detail::equal(d,roundtrip));
+    d.locomotion=false;d.stance=d.gait=0;
+    std::ostringstream no_gait;cst_detail::write(no_gait,d);
+    std::istringstream input_no_gait(no_gait.str());
+    CHECK(cst_detail::read(input_no_gait,roundtrip)&&cst_detail::equal(d,roundtrip));
+    d.display_name.clear();
+    std::ostringstream profile_only;cst_detail::write(profile_only,d);
+    std::istringstream input_profile_only(profile_only.str());
+    CHECK(cst_detail::read(input_profile_only,roundtrip)&&cst_detail::equal(d,roundtrip));
+    std::istringstream duplicate(combined.str()+" N 61");
+    CHECK(!cst_detail::read(duplicate,roundtrip));
     std::cout<<"PASS: lifecycle revisions, full snapshots, protected objects, exact groups, route bounds and native locomotion wire compatibility\n";
 }
