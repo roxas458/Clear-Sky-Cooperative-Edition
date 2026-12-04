@@ -40,6 +40,7 @@ int main(){
         CHECK(cmd(save,1,"START 128")=="OK START");
         CHECK(cmd(save,1,"PUT 0 "+cst_checkpoint::encode(bytes,0))=="OK PUT");
         CHECK(cmd(save,1,"COMMIT")=="OK COMMIT");rev=save.revision;
+        CHECK(save.published_checksum()==checksum(bytes));
         CHECK(d.load("checkpoint.cst",out)&&out=="SAVE1 "+std::to_string(rev)+"\n"+bytes);
         CHECK(cmd(save,1,"START 128")=="OK START");save.reset();
         CHECK(cmd(save,1,"META")=="SAVE "+std::to_string(rev)+" 128");
@@ -60,7 +61,7 @@ int main(){
     {
         Disk d;d.open(path);
         Checkpoint save;save.attach(d);Stash stash;stash.attach(d);
-        CHECK(save.revision==rev&&save.published==bytes);
+        CHECK(save.revision==rev&&save.published==bytes&&save.published_checksum()==checksum(bytes));
         CHECK(cmd(save,2,"GET "+std::to_string(rev)+" 0")=="DATA "+cst_checkpoint::encode(bytes,0));
         CHECK(stash.frozen&&stash.pending.empty()&&stash.uncertain.count(grant));
         CHECK(stash.items.size()==1&&!stash.items.count(deposit)&&stash.next>=grant);
@@ -72,6 +73,7 @@ int main(){
         CHECK(cmd(save,1,"START 128")=="OK START");
         CHECK(cmd(save,1,"PUT 0 "+cst_checkpoint::encode(bytes,0))=="OK PUT");
         CHECK(cmd(save,1,"COMMIT")=="ERR persistence_failed"&&d.fault&&save.revision==rev);
+        CHECK(save.published_checksum()==checksum(bytes));
         CHECK(begin(stash,1,true,"bread")=="ERR persistence_failed");
     }
     {
