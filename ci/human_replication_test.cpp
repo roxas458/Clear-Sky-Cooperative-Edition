@@ -51,5 +51,31 @@ int main(){
     local.scope=h.census.scope="garbage";
     ++h.revision;assert(t.update(local,h,{}).create.empty());
     ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
-    std::cout<<"PASS human roster metadata, local absence, authority and non-withdrawal guards\n";
+    // Death is explicit and authority-scoped. Temporary incomplete local
+    // observations cannot erase it, and missing host rows are not deaths.
+    t.clear();h.owner=3;h.revision=1;h.census.scope=local.scope="marsh";
+    auto corpse=n;corpse.alive=0;corpse.appearance={};
+    h.census.rows={corpse};h.census.total=1;
+    assert(t.update(local,h,{}).create.empty());
+    h.census.rows.clear();h.census.total=0;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    local.complete=false;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    local.complete=true;h.census.rows={n};h.census.total=1;
+    for(int i=0;i<4;++i){++h.revision;assert(t.update(local,h,{}).create.empty());}
+    // A changed scope alone cannot erase a known death in the tracker.
+    local.scope=h.census.scope="garbage";
+    for(int i=0;i<3;++i){++h.revision;assert(t.update(local,h,{}).create.empty());}
+    // Fresh authority requires new confirmation, not the prior death history.
+    h.owner=4;h.revision=1;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    // Duplicate and partial host records cannot establish a death.
+    t.clear();h.revision=1;h.census.rows={corpse,corpse};h.census.total=2;
+    assert(t.update(local,h,{}).create.empty());
+    h.census.rows={corpse};h.census.total=1;h.census.complete=false;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    h.census.rows={n};h.census.complete=true;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    std::cout<<"PASS human roster metadata, lifecycle, authority and non-withdrawal guards\n";
 }
