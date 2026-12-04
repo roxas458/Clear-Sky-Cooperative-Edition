@@ -365,6 +365,31 @@ edit(root/"alife_trader_abstract.cpp",'''    m_SpecificCharacter = shared_str();
         m_SpecificCharacter = shared_str();
         m_community_index = NO_COMMUNITY_INDEX;
     }''')
+# Feed only complete, consecutive, unique human rows to the same bounded
+# creation scheduler. Humans are never eligible for automatic withdrawal.
+for folder in (Path("engine"),root):
+    entity=folder/"cst_entity_replication.hpp"
+    edit(entity,'''    if(!cst_zone::valid(r)||!r.free_movement||r.kind!="mutant"||
+       r.level==scope||r.name=="unknown"||r.team==255)return false;''','''    if(!cst_zone::valid(r)||r.level==scope||r.name=="unknown"||r.team==255)return false;
+    if(r.kind=="npc"){
+        if(!cst_zone::human_appearance(r))return false;
+    }else if(r.kind!="mutant"||!r.free_movement)return false;''')
+    edit(entity,'''a.graph==b.graph&&a.level==b.level&&a.team==b.team;''',
+        '''a.graph==b.graph&&a.level==b.level&&a.team==b.team&&
+        (a.kind!="npc"||cst_detail::equal(a.appearance,b.appearance));''')
+    edit(entity,'''            if(remote_keys.count(key)||found==local_rows.end()||local_keys.at(key)!=1||''',
+        '''            if(remote_keys.count(key)||found==local_rows.end()||found->second.kind=="npc"||local_keys.at(key)!=1||''')
+edit(root/"cst_entity_engine.inc",'''static_cast<GameGraph::_GRAPH_ID>(r.graph),u16(-1),true,r.name.c_str(),r.team);''',
+    '''static_cast<GameGraph::_GRAPH_ID>(r.graph),u16(-1),true,r.name.c_str(),r.team,
+            r.kind=="npc"?&r.appearance:nullptr);''')
+edit(root/"cst_entity_engine.inc",'''        owned.emplace(item.first,CstOwnedReplica{o->ID,o,r.name,r.section});''',
+    '''        // Only the existing offline mutant lifecycle may withdraw replicas.
+        // Human inventory, group/script state and saved ownership need a
+        // dedicated lifecycle protocol before any deletion can be supported.
+        if(r.kind=="mutant")owned.emplace(item.first,CstOwnedReplica{o->ID,o,r.name,r.section});''')
+copyfile("ci/human_replication_test.cpp","tests/human_replication_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_human_replication_test tests/human_replication_test.cpp)\nadd_test(NAME human_replication COMMAND cst_human_replication_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
