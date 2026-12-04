@@ -26,6 +26,12 @@ inline bool state_eligible(const Entity& local,const Entity& host){
 inline bool eligible(const Entity& local,const Entity& host){
     return state_eligible(local,host)&&host.alive;
 }
+// A managed idle grant must not arrest position convergence prematurely.
+inline bool position_aligned(const Entity& local,const Entity& host){
+    const float dx=local.x-host.x,dy=local.y-host.y,dz=local.z-host.z;
+    const float d2=dx*dx+dy*dy+dz*dz;
+    return std::isfinite(d2)&&d2<.45f*.45f;
+}
 struct Binding {
     unsigned host_id=0,local_id=0,host_alive=0;
     bool stationary=false;
@@ -42,8 +48,10 @@ class Confirmations {
     std::string map;
     Clock::time_point sampled{};
     std::map<std::string,Binding> prior;
+    unsigned guest_only_=0;
 public:
-    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();}
+    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();guest_only_=0;}
+    unsigned guest_only()const{return guest_only_;}
     Result update(unsigned h,uint64_t rev,const std::string& scope,
         const std::map<unsigned,Entity>& remote,const std::vector<Entity>& local,
         Clock::time_point now=Clock::now()){
@@ -59,6 +67,15 @@ public:
         cst_native::IdentityIndex hosts,guests;
         for(const auto& item:remote)hosts.add(item.second,false);
         for(const auto& e:local)guests.add(e,false);
+        // Diagnostic only: a local unique exact identity not seen in this
+        // host sample may still exist outside its loaded scope or coverage.
+        // Never authorize deletion from this count.
+        guest_only_=0;
+        for(const auto& e:local){
+            if((e.kind!="npc"&&e.kind!="mutant")||e.level!=scope)continue;
+            const auto key=cst_native::identity_key(e,false);
+            if(!key.empty()&&guests.unique(key)==&e&&!hosts.rows.count(key))++guest_only_;
+        }
         std::map<std::string,Binding> next;
         for(const auto& item:remote){
             const auto& a=item.second;
