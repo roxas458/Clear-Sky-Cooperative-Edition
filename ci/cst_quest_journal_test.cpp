@@ -27,5 +27,32 @@ int main(){
     assert(submit(2,"marsh 0 - 1 completed 0 0 22")=="OK STORYSCAN");
     assert(parse(store.view(1,2),view));
     assert(cst_quest::summarize(view).shared_completed==0);
-    std::cout<<"PASS real journal serialization and shared quest convergence\n";
+    // Optional native info flags are transmitted in the journal and
+    // cannot be mistaken for an aligned full story if they differ.
+    auto host=view.members.at(1).journal;
+    host.flags_observed=host.flags_complete=true;
+    host.flags={"intro_done","base_open"};
+    auto guest=host;guest.flags.erase("base_open");
+    auto flags=compare_flags(host,guest);
+    assert(flags.available&&flags.complete&&flags.matched==1&&flags.host_only==1);
+    assert(!full_aligned(host,guest));
+    guest=host;assert(full_aligned(host,guest));
+    guest.flags_complete=false;assert(!full_aligned(host,guest));
+    guest.flags_observed=false;guest.flags_complete=false;guest.flags.clear();
+    assert(!compare_flags(host,guest).available&&!full_aligned(host,guest));
+    std::ostringstream wire;write(wire,host);
+    Journal decoded;std::istringstream input(wire.str());
+    assert(read(input,decoded)&&decoded==host);
+    std::istringstream invalid("marsh 1 - 0 F 1 2 duplicate duplicate");
+    assert(!read(invalid,decoded));
+    std::istringstream excessive("marsh 1 - 0 F 1 385");
+    assert(!read(excessive,decoded));
+    std::istringstream legacy("marsh 1 - 0");assert(read(legacy,decoded)&&!decoded.flags_observed);
+    std::istringstream hwire(wire.str());assert(store.submit(1,1,"marsh",hwire)=="OK STORYSCAN");
+    std::istringstream gwire(wire.str());assert(store.submit(2,1,"marsh",gwire)=="OK STORYSCAN");
+    assert(parse(store.view(1,2),view)&&view.members.at(1).journal==host&&view.members.at(2).journal==host);
+    const auto revision=store.revision;
+    std::istringstream duplicate(wire.str());assert(store.submit(1,1,"marsh",duplicate)=="OK STORYSCAN");
+    assert(store.revision==revision);
+    std::cout<<"PASS journal serialization, native script flags and shared quest convergence\n";
 }
