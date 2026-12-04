@@ -245,3 +245,12 @@ CST наблюдает открытие и закрытие оригинальн
 ## 0.64.8 — World Persistence
 
 - [ ] Named disposable campaign: publish checkpoint, capture fresh host census, verify archive survives restart but never initializes live world, compare fresh observations, verify STALE after new checkpoint and rejection of corrupt archive. See WORLD_PERSISTENCE_0648.md.
+
+## 0.66.0 — Native NPC convergence hotfix
+
+- [ ] Use only xrEngine.exe → Cooperative, two isolated profiles loaded from one published checkpoint.
+- [ ] Compare F9 host unmatched / guest-only keys / excluded counts. Guest-only is an observation of exact identity keys absent from the current host sample, not proof of extra spawned objects or authority to delete them.
+- [ ] Verify stationary matched NPCs continue converging until within 0.45 m before managed idle. Test the native graph path when direct position correction is rejected at short distances; preserve graph/accessibility, script, lifecycle and player-clearance guards.
+- [ ] Repeat on map transitions and after disconnect. Do not claim shared native spawning or a unified A-Life simulation from these changes.
+
+No build requested. These corrections and added regression cases remain uncompiled and untested in actual gameplay.
