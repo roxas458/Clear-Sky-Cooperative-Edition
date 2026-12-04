@@ -1,0 +1,97 @@
+#pragma once
+#include <chrono>
+#include <cstdint>
+#include <limits>
+#include <sstream>
+#include <string>
+
+namespace cst_dialogue {
+using Clock=std::chrono::steady_clock;
+constexpr auto lease=std::chrono::seconds(5);
+constexpr std::size_t wire_limit=384;
+inline bool token(const std::string& s,std::size_t limit=96){
+    return !s.empty()&&s.size()<=limit&&s.find_first_not_of(
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:")==std::string::npos;
+}
+inline bool number(const std::string& s,std::uint64_t& v){
+    v=0;if(s.empty()||s.size()>20)return false;
+    for(char c:s){
+        if(c<'0'||c>'9')return false;
+        unsigned d=unsigned(c-'0');
+        if(v>((std::numeric_limits<std::uint64_t>::max)()-d)/10)return false;
+        v=v*10+d;
+    }
+    return true;
+}
+struct Sample {
+    std::uint64_t revision=0;
+    bool active=false;
+    unsigned npc=0,speaker=0; // 0 none, 1 host actor, 2 NPC
+    std::string map="-",dialog="-",phrase="-";
+    bool valid()const{
+        if(!active)return !npc&&!speaker&&map=="-"&&dialog=="-"&&phrase=="-";
+        return revision&&npc<=65535&&speaker<=2&&token(map,64)&&map!="-"&&
+            token(dialog)&&token(phrase)&&((speaker==0)==(phrase=="-"));
+    }
+};
+struct View {unsigned host=0;Sample talk;};
+inline std::string fields(const Sample& s){
+    return std::to_string(s.revision)+" "+std::to_string(s.active?1:0)+" "+
+        std::to_string(s.npc)+" "+std::to_string(s.speaker)+" "+s.map+" "+s.dialog+" "+s.phrase;
+}
+inline bool parse(std::istream& in,Sample& out){
+    std::string r,a,n,w,extra;Sample s;std::uint64_t active=0,npc=0,speaker=0;
+    if(!(in>>r>>a>>n>>w>>s.map>>s.dialog>>s.phrase)||(in>>extra)||
+       !number(r,s.revision)||!number(a,active)||!number(n,npc)||!number(w,speaker)||
+       active>1||npc>65535||speaker>2)return false;
+    s.active=active!=0;s.npc=static_cast<unsigned>(npc);s.speaker=static_cast<unsigned>(speaker);
+    if(!s.valid())return false;
+    out=s;return true;
+}
+inline std::string encode(const View& v){return "DIALOG1 "+std::to_string(v.host)+" "+fields(v.talk);}
+inline bool decode(const std::string& line,View& out){
+    if(line.size()>wire_limit||line.find_first_of("\r\n")!=std::string::npos)return false;
+    std::istringstream in(line);std::string op,h;std::uint64_t host=0;View v;
+    if(!(in>>op>>h)||op!="DIALOG1"||!number(h,host)||host>(std::numeric_limits<unsigned>::max)()||
+       !parse(in,v.talk)||(!host&&v.talk.revision))return false;
+    v.host=static_cast<unsigned>(host);out=v;return true;
+}
+class Capture {
+    Sample sample_;
+public:
+    bool begin(const std::string& map,unsigned npc){
+        Sample s;s.revision=sample_.revision+1;s.active=true;s.map=map;s.npc=npc;
+        if(!s.valid())return false;
+        sample_=s;return true;
+    }
+    bool line(unsigned speaker,const std::string& dialog,const std::string& phrase){
+        if(!sample_.active||speaker<1||speaker>2||phrase=="-")return false;
+        auto s=sample_;++s.revision;s.speaker=speaker;s.dialog=dialog;s.phrase=phrase;
+        if(!s.valid())return false;
+        sample_=s;return true;
+    }
+    void close(){
+        if(!sample_.active)return;
+        Sample s;s.revision=sample_.revision+1;sample_=s;
+    }
+    const Sample& sample()const{return sample_;}
+};
+// Ephemeral snapshot, scoped to current gameplay host and map. Never replay.
+class State {
+    View value_;Clock::time_point seen_{};
+public:
+    bool update(unsigned id,unsigned host,const Sample& s,Clock::time_point now=Clock::now()){
+        if(!id||id!=host||!s.valid())return false;
+        if(value_.host==host){
+            if(s.revision<value_.talk.revision)return false;
+            if(s.revision==value_.talk.revision&&fields(s)!=fields(value_.talk))return false;
+        }
+        value_={host,s};seen_=now;return true;
+    }
+    View read(unsigned host,const std::string& map,Clock::time_point now=Clock::now())const{
+        if(!host||host!=value_.host||now-seen_>=lease||
+           (value_.talk.active&&value_.talk.map!=map))return {};
+        return value_;
+    }
+};
+}
