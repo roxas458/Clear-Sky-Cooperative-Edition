@@ -334,7 +334,12 @@ if "--generated" in sys.argv:
     assert (root / "ci-runtime/NATIVE_NPC_ACTIVITY_0752.md").is_file()
     assert (root / "ci-runtime/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md").is_file()
     assert "cst_ai_authority::valid" in animation
-    assert "cst_rest_play()" in (root / "upstream/src/xrGame/stalker_animation_manager_update.cpp").read_text(encoding="utf-8")
+    animation_update=(root / "upstream/src/xrGame/stalker_animation_manager_update.cpp").read_text(encoding="utf-8")
+    assert "cst_rest_play()" in animation_update
+    assert "cst_rest_animation::tracks_required(need_update(),m_cst_rest_playing)" in animation_update
+    assert animation_update.index("if (cst_rest_play())") < animation_update.index("if (play_script())")
+    assert "cst_rest_animation::mix_rest(first," in animation
+    assert "[CST NPC playback]" in animation and "result=active" in animation
     assert (root / "ci-runtime/NATIVE_NPC_ANIMATION_0750.md").is_file()
     assert (root / "ci-runtime/SHARED_NPC_BEHAVIOR_0749.md").is_file()
     assert "dialogue.update(id,world.host,sample)" in server

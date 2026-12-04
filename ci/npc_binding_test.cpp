@@ -508,6 +508,16 @@ int main(){
     }
     for(const char* name:{"item_1_idle_0","idle_3_idle_3","sit_0_attack_idle_0","sit_0_to_walk_0","sit_0_idle_3_extra","sit_0_to_sit_invalid"})
         assert(!definition_allowed(name,true,false,false,false));
+    using cst_rest_animation::tracks_required;
+    using cst_rest_animation::mix_rest;
+    assert(!tracks_required(false,false));
+    assert(tracks_required(false,true));
+    assert(tracks_required(true,false));
+    assert(tracks_required(true,true));
+    assert(!mix_rest(true,true,false));
+    assert(mix_rest(false,true,false));
+    assert(mix_rest(true,false,false));
+    assert(!mix_rest(false,true,true));
     cst_rest_animation::FiniteReplay finite;
     assert(finite.observe("sit_0_idle_3",800,true));finite.finish();
     assert(!finite.observe("sit_0_idle_3",950,true));assert(finite.blocked());

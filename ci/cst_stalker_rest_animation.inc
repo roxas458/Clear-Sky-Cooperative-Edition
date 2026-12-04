@@ -144,7 +144,8 @@ bool CStalkerAnimationManager::cst_rest_play(){
                 first=true;
             }
             m_cst_rest_pair.animation(motion);
-            const bool mix=(def->flags&esmNoMix)==0;
+            const bool mix=cst_rest_animation::mix_rest(first,
+                cst_rest_animation::specific_rest(m_cst_rest_name),(def->flags&esmNoMix)!=0);
 #ifdef USE_HEAD_BONE_PART_FAKE
             m_cst_rest_pair.play(m_skeleton_animated,nullptr,false,false,false,m_script_bone_part_mask,mix);
             head().animation(assign_head_animation());
@@ -179,10 +180,26 @@ bool CStalkerAnimationManager::cst_rest_play(){
                     }
                 m_cst_rest_phase_pending=false;
             }
+            // This reports the actual live renderer blend, not merely
+            // receipt of the host animation name.
+            const auto now=Device.dwTimeGlobal;
+            if(first&&(!m_cst_rest_play_log_at||now-m_cst_rest_play_log_at>=1000)){
+                m_cst_rest_play_log_at=now;
+                const auto* live=cst_live_rest_blend(*m_skeleton_animated,m_cst_rest_pair);
+                if(live)Msg("[CST NPC playback] native=%u clip=%s phase=%u weight=%.3f result=active",
+                    unsigned(object().ID()),m_cst_rest_name.c_str(),
+                    cst_rest_animation::sample_phase(live->timeCurrent,live->timeTotal,(def->flags&esmStopAtEnd)!=0),
+                    live->blendAmount);
+            }
             return true;
         }
     }
     if(m_cst_rest_playing){
+        const auto now=Device.dwTimeGlobal;
+        if(!m_cst_rest_play_log_at||now-m_cst_rest_play_log_at>=1000){
+            m_cst_rest_play_log_at=now;
+            Msg("[CST NPC playback] native=%u clip=%s result=released",unsigned(object().ID()),m_cst_rest_name.c_str());
+        }
         global().reset();head().reset();torso().reset();legs().reset();
     }
     cst_rest_reset();

@@ -2336,6 +2336,7 @@ edit(manager,'    CStalkerAnimationPair m_script;',
     u32 m_cst_rest_until=0;
     mutable u32 m_cst_rest_sample_log_at=0;
     u32 m_cst_rest_grant_log_at=0;
+    u32 m_cst_rest_play_log_at=0;
     bool m_cst_rest_playing=false;\n    unsigned m_cst_rest_phase=1000;\n    bool m_cst_rest_phase_pending=false;
     bool cst_rest_play();
     void cst_rest_reset();''')
@@ -3166,6 +3167,22 @@ edit(hook,'                const auto authority=plan->mode;',
                     Msg("[CST NPC position] host=%u local=%u error=%.3f mode=%u",
                         match.host_id,match.local_id,cst_error,unsigned(authority));
                 }''')
+# Animation Authority: the stock track-update condition only knows about
+# global/head/torso/legs/script pairs. CST owns an additional pair.
+edit(manager_update,'''    if (!need_update())
+        return;
+
+    m_skeleton_animated->UpdateTracks();''',
+    '''    if (!cst_rest_animation::tracks_required(need_update(),m_cst_rest_playing))
+        return;
+
+    m_skeleton_animated->UpdateTracks();''')
+# If the native animation update throws, discard the CST grant as well.
+edit(manager_update,'''        /* avo: prevent game from crashing */
+        head().reset();''',
+    '''        /* avo: prevent game from crashing */
+        cst_rest_reset();
+        head().reset();''')
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")

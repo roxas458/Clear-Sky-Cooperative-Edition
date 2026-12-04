@@ -135,6 +135,16 @@ inline bool definition_allowed(const std::string& clip,bool once,bool fx,bool ro
     if(once)return transition_allowed(clip)||posture_variant(clip,false);
     return allowed(clip)&&!transition_allowed(clip);
 }
+// Advance the independent CST blend even when all native animation pairs
+// have been reset and no local script callback requests a track update.
+inline bool tracks_required(bool native_requested,bool cst_playing){
+    return native_requested||cst_playing;
+}
+// A newly acquired specific resting pose replaces stale locomotion blends
+// in its owned native partitions. Ordinary local transitions stay blended.
+inline bool mix_rest(bool first,bool specific,bool no_mix){
+    return !no_mix&&!(first&&specific);
+}
 inline constexpr unsigned unknown_phase=1000;
 // Suppress replay of a completed finite clip while the same observed
 // occurrence is renewed. A new name or a clear phase wrap is a new occurrence.
