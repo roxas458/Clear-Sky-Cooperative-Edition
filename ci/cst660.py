@@ -583,8 +583,8 @@ edit(root.parent/"xrEngine/xr_object_list.cpp",'IGameObject* CObjectList::Create
 }
 IGameObject* CObjectList::Create(pcstr name)
 {''')
-edit(hook,'namespace cst_engine {',
-    '#include "GameObject.h"\n#include "xrServer.h"\n#include "cst_native_remote_object.inc"\nnamespace cst_engine {')
+edit(hook,'namespace cst_engine {\nusing Start',
+    '#include "GameObject.h"\n#include "xrServer.h"\n#include "cst_native_remote_object.inc"\nnamespace cst_engine {\nusing Start')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
