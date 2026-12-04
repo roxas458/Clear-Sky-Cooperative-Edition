@@ -73,29 +73,46 @@ class CstRemotePlayerObject final : public CGameObject {
     std::map<std::string,AttachmentVisual> attachments_;
     AttachmentVisual held_;
     std::string held_section_="-";
-    ref_light torch_light_;
-    bool torch_on_=false;
+    ref_light torch_light_,torch_fill_;
+    bool torch_on_=false,torch_reported_=false;
     void clear_torch(){
         if(torch_light_){
             torch_light_->set_active(false);
             torch_light_.destroy();
         }
-        torch_on_=false;
+        if(torch_fill_){
+            torch_fill_->set_active(false);
+            torch_fill_.destroy();
+        }
+        if(torch_reported_)Msg("[CST remote torch] local=%u off",unsigned(ID()));
+        torch_on_=false;torch_reported_=false;
     }
     void update_torch(){
         if(!torch_on_){clear_torch();return;}
         if(!adopted_||getDestroy()||!GEnv.Render)return;
         if(!torch_light_){
             torch_light_=GEnv.Render->light_create();
-            if(!torch_light_)return;
-            // Local visual only: bounded, shadowless spotlight, no torch
-            // inventory entity, effects or remote lighting parameters.
-            torch_light_->set_type(IRender_Light::SPOT);
-            torch_light_->set_shadow(false);
-            Fcolor color;color.set(.9f,.88f,.75f,1.f);
-            torch_light_->set_color(color);
-            torch_light_->set_range(18.f);
-            torch_light_->set_cone(deg2rad(45.f));
+            if(torch_light_){
+                // Local visual only; no remote lighting parameters.
+                torch_light_->set_type(IRender_Light::SPOT);
+                torch_light_->set_shadow(false);
+                Fcolor color;color.set(.9f,.88f,.75f,1.f);
+                torch_light_->set_color(color);
+                torch_light_->set_range(18.f);
+                torch_light_->set_cone(deg2rad(45.f));
+            }
+        }
+        // Native CTorch also uses a close-range omni light. Keep it
+        // independently allocated so a failed spot does not suppress fill.
+        if(!torch_fill_){
+            torch_fill_=GEnv.Render->light_create();
+            if(torch_fill_){
+                torch_fill_->set_type(IRender_Light::POINT);
+                torch_fill_->set_shadow(false);
+                Fcolor fill;fill.set(.26f,.24f,.19f,1.f);
+                torch_fill_->set_color(fill);
+                torch_fill_->set_range(3.f);
+            }
         }
         Fvector position=Position();
         position.y+=body_motion_==4?.95f:1.5f;
@@ -109,9 +126,23 @@ class CstRemotePlayerObject final : public CGameObject {
             dir.set(std::sin(yaw)*cp,std::sin(pitch),std::cos(yaw)*cp);
             right.set(std::cos(yaw),0.f,-std::sin(yaw));
         }
-        torch_light_->set_position(position);
-        torch_light_->set_rotation(dir,right);
-        torch_light_->set_active(true);
+        // Shift the approximate emitter slightly in front of the avatar.
+        position.mad(dir,.2f);
+        if(torch_light_){
+            torch_light_->set_position(position);
+            torch_light_->set_rotation(dir,right);
+            torch_light_->set_active(true);
+        }
+        if(torch_fill_){
+            torch_fill_->set_position(position);
+            torch_fill_->set_active(true);
+        }
+        if(!torch_reported_){
+            Msg("[CST remote torch] local=%u on spot=%u fill=%u pos=%.2f,%.2f,%.2f dir=%.2f,%.2f,%.2f",
+                unsigned(ID()),torch_light_&&torch_light_->get_active()?1u:0u,
+                torch_fill_&&torch_fill_->get_active()?1u:0u,position.x,position.y,position.z,dir.x,dir.y,dir.z);
+            torch_reported_=true;
+        }
     }
     void clear_held(){
         release_attachment(held_);held_section_="-";

@@ -236,6 +236,10 @@ if "--generated" in sys.argv:
     apply_pose = remote_visual.split("bool apply_pose(const Pose& p)", 1)[1].split("void net_Destroy()", 1)[0]
     assert apply_pose.index("torch_on_=p.alive&&observed.torch_on;") < apply_pose.index("if(adopted_)") < apply_pose.index("update_torch();")
     assert "if(!torch_on_){clear_torch();return;}" in remote_visual
+    assert "torch_fill_->set_type(IRender_Light::POINT)" in remote_visual
+    assert "torch_fill_->set_active(true)" in remote_visual
+    assert "torch_fill_->set_active(false)" in remote_visual and "torch_fill_.destroy()" in remote_visual
+    assert "[CST remote torch]" in remote_visual
     assert "clear_torch();remove_recognition();" in remote_visual
     assert "clear_torch();clear_attachment();actor_state_={};" in remote_visual
     assert (root / "ci-runtime/NATIVE_PLAYER_EQUIPMENT_FIX_0767.md").is_file()
