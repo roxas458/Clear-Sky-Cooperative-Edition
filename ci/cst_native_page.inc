@@ -221,8 +221,7 @@ void CUIMMShniaga::CstClick(){
         if(!event){m_cst_status="Return unavailable - restart manually";break;}
         const bool signaled=SetEvent(event)!=FALSE;CloseHandle(event);
         if(!signaled){m_cst_status="Return failed - retry";break;}
-        m_cst_status="Returning to main menu...";CstLabels();
-        ShowMain();Console->Execute("quit");return;}
+        CstPrepareShutdown();Console->Execute("quit");return;}
     case CstAction::ConfirmStop:
         m_cst_start=false;m_cst_abandoned=false;
         m_cst_check=cst_native_process("--native-stop");
