@@ -32,5 +32,24 @@ int main(){
     t.mark_created(k);++h.revision;assert(t.update(local,h,{}).create.empty());
     local.rows={n};local.total=1;h.census.rows.clear();h.census.total=0;
     for(int i=0;i<5;++i){++h.revision;assert(t.update(local,h,{k}).withdraw.empty());}
-    std::cout<<"PASS human roster metadata, profile confirmation, legacy and non-withdrawal guards\n";
+    // A previously existing NPC must be absent in two independent censuses.
+    t.clear();h.census.rows={n};h.census.total=1;h.revision=1;
+    local.rows={n};local.total=1;
+    assert(t.update(local,h,{}).create.empty());
+    local.rows.clear();local.total=0;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    auto collision=n;collision.section="other_stalker";collision.appearance={};
+    local.rows={collision};local.total=1;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    local.rows.clear();local.total=0;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    // New host authority and a changed map invalidate prior absence.
+    h.owner=2;h.revision=1;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    local.scope=h.census.scope="garbage";
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    std::cout<<"PASS human roster metadata, local absence, authority and non-withdrawal guards\n";
 }
