@@ -42,8 +42,16 @@ int main(){
     reply=v2server.encode(0,first,true);
     CHECK(reply==first&&v2client.decode(0,reply,true));
     reply=v2server.encode(0,second,true);
-    CHECK(reply.rfind("NETDELTA ",0)==0&&reply.size()<100);
+    CHECK(reply.rfind("NETDELTA ",0)==0&&reply.size()<160);
     const auto patch=reply;
+    Cache bad_baseline;
+    auto different=first;different.back()='b';
+    CHECK(bad_baseline.decode(0,different,true));
+    auto damaged=patch;
+    CHECK(!bad_baseline.decode(0,damaged,true));
+    Cache bad_payload;damaged=first;CHECK(bad_payload.decode(0,damaged,true));
+    damaged=patch;damaged[damaged.size()-2]='9';
+    CHECK(!bad_payload.decode(0,damaged,true));
     CHECK(v2client.decode(0,reply,true)&&reply==second);
     reply=v2server.encode(0,second,true);
     CHECK(reply=="NETSAME"&&v2client.decode(0,reply,true)&&reply==second);
