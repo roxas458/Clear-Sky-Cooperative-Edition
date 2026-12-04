@@ -40,6 +40,10 @@ int main(){
     z.census.rows.push_back(alias);z.census.total=2;
     assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 0 0 2 1 1 0 0");
     z.census.rows.pop_back();z.census.total=1;
+    const auto original=z.census.rows[0];
+    z.census.rows[0]=alias;
+    assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 0 0 2 1 1 0 0");
+    z.census.rows[0]=original;
     assert(b.status(2,save).find("STALE")!=std::string::npos);
     auto changed=save;changed.back()='y';
     assert(b.status(1,changed).find("STALE")!=std::string::npos);
