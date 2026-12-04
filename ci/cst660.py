@@ -1026,6 +1026,99 @@ edit(zone,'''            if(!confirmed.count(key))continue;
                 cst_capture_human(object,live);
                 if(!cst_zone::human_movable(live,remote,census,request.remote.census))continue;
             }else if(!cst_zone_free(object))continue;''')
+# Native info-portions are persistent story predicates used by Lua scripts.
+# Observe the actor's original registry; do not invoke TransferInfo or Lua.
+# Old journals remain readable, and the optional F extension is bounded so
+# all four journals still fit the existing transport capacity.
+for folder in (Path("src"),root):
+    story=folder/"cst_story.hpp"
+    edit(story,'#include <map>','#include <map>\n#include <set>')
+    edit(story,'    std::map<std::string,Task> tasks;',
+        '''    std::map<std::string,Task> tasks;
+    static constexpr unsigned flag_limit=384;
+    bool flags_observed=false,flags_complete=false;
+    std::set<std::string> flags;''')
+    edit(story,'complete==j.complete&&tasks==j.tasks;',
+        'complete==j.complete&&tasks==j.tasks&&flags_observed==j.flags_observed&&flags_complete==j.flags_complete&&flags==j.flags;')
+    edit(story,'    size_t total=0;',
+        '''    if(j.flags.size()>Journal::flag_limit||(!j.flags_observed&&(j.flags_complete||!j.flags.empty())))return false;
+    for(const auto& flag:j.flags)if(!token(flag)||flag=="-")return false;
+    size_t total=0;''')
+    edit(story,'''    for(const auto& row:j.tasks)out<<' '<<row.first<<' '<<row.second.type<<' '<<row.second.active<<' '<<row.second.goals;''',
+        '''    for(const auto& row:j.tasks)out<<' '<<row.first<<' '<<row.second.type<<' '<<row.second.active<<' '<<row.second.goals;
+    if(j.flags_observed){
+        out<<" F "<<j.flags_complete<<' '<<j.flags.size();
+        for(const auto& flag:j.flags)out<<' '<<flag;
+    }''')
+    edit(story,'''    if(!valid(j))return false;
+    output=std::move(j);return true;''',
+        '''    in>>std::ws;
+    if(!in.eof()&&in.peek()=='F'){
+        std::string tag;unsigned complete,n;
+        if(!(in>>tag>>complete>>n)||tag!="F"||complete>1||n>Journal::flag_limit)return false;
+        j.flags_observed=true;j.flags_complete=complete!=0;
+        for(unsigned i=0;i<n;++i){
+            std::string flag;
+            if(!(in>>flag)||!j.flags.insert(flag).second)return false;
+        }
+    }
+    if(!valid(j))return false;
+    output=std::move(j);return true;''')
+    edit(story,'inline bool full_aligned(const Journal& host,const Journal& guest){',
+        '''struct FlagReport {
+    bool available=false,complete=false;
+    unsigned matched=0,host_only=0,guest_only=0;
+};
+inline FlagReport compare_flags(const Journal& host,const Journal& guest){
+    FlagReport r;
+    r.available=host.flags_observed&&guest.flags_observed;
+    if(!r.available)return r;
+    r.complete=host.flags_complete&&guest.flags_complete;
+    for(const auto& flag:host.flags){
+        if(guest.flags.count(flag))++r.matched;
+        else if(guest.flags_complete)++r.host_only;
+    }
+    if(host.flags_complete)for(const auto& flag:guest.flags)
+        if(!host.flags.count(flag))++r.guest_only;
+    return r;
+}
+inline bool full_aligned(const Journal& host,const Journal& guest){
+    if(host.flags_observed||guest.flags_observed){
+        const auto flags=compare_flags(host,guest);
+        if(!flags.complete||flags.host_only||flags.guest_only)return false;
+    }''')
+edit(hook,'#include "cst_story.hpp"','#include "cst_story.hpp"\n#include "alife_registry_wrappers.h"')
+edit(hook,'        story_local=j;const auto scan=cst_story::scan(j);',
+    '''        // Read a native ALife info registry only for the current actor.
+        // objects_ptr does not create missing entries in the ALife registry.
+        auto* info_actor=smart_cast<CActor*>(level.CurrentEntity());
+        if(info_actor&&level.CurrentControlEntity()==info_actor&&ai().get_alife()&&info_actor->m_known_info_registry){
+            const auto* flags=info_actor->m_known_info_registry->registry().objects_ptr(info_actor->ID());
+            if(flags){
+                j.flags_observed=j.flags_complete=true;
+                for(const auto& item:*flags){
+                    const char* flag=item.info_id.c_str();
+                    if(!flag||!cst_story::token(flag)||std::string(flag)=="-"){
+                        j.flags_complete=false;continue;
+                    }
+                    if(j.flags.count(flag))continue;
+                    if(j.flags.size()>=cst_story::Journal::flag_limit){
+                        j.flags_complete=false;continue;
+                    }
+                    j.flags.insert(flag);
+                }
+            }
+        }
+        story_local=j;const auto scan=cst_story::scan(j);''')
+edit(hook,'            story_apply_focus(level,j,h->second.journal);',
+    '''            const auto flags=cst_story::compare_flags(h->second.journal,j);
+            if(!flags.available)story_hud+=" | Script flags unavailable";
+            else{
+                story_hud+=" | Script flags matched "+std::to_string(flags.matched)+
+                    " H/G only "+std::to_string(flags.host_only)+"/"+std::to_string(flags.guest_only);
+                if(!flags.complete)story_hud+=" (partial)";
+            }
+            story_apply_focus(level,j,h->second.journal);''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
