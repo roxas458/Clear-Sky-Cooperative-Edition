@@ -27,7 +27,7 @@ edit(server,'''                        if(!world.campaign.enabled()||world.disk.
                         else if(access_verb=="PRELIVE"){
                             const auto h=world.players.find(world.host);
                             const auto* actor=world.actor_registry.current(world.host);
-                            const bool loaded=h!=world.players.end()&&actor&&actor->map==h->second.level&&
+                            const bool loaded=h!=world.players.end()&&actor&&actor->alive&&actor->map==h->second.level&&
                                 !h->second.level.empty()&&h->second.name==world.campaign.meta().owner;
                             bool duplicate=false;
                             for(const auto& row:world.players)
@@ -48,7 +48,7 @@ edit(server,'''                        std::lock_guard<std::mutex> lock(world.mu
                         const auto live_h=world.players.find(world.host);
                         const auto* live_actor=world.actor_registry.current(world.host);
                         const bool live_loaded=world.campaign.enabled()&&!world.disk.fault&&
-                            live_h!=world.players.end()&&live_actor&&live_actor->map==live_h->second.level&&
+                            live_h!=world.players.end()&&live_actor&&live_actor->alive&&live_actor->map==live_h->second.level&&
                             !live_h->second.level.empty()&&live_h->second.name==world.campaign.meta().owner;
                         if(access_verb!="PREABORT"&&!cst_pre_room.live_context(pre.name,world.host,
                             world.checkpoint.published.empty()?0:world.checkpoint.revision,live_loaded)){
@@ -60,7 +60,7 @@ edit(server,'''            const auto admission=cst_pre_room.admission(name,hand
             if(!admission.empty())return admission;
             const auto live_h=world.players.find(world.host);
             const auto* live_actor=world.actor_registry.current(world.host);
-            const bool live_loaded=!world.disk.fault&&live_h!=world.players.end()&&live_actor&&
+            const bool live_loaded=!world.disk.fault&&live_h!=world.players.end()&&live_actor&&live_actor->alive&&
                 live_actor->map==live_h->second.level&&!live_h->second.level.empty()&&
                 live_h->second.name==world.campaign.meta().owner;
             if(!cst_pre_room.live_context(name,world.host,
