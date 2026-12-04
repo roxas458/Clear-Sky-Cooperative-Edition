@@ -23,7 +23,7 @@ struct Lease {
 class Reservations {
     unsigned owner=0;
     std::string map;
-    uint64_t revision=0,next=0;
+    uint64_t revision=0,next=0,high_water=0;
     Clock::time_point sampled{};
     std::map<unsigned,Row> previous,confirmed;
     std::map<unsigned,Lease> leases;
@@ -41,11 +41,18 @@ public:
     }
     void observe(unsigned host,uint64_t rev,const cst_dynamic::World& w,Clock::time_point now){
         expire(now);
-        if(!host||!rev||!w.complete||w.map=="-"||!cst_dynamic::valid(w)){clear();return;}
+        // Replayed or delayed observations cannot recreate a reservation
+        // baseline. The dynamic store revision is monotonic for this server.
+        if(!rev||rev<=high_water)return;
+        high_water=rev;
+        if(!host||!w.complete||w.map=="-"||!cst_dynamic::valid(w)){clear();return;}
         if(owner!=host||map!=w.map||(revision&&rev!=revision+1))clear();
         cst_dynamic::Index index(w);
         std::map<unsigned,Row> rows;
-        for(const auto& item:index.unique)if(eligible(*item.second))rows.emplace(item.second->id,*item.second);
+        std::map<std::string,unsigned> names;
+        for(const auto& row:w.rows)++names[row.name];
+        for(const auto& item:index.unique)if(eligible(*item.second)&&names[item.second->name]==1)
+            rows.emplace(item.second->id,*item.second);
         confirmed.clear();
         for(const auto& item:rows){
             const auto prior=previous.find(item.first);
