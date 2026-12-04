@@ -519,10 +519,7 @@ edit(hook,'    std::map<unsigned,std::uint64_t> player_bindings;',
 edit(hook,'void clear_players() { proxies.clear(); player_failed.clear(); player_bindings.clear(); player_map.clear(); }',
     'void clear_players() { native_players.clear(); proxies.clear(); player_failed.clear(); player_bindings.clear(); player_map.clear(); }')
 edit(hook,'        if(count<0) count=0;',
-    '''        if(count<0||count>3)count=0;
-        std::vector<cst_native_player::Peer> desired;
-        for(int i=0;i<count;++i)desired.push_back({peers[i].id,peers[i].binding,peers[i].incarnation});
-        if(!native_players.update(map.c_str(),desired))count=0;''')
+    '        if(count<0||count>3)count=0;')
 # Named campaigns must not present a legacy or hidden actor as loaded.
 # The historical unnamed-session protocol remains compatible.
 edit("src/server.cpp",'        if(!p.level.empty()&&now-p.presence_at<=std::chrono::seconds(3)){',
@@ -585,6 +582,135 @@ IGameObject* CObjectList::Create(pcstr name)
 {''')
 edit(hook,'namespace cst_engine {\nusing Start',
     '#include "GameObject.h"\n#include "xrServer.h"\n#include "cst_native_remote_object.inc"\nnamespace cst_engine {\nusing Start')
+# Reserve local IDs using the same allocator as ordinary engine objects.
+# A ticket prevents stale destructor callbacks from freeing recycled IDs.
+edit(root/"id_generator.h",'    IC VALUE_ID tfGetID(VALUE_ID tValueID = tInvalidValueID)',
+    '    IC bool CstHasFreeId()const{return m_available_count!=0;}\n    IC VALUE_ID tfGetID(VALUE_ID tValueID = tInvalidValueID)')
+edit(root/"xrServer.h",'    id_generator_type m_tID_Generator;',
+    '''    id_generator_type m_tID_Generator;
+    xr_map<u16,u64> m_cst_peer_ids;
+    u64 m_cst_peer_ticket=0;''')
+edit(root/"xrServer.h",'    IC void clear_ids() { m_tID_Generator = id_generator_type(); }',
+    '''    IC void clear_ids() {
+        // QuickLoad normally removes all client objects before this call.
+        if(!m_cst_peer_ids.empty())Msg("! [CST] transient reservations survived ID reset");
+        m_cst_peer_ids.clear();
+        m_tID_Generator = id_generator_type();
+    }
+    u16 CstReservePeerId(u64& ticket);
+    bool CstOwnsPeerId(u16 id,u64 ticket)const;
+    void CstReleasePeerId(u16 id,u64 ticket);''')
+edit(root/"xrServer.cpp",'CSE_Abstract* xrServer::ID_to_entity(u16 ID)\n{',
+    '''u16 xrServer::CstReservePeerId(u64& ticket)
+{
+    ticket=0;
+    if(m_cst_peer_ids.size()>=6||!m_tID_Generator.CstHasFreeId())return u16(-1);
+    const auto id=m_tID_Generator.tfGetID();
+    // The allocator must never return a currently registered server entity.
+    if(id==u16(-1)||ID_to_entity(id)||m_cst_peer_ids.count(id)){
+        Msg("! [CST] local peer ID reservation conflict");return u16(-1);
+    }
+    if(++m_cst_peer_ticket==0)++m_cst_peer_ticket;
+    m_cst_peer_ids.emplace(id,m_cst_peer_ticket);ticket=m_cst_peer_ticket;
+    return id;
+}
+bool xrServer::CstOwnsPeerId(u16 id,u64 ticket)const
+{
+    const auto it=m_cst_peer_ids.find(id);
+    return ticket&&it!=m_cst_peer_ids.end()&&it->second==ticket;
+}
+void xrServer::CstReleasePeerId(u16 id,u64 ticket)
+{
+    if(!CstOwnsPeerId(id,ticket))return;
+    m_cst_peer_ids.erase(id);
+    if(ID_to_entity(id)){
+        Msg("! [CST] peer ID belongs to an engine entity; refusing to free");return;
+    }
+    m_tID_Generator.vfFreeID(id,Device.TimerAsync());
+}
+CSE_Abstract* xrServer::ID_to_entity(u16 ID)
+{''')
+# Level teardown and quickload both enter remove_objects before ID reset.
+edit(root/"Level_network.cpp",'void CLevel::remove_objects()\n{',
+    '''void CLevel::remove_objects()
+{
+    // Mark native remote objects before ordinary server destruction events.
+    // They intentionally have no server entity and ignore GE_DESTROY.
+    for(u32 i=0;i<Objects.o_count();++i){
+        auto* object=Objects.o_get_by_iterator(i);
+        if(object&&object->cNameSect()=="cst_remote_player"&&
+           !object->Local()&&!object->net_SaveRelevant()){
+            object->setVisible(false);
+            if(!object->getDestroy())object->setDestroy(true);
+        }
+    }''')
+# Keep the historical presence/collision proxy but suppress its render when
+# an actual native object is ready. This preserves current HUD focus logic.
+edit(hook,'    Remote last{};',
+    '    Remote last{};\n    bool native_render=false;')
+edit(hook,'if(renderable.visual) GEnv.Render->add_Visual(context,root,renderable.visual,renderable.xform);',
+    'if(renderable.visual&&!native_render) GEnv.Render->add_Visual(context,root,renderable.visual,renderable.xform);')
+edit(hook,'    cst_native_player::Registry native_players;',
+    '''    cst_native_player::Registry native_players;
+    std::map<unsigned,std::chrono::steady_clock::time_point> native_retry;
+    void retire_native_players(){
+        const auto retired=native_players.take_retired();
+        if(!g_pGameLevel)return;
+        for(const auto& h:retired)
+            cst_native_factory::retire(Level(),static_cast<u16>(h.id),h.instance);
+    }
+    void reset_native_players(){
+        native_players.clear();retire_native_players();native_retry.clear();
+    }
+    bool present_native(CLevel& level,const Remote& p,const std::string& model,
+                        std::chrono::steady_clock::time_point now){
+        const cst_native_player::Peer key{p.id,p.binding,p.incarnation};
+        if(!native_players.contains(key))return false;
+        const auto h=native_players.handle(key);
+        if(h.id!=cst_native_player::no_object){
+            auto* object=cst_native_factory::find(level,static_cast<u16>(h.id),h.instance);
+            if(object&&!object->getDestroy()&&object->cNameVisual()==model.c_str()&&object->apply_pose(p))
+                return true;
+            native_players.detach(key,h);retire_native_players();
+        }
+        auto& next=native_retry[p.id];
+        if(now<next)return false;
+        next=now+std::chrono::seconds(1);
+        auto* object=cst_native_factory::create(level,p.name,model,p);
+        if(!object)return false;
+        auto* engine_object=static_cast<IGameObject*>(object);
+        const auto instance=reinterpret_cast<std::uintptr_t>(engine_object);
+        if(!native_players.attach(key,{object->ID(),instance},level.CurrentControlEntity()->ID())){
+            cst_native_factory::retire(level,object->ID(),instance);return false;
+        }
+        Msg("[CST] native player ready: peer=%u local=%u",p.id,object->ID());
+        return true;
+    }''')
+edit(hook,'void clear_players() { native_players.clear(); proxies.clear();',
+    'void clear_players() { reset_native_players(); proxies.clear();')
+edit(hook,'        if(player_map!=map.c_str()) { clear_players(); player_map=map.c_str(); }',
+    '''        if(player_map!=map.c_str()) { clear_players(); player_map=map.c_str(); }
+        std::vector<cst_native_player::Peer> desired;
+        const bool native_mode=visuals&&cst_runtime::controller().managed()&&
+            cst_profile_verified()&&level.Server&&world_role&&world_role();
+        if(native_mode){
+            for(int i=0;i<count;++i)desired.push_back({peers[i].id,peers[i].binding,peers[i].incarnation});
+            if(!native_players.update(map.c_str(),desired))count=0;
+            retire_native_players();
+            for(auto it=native_retry.begin();it!=native_retry.end();){
+                const bool present=std::any_of(desired.begin(),desired.end(),[&](const auto& p){return p.connection==it->first;});
+                if(!present)it=native_retry.erase(it);else ++it;
+            }
+        }else reset_native_players();''')
+edit(hook,'                if(proxy) proxy->move(peer);',
+    '''                if(proxy){
+                    proxy->native_render=false;
+                    proxy->move(peer);
+                    if(native_mode&&proxy->ready()&&peer.outfit<profiles.size())
+                        proxy->native_render=present_native(level,peer,profiles[peer.outfit].model,now);
+                }''')
+edit(hook,'} else { proxies.clear(); player_failed.clear(); player_bindings.clear(); }',
+    '} else { reset_native_players(); proxies.clear(); player_failed.clear(); player_bindings.clear(); }')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
