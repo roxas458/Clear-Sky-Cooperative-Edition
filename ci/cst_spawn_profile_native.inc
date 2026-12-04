@@ -57,3 +57,48 @@ bool CSE_ALifeTraderAbstract::cst_apply_spawn_profile(const cst_detail::Detail& 
     m_rank=p.rank;m_reputation=p.reputation;
     return true;
 }
+
+ // Validate an ordinary human before the native factory allocates an ID.
+ // Do not load remote paths or change the shared XML definition.
+bool CSE_ALifeTraderAbstract::cst_prepare_human_replica(const cst_detail::Detail& d,unsigned team){
+    auto* human=smart_cast<CSE_ALifeHumanStalker*>(base());
+    if(!human||human->m_bOnline||!ai().get_alife()||
+       human->m_story_id!=ALife::_STORY_ID(-1)||
+       human->m_spawn_story_id!=ALife::_SPAWN_STORY_ID(-1)||
+       human->m_group_id!=ALife::_OBJECT_ID(-1)||
+       human->m_smart_terrain_id!=ALife::_OBJECT_ID(-1)||
+       !human->children.empty()||!human->used_ai_locations()||
+       !human->move_offline()||!human->interactive()||
+       !d.present||!d.extended||d.story||d.flags||!cst_detail::valid(d)||
+       !d.profile.present||d.display_name.empty()||d.model=="-"||
+       m_SpecificCharacter.size()||!m_sCharacterProfile.size()||
+       d.profile.template_id!=m_sCharacterProfile.c_str())return false;
+    const auto& p=d.profile;
+    const shared_str target(p.specific_id.c_str());
+    if(!CSpecificCharacter::GetById(target,true)||
+       !CCharacterInfo::GetById(m_sCharacterProfile,true))return false;
+    CCharacterInfo templ;templ.Load(m_sCharacterProfile);
+    CSpecificCharacter chosen;chosen.Load(target);
+    // Fixed/unique profiles are not safe to duplicate.
+    if(templ.data()->m_CharacterId.size()||chosen.data()->m_bNoRandom||
+       chosen.Community().index()!=p.community||chosen.Community().team()!=team||
+       !chosen.Visual()||cst_detail::normalize_model(chosen.Visual())!=d.model||
+       !FS.path_exist("$game_meshes$")||!FS.exist("$game_meshes$",d.model.c_str()))return false;
+    const char* icon=chosen.IconName().c_str();
+    const char* voice=chosen.sound_voice_prefix();
+    if(p.icon!=(icon&&*icon?icon:"-")||p.voice!=(voice&&*voice?voice:"-"))return false;
+    bool class_ok=!templ.data()->m_Class.size();
+    for(const auto& cls:chosen.data()->m_Classes)if(cls==templ.data()->m_Class)class_ok=true;
+    if(!class_ok)return false;
+    const auto rank_delta=std::int64_t(chosen.Rank())-templ.data()->m_Rank;
+    const auto rep_delta=std::int64_t(chosen.Reputation())-templ.data()->m_Reputation;
+    if(!chosen.data()->m_bDefaultForCommunity&&
+       ((templ.data()->m_Rank!=NO_RANK&&(rank_delta<=-10||rank_delta>=10))||
+        (templ.data()->m_Reputation!=NO_REPUTATION&&(rep_delta<=-10||rep_delta>=10))))return false;
+    // The factory owns the value until synchronous registration and supplies
+    // finish. No native pointer or override is persisted in a save.
+    cst_replica_profile=&d;
+    human->s_squad=static_cast<u8>(d.squad);
+    human->s_group=static_cast<u8>(d.subgroup);
+    return true;
+}
