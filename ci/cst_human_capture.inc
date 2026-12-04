@@ -20,6 +20,9 @@ static void cst_capture_human(CSE_ALifeMonsterAbstract* creature,cst_zone::Row& 
     p.template_id=h->m_sCharacterProfile.c_str();p.specific_id=h->m_SpecificCharacter.c_str();
     const char* icon=h->m_icon_name.c_str();const char* voice=chosen.sound_voice_prefix();
     p.icon=icon&&*icon?icon:"-";p.voice=voice&&*voice?voice:"-";
-    p.rank=h->m_rank;p.reputation=h->m_reputation;p.community=h->m_community_index;
+    // Character rank belongs to the serialized trader profile, not the
+    // separate monster rank from the creature's configuration section.
+    const auto& trader=static_cast<const CSE_ALifeTraderAbstract&>(*h);
+    p.rank=trader.m_rank;p.reputation=trader.m_reputation;p.community=trader.m_community_index;
     if(!cst_zone::human_appearance(r))d={};
 }
