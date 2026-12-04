@@ -1,4 +1,4 @@
-"""CST 0.74.5: Cooperative Stabilization.
+"""CST 0.74.6: Native Shutdown Fix.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -1972,19 +1972,100 @@ edit(hook,'''        const int read_result=story_fresh_read?
             cst_quest_execution::gate.clear();
             read_result=story_read(buf.data(),capacity);
         }''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.5"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.5",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.5",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.5] frame hook active:")
+# 0.74.6: do not rebuild native UI during a committed process handoff.
+# Keep the existing profile locks, worker gate and normal engine quit.
+core=Path("upstream/src/xrCore")
+engine=Path("upstream/src/xrEngine")
+menu=root/"ui/UIMMShniaga.cpp"
+menu_header=root/"ui/UIMMShniaga.h"
+copyfile("ci/cst_shutdown_trace.hpp",core/"cst_shutdown_trace.hpp")
+copyfile("ci/cst_shutdown_trace.hpp","src/cst_shutdown_trace.hpp")
+copyfile("ci/shutdown_trace_test.cpp","tests/shutdown_trace_test.cpp")
+edit(menu_header,'    void CstPanelClose();',
+    '    void CstPanelClose();\n    bool m_cst_shutdown_requested=false;\n    void CstPrepareShutdown();')
+edit(menu,'#include "cst_native_panel.inc"',
+    '#include "xrCore/cst_shutdown_trace.hpp"\n#include "cst_native_panel.inc"')
+edit(menu,'    CstPoll();','    CstPoll();\n    if(m_cst_shutdown_requested)return;')
+edit(menu,'    if(CstKey(dik,keyboard_action))return true;',
+    '    if(m_cst_shutdown_requested)return true;\n    if(CstKey(dik,keyboard_action))return true;')
+edit(menu,'void CUIMMShniaga::OnBtnClick()\n{',
+    'void CUIMMShniaga::OnBtnClick()\n{\n#ifdef _WIN32\n    if(m_cst_shutdown_requested)return;\n#endif')
+edit(menu,'bool CUIMMShniaga::OnMouseAction(float x, float y, EUIMessages mouse_action)\n{',
+    'bool CUIMMShniaga::OnMouseAction(float x, float y, EUIMessages mouse_action)\n{\n#ifdef _WIN32\n    if(m_cst_shutdown_requested)return true;\n#endif')
+# Record shutdown boundaries outside the engine's logging system.
+application=engine/"x_ray.cpp"
+edit(application,'#include "x_ray.h"','#include "x_ray.h"\n#include "xrCore/cst_shutdown_trace.hpp"')
+edit(application,'    FrameMarkStart(FRAME_MARK_APPLICATION_SHUTDOWN);',
+    '    cst_shutdown::write("CApplication destructor begin");\n    FrameMarkStart(FRAME_MARK_APPLICATION_SHUTDOWN);')
+for phase,statement in (
+    ("persistent OnAppEnd begin","    if (g_pGamePersistent)\n        g_pGamePersistent->OnAppEnd();"),
+    ("persistent destruction begin","    if (m_game_module)\n        m_game_module->destroy_persistent(g_pGamePersistent);"),
+    ("input settings cleanup begin","    xr_delete(pInput);"),
+    ("console destruction begin","    destroyConsole();"),
+    ("device cleanup begin","    Device.CleanupVideoModes();"),
+    ("render destruction begin","    Device.Destroy();"),
+    ("engine destruction begin","    Engine.Destroy();"),
+    ("core destruction begin","    Core._destroy();"),
+    ("debug finalization begin","    xrDebug::Finalize();"),
+):
+    edit(application,statement,'    cst_shutdown::write("'+phase+'");\n'+statement)
+edit(application,'    {\n        ZoneScopedN("SDL_Quit");',
+    '    cst_shutdown::write("SDL quit begin");\n    {\n        ZoneScopedN("SDL_Quit");')
+edit(application,'    FrameMarkEnd(FRAME_MARK_APPLICATION_SHUTDOWN);',
+    '    FrameMarkEnd(FRAME_MARK_APPLICATION_SHUTDOWN);\n    cst_shutdown::write("CApplication destructor body complete");')
+edit(application,'    Device.Shutdown();','    cst_shutdown::write("device shutdown begin");\n    Device.Shutdown();\n    cst_shutdown::write("device shutdown complete");')
+edit(core/"xrCore.cpp",'#include "xrCore.h"','#include "xrCore.h"\n#include "cst_shutdown_trace.hpp"')
+edit(core/"xrCore.cpp",'        FS._destroy();','        cst_shutdown::write("filesystem destruction begin");\n        FS._destroy();')
+edit(core/"xrCore.cpp",'        TaskScheduler = nullptr;',
+    '        cst_shutdown::write("task scheduler destruction begin");\n        TaskScheduler = nullptr;\n        cst_shutdown::write("task scheduler destruction complete");')
+edit(core/"xrCore.cpp",'        Memory._destroy();',
+    '        cst_shutdown::write("shared memory destruction begin");\n        Memory._destroy();\n        cst_shutdown::write("shared memory destruction complete");')
+# Preserve the actual Windows BugTrap terminate filter. The trace must
+# run before it, independently of the already closed normal engine log.
+debug=core/"xrDebug.cpp"
+edit(debug,'#include "xrDebug.h"','#include "xrDebug.h"\n#include "cst_shutdown_trace.hpp"')
+edit(debug,'    BT_SetTerminate();',
+    '''    std::set_terminate(+[]{
+        cst_shutdown::exception("C++ terminate before BugTrap");
+        BT_CallCppFilter();
+    });''')
+edit(debug,'    GatherInfo(assertionInfo, sizeof(assertionInfo), loc, expr, desc, arg1, arg2);',
+    '    cst_shutdown::write("xrDebug::Fail",desc);\n    GatherInfo(assertionInfo, sizeof(assertionInfo), loc, expr, desc, arg1, arg2);\n    cst_shutdown::write("xrDebug assertion",assertionInfo);')
+edit(debug,'LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)\n{\n#if defined(XR_PLATFORM_WINDOWS)',
+    '''LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
+{
+#if defined(XR_PLATFORM_WINDOWS)
+    if(exPtrs&&exPtrs->ExceptionRecord)
+        cst_shutdown::structured_exception(exPtrs->ExceptionRecord->ExceptionCode);''')
+# Distinguish successful body exit from member/static teardown.
+entry=Path("upstream/src/xr_3da/entry_point.cpp")
+edit(entry,'#include "xrEngine/x_ray.h"','#include "xrEngine/x_ray.h"\n#include "xrCore/cst_shutdown_trace.hpp"')
+edit(entry,'''    CApplication app{ commandLine, game, s_render_modules };
+
+    return app.Run();''',
+    '''    int result=0;
+    {
+        CApplication app{ commandLine, game, s_render_modules };
+        result=app.Run();
+        cst_shutdown::write("application run returned");
+    }
+    cst_shutdown::write("application object destroyed");
+    return result;''')
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nif(WIN32)\n    add_executable(cst_shutdown_trace_test tests/shutdown_trace_test.cpp)\nendif()\n")
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.6"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.6",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.6",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.6] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.5")
+    edit(path,"0.65.5","0.74.6")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.5_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.5 - Cooperative Stabilization",1)+"""
+new=old.with_name("CST_0.74.6_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.6 - Native Shutdown Fix",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2031,15 +2112,24 @@ journal reporting from fresh objective execution, reject inconsistent
 cached samples, and validate ground-preview lifetime and identity.
 See COOPERATIVE_STABILIZATION_0745.md for the two-player acceptance test.
 This is a candidate, not proof of full campaign or inventory replication.
+
+0.74.6 Native Shutdown Fix: committed native profile transitions now
+quiesce the UI without rebuilding the ordinary menu. Preserve the
+normal quit command and staged worker validation. Record teardown
+phases and C++/structured error details independently of the original
+engine log in cst_profiles/service_logs/cst_shutdown.<PID>.log.
+The exact cause of the reported late termination is not yet proven;
+verify ordinary exit and host/guest handoffs in game.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.5",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.6",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
     "0.74.4: подтверждённое завершение существующих простых целей хоста через штатный менеджер задач гостя.\n"
-    "0.74.5: проверка совместимости, единое удержание маршрута NPC, защита от устаревших подтверждений и инструкция совместного тестирования.\n",encoding="utf-8")
+    "0.74.5: проверка совместимости, единое удержание маршрута NPC, защита от устаревших подтверждений и инструкция совместного тестирования.\n"
+    "0.74.6: остановка интерфейса до штатного выхода и независимый журнал этапов завершения движка.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
 Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
@@ -2059,4 +2149,4 @@ copyfile("ci/COOPERATIVE_STABILIZATION_0745.md","ci-runtime/COOPERATIVE_STABILIZ
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.5 Cooperative Stabilization overlay applied")
+print("CST 0.74.6 Native Shutdown Fix overlay applied")
