@@ -1473,6 +1473,20 @@ edit(hook,'            native_focus_status+=" | Stamina "+std::to_string((state.
     '''            native_focus_status+=" | Stamina "+std::to_string((state.power+5)/10)+"%";
             if(state.effects.present)
                 native_focus_status+=" | Psy "+std::to_string((state.effects.psy+5)/10)+"%";''')
+# Record actual active item and equipped outfit from the original
+# inventory. The optional references must resolve inside this same
+# snapshot; a truncated scan cannot claim that a missing row is empty.
+edit(hook,'        if(!cst_native_inventory::valid(scan))return;',
+    '''        const auto* active=actor.inventory().ActiveItem();
+        const auto* outfit=actor.inventory().ItemFromSlot(OUTFIT_SLOT);
+        const auto active_id=active?unsigned(active->object().ID()):65535u;
+        const auto outfit_id=outfit?unsigned(outfit->object().ID()):65535u;
+        if((!active||(active_id<65535&&scan.items.count(active_id)))&&
+           (!outfit||(outfit_id<65535&&scan.items.count(outfit_id)))){
+            scan.equipment_observed=true;
+            scan.active=active_id;scan.outfit=outfit_id;
+        }
+        if(!cst_native_inventory::valid(scan))return;''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
