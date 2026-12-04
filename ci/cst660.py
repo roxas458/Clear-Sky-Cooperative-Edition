@@ -23,6 +23,64 @@ edit(hook,"confirmed.stationary.count(match.host_id)&&cst_exp::idle_lease(here,h
     "confirmed.stationary.count(match.host_id)&&cst_npc_binding::position_aligned(here,host)&&cst_exp::idle_lease(here,host)")
 edit(hook,'+" unmatched "+std::to_string(npc_unmatched)+" excluded "+std::to_string(npc_excluded);',
     '+" host unmatched "+std::to_string(npc_unmatched)+" guest-only keys "+std::to_string(npc_bindings.guest_only())+" excluded "+std::to_string(npc_excluded);')
+# NPC appearance metadata is optional and backward readable. Keep byte
+# encoding lossless for the engine's localized display names (not object IDs).
+for folder in (Path("src"),Path("engine"),root):
+    detail=folder/"cst_npc_detail.hpp"
+    edit(detail,'    float speed=0;','    float speed=0;\n    std::string display_name={};')
+    edit(detail,'inline bool valid(const Detail& d) {', '''inline bool display_name_ok(const std::string& value) {
+    if(value.size()>96)return false;
+    for(unsigned char c:value)if(c<32||c==127)return false;
+    return true;
+}
+inline std::string display_name_hex(const std::string& value){
+    constexpr char digits[]="0123456789abcdef";
+    std::string out;out.reserve(value.size()*2);
+    for(unsigned char c:value){out+=digits[c>>4];out+=digits[c&15];}
+    return out;
+}
+inline bool display_name_decode(const std::string& hex,std::string& value){
+    if(hex.empty()||hex.size()>192||hex.size()%2)return false;
+    auto digit=[](char c){return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;};
+    std::string decoded;
+    for(std::size_t i=0;i<hex.size();i+=2){
+        const int hi=digit(hex[i]),lo=digit(hex[i+1]);
+        if(hi<0||lo<0)return false;
+        decoded+=static_cast<char>((hi<<4)|lo);
+    }
+    if(!display_name_ok(decoded))return false;
+    value=std::move(decoded);return true;
+}
+inline bool valid(const Detail& d) {''')
+    edit(detail,'return !d.present||(d.story', 'return display_name_ok(d.display_name)&&(d.display_name.empty()||(d.present&&d.extended))&&(!d.present||(d.story')
+    edit(detail,'d.speed<=100)));','d.speed<=100))));')
+    edit(detail,'        d.extended=true;\n    }\n    if(!valid(d)', '''        d.extended=true;
+        in>>std::ws;
+        if(!in.eof()){
+            std::string field,hex;
+            if(!(in>>field>>hex)||field!="N"||!display_name_decode(hex,d.display_name))return false;
+        }
+    }
+    if(!valid(d)''')
+    edit(detail,"<<d.flags<<' '<<d.speed;","<<d.flags<<' '<<d.speed;\n    if(d.present&&d.extended&&!d.display_name.empty())out<<\" N \"<<display_name_hex(d.display_name);")
+    edit(detail,'a.speed==b.speed;','a.speed==b.speed&&a.display_name==b.display_name;')
+# Apply only to the client inventory owner's own string, never mutate shared
+# specific-character XML data or the object's native identity.
+edit(root/"InventoryOwner.h",'    virtual LPCSTR Name() const;',
+    '    virtual LPCSTR Name() const;\n    void cst_set_game_name(LPCSTR name){m_game_name=name;}')
+edit(hook,'                if(owner->IsTalking())d.flags|=4;',
+    '''                const char* name=owner->Name();
+                if(name&&cst_detail::display_name_ok(name))d.display_name=name;
+                if(owner->IsTalking())d.flags|=4;''')
+edit(hook,'            // Confirmations distinguish host life transitions and reject gaps.',
+    '''            if(host.kind=="npc"&&host.alive&&confirmed.name_confirmed.count(match.host_id)&&
+               here.detail.display_name!=host.detail.display_name){
+                if(auto* owner=smart_cast<CInventoryOwner*>(npc))
+                    owner->cst_set_game_name(host.detail.display_name.c_str());
+            }
+            // Confirmations distinguish host life transitions and reject gaps.''')
+edit(hook,'+" guest-only keys "+std::to_string(npc_bindings.guest_only())',
+    '+" model mismatch "+std::to_string(npc_bindings.model_mismatch())+" guest-only keys "+std::to_string(npc_bindings.guest_only())')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
