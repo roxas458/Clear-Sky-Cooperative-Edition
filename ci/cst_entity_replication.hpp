@@ -27,9 +27,9 @@ class Tracker {
     std::string scope;
     std::map<std::string,cst_zone::Row> previous;
     std::map<std::string,unsigned> absent;
-    std::set<std::string> issued;
+    std::set<std::string> issued,previous_missing;
 public:
-    void clear(){owner=0;revision=g0=g1=0;scope.clear();previous.clear();absent.clear();issued.clear();}
+    void clear(){owner=0;revision=g0=g1=0;scope.clear();previous.clear();absent.clear();issued.clear();previous_missing.clear();}
     Decisions update(const cst_zone::Census& local,const cst_zone::Snapshot& host,
                      const std::set<std::string>& owned){
         Decisions out;
@@ -40,7 +40,7 @@ public:
         if(owner!=host.owner||scope!=remote.scope||g0!=remote.guid0||g1!=remote.guid1)clear();
         if(owner&&host.revision<=revision)return out;
         const bool consecutive=owner&&host.revision-revision==1;
-        if(!consecutive){previous.clear();absent.clear();}
+        if(!consecutive){previous.clear();absent.clear();previous_missing.clear();}
         std::map<std::string,cst_zone::Row> rows,local_rows;
         std::map<std::string,unsigned> remote_keys,remote_names,local_keys,local_names;
         // Isolate ambiguity to the affected identities and names. A duplicate
@@ -57,11 +57,16 @@ public:
             if(remote_keys.at(it->first)!=1||remote_names.at(it->second.name)!=1)it=rows.erase(it);
             else ++it;
         }
+        // Require independent evidence of local absence in both samples,
+        // not just two stable host records. A just-unloaded local object
+        // or a disappearing name collision must restart confirmation.
+        std::set<std::string> missing;
         for(const auto& item:rows){
             const auto& key=item.first;const auto& r=item.second;
             if(!candidate(r,local.scope)||local_keys.count(key)||local_names.count(r.name)||owned.count(key)||issued.count(key))continue;
+            missing.insert(key);
             const auto prior=previous.find(key);
-            if(prior!=previous.end()&&candidate(prior->second,local.scope)&&same(prior->second,r))
+            if(previous_missing.count(key)&&prior!=previous.end()&&candidate(prior->second,local.scope)&&same(prior->second,r))
                 out.create.emplace(key,r);
         }
         // Absence is not a destruction event. Only allow withdrawal of
@@ -78,12 +83,13 @@ public:
             auto& misses=absent[key];if(misses<3)++misses;
             if(misses>=3)out.withdraw.insert(key);
         }
+        previous_missing=std::move(missing);
         previous=std::move(rows);owner=host.owner;revision=host.revision;scope=remote.scope;
         g0=remote.guid0;g1=remote.guid1;return out;
     }
-    void mark_created(const std::string& key){issued.insert(key);}
+    void mark_created(const std::string& key){issued.insert(key);previous_missing.erase(key);}
     // Only the engine's successful withdrawal path may re-arm this key.
     // The existing per-generation creation cap still applies.
-    void mark_withdrawn(const std::string& key){issued.erase(key);absent.erase(key);previous.erase(key);}
+    void mark_withdrawn(const std::string& key){issued.erase(key);absent.erase(key);previous.erase(key);previous_missing.erase(key);}
 };
 }
