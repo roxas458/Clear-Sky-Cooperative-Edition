@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include "cst_story.hpp"
 
 namespace cst_quest {
 // This is an observed journal report, not a quest execution engine.
@@ -48,6 +49,53 @@ template<class Snapshot> Report summarize(const Snapshot& snapshot){
         r.rows.push_back(row);
     }
     return r;
+}
+// Campaign readiness is observational. Selection and optional side quests
+// are deliberately separate from shared main-story progression.
+struct CampaignReport {
+    unsigned total=0,aligned=0,different=0,waiting=0,ready=0;
+    bool available=false;
+    bool synchronized()const{return available&&total&&aligned==total;}
+};
+inline bool comparable(const cst_story::Journal& j){
+    if(!j.complete||!j.flags_observed||!j.flags_complete||!cst_story::valid(j))return false;
+    for(const auto& item:j.tasks)if(item.second.type==0&&!known(item.second.goals))return false;
+    return true;
+}
+inline bool same_main(const cst_story::Journal& host,const cst_story::Journal& guest){
+    if(host.map!=guest.map||host.flags!=guest.flags)return false;
+    for(const auto& row:host.tasks)if(row.second.type==0){
+        const auto it=guest.tasks.find(row.first);
+        if(it==guest.tasks.end()||it->second.type!=0||it->second.goals!=row.second.goals)return false;
+    }
+    for(const auto& row:guest.tasks)if(row.second.type==0){
+        const auto it=host.tasks.find(row.first);
+        if(it==host.tasks.end()||it->second.type!=0)return false;
+    }
+    return true;
+}
+inline CampaignReport campaign(const cst_story::Snapshot& snapshot){
+    CampaignReport r;r.total=snapshot.total;r.waiting=r.total;
+    const auto host=snapshot.members.find(snapshot.host);
+    if(!snapshot.host||!r.total||r.total>4||snapshot.members.size()>r.total||
+       host==snapshot.members.end()||!comparable(host->second.journal))return r;
+    r.available=true;
+    for(const auto& item:snapshot.members){
+        const auto& member=item.second;
+        if(!comparable(member.journal)||member.journal.map!=host->second.journal.map)continue;
+        --r.waiting;
+        if(same_main(host->second.journal,member.journal)){
+            ++r.aligned;
+            if(member.ready&&cst_story::full_aligned(host->second.journal,member.journal))++r.ready;
+        }else ++r.different;
+    }
+    return r;
+}
+inline std::string campaign_notice(const CampaignReport& r){
+    if(!r.available)return "Campaign: waiting for complete host journal and flags";
+    return "Campaign: "+std::to_string(r.aligned)+"/"+std::to_string(r.total)+
+        " aligned | differs "+std::to_string(r.different)+" | waiting "+std::to_string(r.waiting)+
+        " | full ready "+std::to_string(r.ready);
 }
 // A native change can request an earlier scan, but cannot create a burst.
 class ScanGate {
