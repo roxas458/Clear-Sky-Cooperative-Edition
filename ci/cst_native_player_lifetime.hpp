@@ -19,6 +19,18 @@ inline bool valid(const Peer& p){
 inline bool same(const Peer& a,const Peer& b){
     return a.connection==b.connection&&a.binding==b.binding&&a.incarnation==b.incarnation;
 }
+// The engine object carries this peer identity independently of its local
+// allocator ID. Never reuse an object for another incarnation.
+class Identity {
+    Peer peer_{};
+public:
+    bool bind(const Peer& p){
+        if(!valid(p)||valid(peer_))return false;
+        peer_=p;return true;
+    }
+    bool matches(const Peer& p)const{return valid(peer_)&&same(peer_,p);}
+    void clear(){peer_={};}
+};
 struct Handle {
     unsigned id=no_object;
     std::uintptr_t instance=0; // local object identity, never sent over the wire
@@ -29,8 +41,8 @@ struct Entry {
     Handle handle;
 };
 // Engine-main-thread lifetime bookkeeping. Network IDs and local object IDs
-// are deliberately separate. Only a future native factory may attach a
-// checked local handle; this class does not allocate or destroy engine objects.
+// are deliberately separate. The native factory attaches a checked local
+// handle; this class does not allocate or destroy engine objects.
 class Registry {
     std::map<unsigned,Entry> active_;
     std::vector<Handle> retired_;
@@ -91,6 +103,7 @@ public:
     std::vector<Handle> take_retired(){
         auto out=std::move(retired_);retired_.clear();return out;
     }
+    std::size_t desired_count()const{return active_.size();}
     std::size_t native_count()const{
         std::size_t n=0;
         for(const auto& item:active_)if(item.second.handle.id!=no_object)++n;
