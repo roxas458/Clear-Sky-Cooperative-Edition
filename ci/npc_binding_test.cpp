@@ -365,5 +365,24 @@ int main(){
     std::ostringstream audio_only;cst_detail::write(audio_only,audio_detail);
     std::istringstream audio_only_read(audio_only.str());
     assert(cst_detail::read(audio_only_read,audio_decoded)&&cst_detail::equal(audio_detail,audio_decoded));
+    using Mode=cst_ai_authority::Mode;
+    auto ah=host,al=local;
+    ah.kind=al.kind="npc";ah.alive=al.alive=1;
+    ah.detail.story=al.detail.story=0;ah.detail.flags=al.detail.flags=0;
+    ah.detail.speed=al.detail.speed=0;al.x=ah.x;al.y=ah.y;al.z=ah.z;
+    assert(authority_mode(al,ah,false,true)==Mode::Local);
+    assert(authority_mode(al,ah,true,true)==Mode::Rest);
+    al.x+=2.f;
+    assert(authority_mode(al,ah,true,true)==Mode::Route);
+    al.x+=100.f;
+    assert(authority_mode(al,ah,true,true)==Mode::Local);
+    al.x=ah.x;
+    ah.detail.flags=1;ah.detail.rest_cycle="guitar_idle_0";
+    assert(authority_mode(al,ah,true,true)==Mode::Visual);
+    assert(!presentation_eligible(al,ah,false)&&presentation_eligible(al,ah,true));
+    al.detail.flags=4;
+    assert(authority_mode(al,ah,true,true)==Mode::Local);
+    ah.detail.flags=al.detail.flags=0;ah.detail.story=al.detail.story=1;
+    assert(authority_mode(al,ah,true,true)==Mode::Local);
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }

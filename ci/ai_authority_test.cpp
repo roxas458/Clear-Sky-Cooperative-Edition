@@ -28,5 +28,15 @@ int main(){
     revoke();
     assert(!valid(route,100+route_lease_ms,150));
     assert(valid(current(),150+hold_lease_ms,151));
+    // These new checks remain active in release builds too.
+    if(mode(false,true,false,true,true,true)!=Mode::Local||
+       mode(true,true,false,true,true,true)!=Mode::Rest||
+       mode(true,true,false,false,true,true)!=Mode::Route||
+       mode(true,false,true,true,true,true)!=Mode::Visual||
+       mode(true,false,false,true,true,true)!=Mode::Local||
+       !planner_owned(true,true,false)||!planner_owned(true,false,true)||
+       planner_owned(false,true,true)||planner_owned(true,false,false)){
+        std::cerr<<"FAIL unified NPC ownership policy\n";return 1;
+    }
     std::cout<<"PASS revocable AI grants, continuous navigation and settled position\n";
 }

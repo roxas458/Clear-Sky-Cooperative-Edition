@@ -30,6 +30,21 @@ inline bool time_valid(uint32_t deadline,uint32_t now){
 inline bool valid(uint64_t grant,uint32_t deadline,uint32_t now){
     return time_valid(deadline,now)&&(!grant||grant==current());
 }
+// Explicit ownership of ordinary native AI. A presentation-only grant
+// must never suppress the native decision planner.
+enum class Mode { Local, Route, Rest, Visual };
+inline Mode mode(bool confirmed,bool ordinary,bool visual,bool aligned,bool stationary,bool route_possible){
+    if(!confirmed)return Mode::Local;
+    if(ordinary){
+        if(aligned&&stationary)return Mode::Rest;
+        if(route_possible)return Mode::Route;
+        return Mode::Local;
+    }
+    return visual?Mode::Visual:Mode::Local;
+}
+inline bool planner_owned(bool ordinary_safe,bool route_live,bool idle_live){
+    return ordinary_safe&&(route_live||idle_live);
+}
 inline bool settled(float old_x,float old_y,float old_z,float x,float y,float z){
     const float dx=x-old_x,dy=y-old_y,dz=z-old_z;
     return dx*dx+dy*dy+dz*dz<=.25f;

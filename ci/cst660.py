@@ -1,4 +1,4 @@
-"""CST 0.75.4: Native NPC Audio Synchronization.
+"""CST 0.76.0: Unified NPC Authority.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2525,19 +2525,62 @@ edit(hook,'        unsigned activity_applied=0,props_applied=0;',
         for(const auto& match:confirmed.script_visual)audio_frame(match,true);''')
 edit(hook,'activity_visual=%u props_visual=%u','activity_visual=%u props_visual=%u audio_visual=%u')
 edit(hook,'activity_applied,props_applied);','activity_applied,props_applied,audio_applied);')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.75.4"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.75.4",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.75.4",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.75.4] frame hook active:")
+# 0.76.0: unify ordinary human route/rest authority and keep native
+# movement updates running while the competing guest planner is paused.
+# Do not skip the full schedule branch: it also emits native network updates.
+stalker_cpp=root/"ai/stalker/ai_stalker.cpp"
+edit(stalker_cpp,'    if (Remote() || cst_idle_lease_active())',
+    '    if (Remote())')
+edit(stalker_cpp,'''        else
+#ifdef DEBUG
+            if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
+#endif
+            Think();''','''        else if (!cst_idle_lease_active())
+#ifdef DEBUG
+            if (Device.dwFrame > (spawn_time() + g_AI_inactive_time))
+#endif
+            Think();''')
+edit(stalker_cpp,'#include "ai_stalker.h"','#include "ai_stalker.h"\n#include "cst_ai_authority.hpp"')
+edit(stalker_cpp,'    brain().update(update_delta);',
+    '''    // Keep movement().update below. Only the independent decision
+    // planner yields to a currently valid, safe host route.
+    if(!cst_ai_authority::planner_owned(cst_can_follow(),movement().cst_follow_active(),false))
+        brain().update(update_delta);''')
+# Revalidate both the object guards and the graph route when testing the lease.
+edit(root/"movement_manager.cpp",
+    'return m_cst_vertex!=u32(-1)&&cst_ai_authority::valid(m_cst_epoch,m_cst_until,Device.dwTimeGlobal)&&m_path_type==ePathTypeLevelPath;',
+    '''return m_cst_vertex!=u32(-1)&&cst_ai_authority::valid(m_cst_epoch,m_cst_until,Device.dwTimeGlobal)&&
+        m_path_type==ePathTypeLevelPath&&enabled()&&object().cst_can_follow()&&
+        ai().get_level_graph()&&ai().level_graph().valid_vertex_id(m_cst_vertex)&&restrictions().accessible(m_cst_vertex);''')
+# A newly protected or invalid route must not be restored by a stale lease.
+edit(root/"cst_npc_follow.inc",'if (restore && ai().level_graph().valid_vertex_id(m_cst_local_vertex) && restrictions().accessible(m_cst_local_vertex)) {',
+    'if (restore && object().cst_can_follow() && ai().get_level_graph() && ai().level_graph().valid_vertex_id(m_cst_local_vertex) && restrictions().accessible(m_cst_local_vertex)) {')
+edit(hook,'''                const bool settled=confirmed.stationary.count(match.host_id)&&
+                    cst_npc_binding::position_aligned(here,host)&&cst_exp::idle_lease(here,host);''',
+    '''                const auto authority=cst_npc_binding::authority_mode(here,host,true,
+                    confirmed.stationary.count(match.host_id)!=0);
+                const bool settled=authority==cst_ai_authority::Mode::Rest&&cst_exp::idle_lease(here,host);''')
+edit(hook,'if(cst_npc_binding::managed_route(here,host)&&ai().get_level_graph()&&',
+    'if((authority==cst_ai_authority::Mode::Route||authority==cst_ai_authority::Mode::Rest)&&cst_npc_binding::managed_route(here,host)&&ai().get_level_graph()&&')
+edit(hook,'''            if(scripted?!cst_npc_binding::activity_eligible(local,remote):
+                !cst_npc_binding::eligible(local,remote))return;''',
+    '            if(!cst_npc_binding::presentation_eligible(local,remote,scripted))return;')
+# Preserve diagnostic counters but show that managed routes own decisions.
+edit(hook,'human_routes=%u parked=%u deferred=%u activity_visual=%u props_visual=%u audio_visual=%u',
+    'human_routes=%u parked=%u deferred=%u activity_visual=%u props_visual=%u audio_visual=%u authority=host_route_rest')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.0"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.0",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.0",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.0] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.75.4")
+    edit(path,"0.65.5","0.76.0")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.75.4_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.75.4 - Native NPC Audio Synchronization",1)+"""
+new=old.with_name("CST_0.76.0_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.0 - Unified NPC Authority",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2605,7 +2648,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.75.4",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.0",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2637,6 +2680,10 @@ copyfile("ci/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md","ci-runtime/NATIVE_NPC_AN
 copyfile("ci/NATIVE_NPC_ACTIVITY_0752.md","ci-runtime/NATIVE_NPC_ACTIVITY_0752.md")
 copyfile("ci/NATIVE_NPC_ATTACHMENTS_0753.md","ci-runtime/NATIVE_NPC_ATTACHMENTS_0753.md")
 copyfile("ci/NATIVE_NPC_AUDIO_0754.md","ci-runtime/NATIVE_NPC_AUDIO_0754.md")
+copyfile("ci/UNIFIED_NPC_AUTHORITY_0760.md","ci-runtime/UNIFIED_NPC_AUTHORITY_0760.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.0: unified ordinary NPC route/rest decision authority, guarded planner suspension while preserving native movement and schedule updates, visual-only authority separation. See UNIFIED_NPC_AUTHORITY_0760.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.75.4: native NPC sound observation, local registered clip matching, one-shot deduplication and spatial presentation without AI sound events. Script-only sounds remain separate. See NATIVE_NPC_AUDIO_0754.md.\n")
@@ -2661,4 +2708,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.75.4 Native NPC Audio Synchronization overlay applied")
+print("CST 0.76.0 Unified NPC Authority overlay applied")

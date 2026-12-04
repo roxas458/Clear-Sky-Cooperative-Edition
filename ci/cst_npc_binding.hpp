@@ -66,6 +66,16 @@ inline bool props_eligible(const Entity& local,const Entity& host){
         (eligible(local,host)||activity_eligible(local,host))&&
         cst_npc_props::decode(host.detail.props,props);
 }
+// Both movement decisions and presentation are derived from the same
+// already-confirmed host binding. Visual-only never permits planner ownership.
+inline cst_ai_authority::Mode authority_mode(const Entity& local,const Entity& host,bool confirmed,bool stationary){
+    const bool ordinary=host.kind=="npc"&&eligible(local,host);
+    return cst_ai_authority::mode(confirmed,ordinary,activity_eligible(local,host),
+        position_aligned(local,host),stationary,managed_route(local,host));
+}
+inline bool presentation_eligible(const Entity& local,const Entity& host,bool scripted){
+    return host.kind=="npc"&&(scripted?activity_eligible(local,host):eligible(local,host));
+}
 // Count identities without appearance so a duplicate with a different
 // model cannot authorize a name or state update on the wrong native object.
 inline std::string base_key(const Entity& e){
