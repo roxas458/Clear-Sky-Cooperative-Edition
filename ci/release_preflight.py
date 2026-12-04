@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.74.5",
-        "src/server.cpp": "Clear Sky Together 0.74.5",
-        "src/cst_gui.cpp": "0.74.5",
-        "src/cst_launcher.cpp": "0.74.5",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.5] frame hook active:",
-        "ci-runtime/CST_0.74.5_README.txt": "0.74.5",
+        "CMakeLists.txt": "VERSION 0.74.6",
+        "src/server.cpp": "Clear Sky Together 0.74.6",
+        "src/cst_gui.cpp": "0.74.6",
+        "src/cst_launcher.cpp": "0.74.6",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.6] frame hook active:",
+        "ci-runtime/CST_0.74.6_README.txt": "0.74.6",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.74.5"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.74.6"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -252,9 +252,21 @@ if "--generated" in sys.argv:
     assert "cst_local_service::IdleShutdown idle_shutdown;" in server
     assert "idle_shutdown.poll(playing,idle)" in server
     assert "GetExitCodeProcess(old,&exit_code)" in helper
-    assert 'ShowMain();Console->Execute("quit");' in page
+    assert 'CstPrepareShutdown();Console->Execute("quit");' in page
     pre_menu = (root / "upstream/src/xrGame/ui/cst_pre_menu.inc").read_text(encoding="utf-8")
-    assert 'CstRoomStop();ShowMain();Console->Execute("quit");' in pre_menu
+    assert 'CstPrepareShutdown();Console->Execute("quit");' in pre_menu
+    assert "if(m_cst_shutdown_requested)return;" in page
+    assert "void CUIMMShniaga::CstPrepareShutdown()" in panel
+    assert "m_cst_shutdown_requested=true;" in panel
+    assert "CST menu quiesce complete" in panel
+    shutdown_trace = (root / "upstream/src/xrCore/cst_shutdown_trace.hpp").read_text(encoding="utf-8")
+    shutdown_debug = (root / "upstream/src/xrCore/xrDebug.cpp").read_text(encoding="utf-8")
+    shutdown_app = (root / "upstream/src/xrEngine/x_ray.cpp").read_text(encoding="utf-8")
+    assert "FILE_APPEND_DATA" in shutdown_trace and "FlushFileBuffers(file)" in shutdown_trace
+    assert "C++ terminate before BugTrap" in shutdown_debug and "BT_CallCppFilter();" in shutdown_debug
+    assert 'cst_shutdown::write("CApplication destructor body complete");' in shutdown_app
+    assert "cst_shutdown_trace_test" in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    ast.parse((root / "ci/shutdown_trace_wire_test.py").read_text(encoding="utf-8"))
     assert 'st->SetText("Cooperative");' in menu
     for path in (root / "tests").glob("*.py"):
         ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
