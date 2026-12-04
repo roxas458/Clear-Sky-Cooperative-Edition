@@ -268,6 +268,103 @@ edit(zone,'            if(creature->m_group_id!=ALife::_OBJECT_ID(-1))\n        
 copyfile("ci/population_test.cpp","tests/population_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_population_test tests/population_test.cpp)\nadd_test(NAME shared_population COMMAND cst_population_test)\n")
+# Extend the existing census with optional native offline human profiles.
+# R stays readable; R2 is explicitly typed and must pass all metadata guards.
+for folder in (Path("src"),Path("engine"),root):
+    census=folder/"cst_zone_census.hpp"
+    edit(census,'#include <algorithm>','#include "cst_npc_detail.hpp"\n#include <algorithm>')
+    edit(census,'unsigned graph=0,team=0,online=0,alive=0,members=0,free_movement=0;',
+        'unsigned graph=0,team=0,online=0,alive=0,members=0,free_movement=0;\n    cst_detail::Detail appearance={};')
+    edit(census,'inline bool valid(const Row& r){','''inline bool human_appearance(const Row& r){
+    const auto& d=r.appearance;
+    return r.kind=="npc"&&!r.story&&!r.online&&r.alive&&r.site=="-"&&r.squad=="-"&&
+        d.present&&d.extended&&!d.story&&!d.flags&&d.section==r.section&&d.name==r.name&&
+        d.model!="-"&&d.profile.present&&!d.display_name.empty()&&cst_detail::valid(d);
+}
+inline bool valid(const Row& r){''')
+    edit(census,'return (r.kind=="npc"||r.kind=="mutant"||r.kind=="squad")',
+        'return (!r.appearance.present||human_appearance(r))&&(r.kind=="npc"||r.kind=="mutant"||r.kind=="squad")')
+    edit(census,'''    for(const auto& r:c.rows)out<<" R "<<r.kind<<' '<<r.section<<' '<<r.name<<' '<<r.level<<' '<<r.site<<' '<<r.squad<<' '<<r.story<<' '<<r.graph<<' '<<r.team<<' '<<r.online<<' '<<r.alive<<' '<<r.members<<' '<<r.free_movement;''',
+        '''    for(const auto& r:c.rows){
+        out<<(r.appearance.present?" R2 ":" R ")<<r.kind<<' '<<r.section<<' '<<r.name<<' '<<r.level<<' '<<r.site<<' '<<r.squad<<' '<<r.story<<' '<<r.graph<<' '<<r.team<<' '<<r.online<<' '<<r.alive<<' '<<r.members<<' '<<r.free_movement;
+        if(r.appearance.present){
+            const auto& d=r.appearance;const auto& p=d.profile;
+            out<<' '<<d.model<<' '<<d.squad<<' '<<d.subgroup<<' '<<cst_detail::display_name_hex(d.display_name)
+               <<' '<<p.template_id<<' '<<p.specific_id<<' '<<cst_detail::display_name_hex(p.icon)<<' '<<cst_detail::display_name_hex(p.voice)
+               <<' '<<p.rank<<' '<<p.reputation<<' '<<p.community;
+        }
+    }''')
+    edit(census,'''||tag!="R")return false;
+        c.rows.push_back(std::move(r));''','''||(tag!="R"&&tag!="R2"))return false;
+        if(tag=="R2"){
+            auto& d=r.appearance;auto& p=d.profile;
+            std::string name,icon,voice;
+            d.present=d.extended=p.present=true;d.section=r.section;d.name=r.name;
+            if(!(in>>d.model>>d.squad>>d.subgroup>>name>>p.template_id>>p.specific_id>>icon>>voice>>p.rank>>p.reputation>>p.community)||
+                !cst_detail::display_name_decode(name,d.display_name)||
+                !cst_detail::display_name_decode(icon,p.icon)||
+                !cst_detail::display_name_decode(voice,p.voice)||!human_appearance(r))return false;
+        }
+        c.rows.push_back(std::move(r));''')
+# The capture path does not choose a new character or modify the host.
+edit(zone,'#include "cst_entity_replication.hpp"','#include "cst_entity_replication.hpp"\n#include "specific_character.h"\n#include "cst_human_capture.inc"')
+copyfile("ci/cst_human_capture.inc",root/"cst_human_capture.inc")
+edit(zone,'            r.free_movement=cst_zone_free(creature)?1:0;',
+    '''            r.free_movement=cst_zone_free(creature)?1:0;
+            if(r.kind=="npc"&&r.level!=census.scope)
+                cst_capture_human(creature,r);''')
+# Factory authorization is narrow, opt-in and pre-registration.
+edit(root/"alife_simulator_base.h",'LPCSTR cst_name = nullptr, unsigned cst_team = 255);',
+    'LPCSTR cst_name = nullptr, unsigned cst_team = 255, const cst_detail::Detail* cst_human = nullptr);')
+edit(root/"alife_simulator_base.h",'class CALifeSimulatorBase', 'namespace cst_detail {struct Detail;}\nclass CALifeSimulatorBase')
+factory=root/"alife_simulator_base.cpp"
+edit(factory,'#include "xrServer_Objects_ALife_Monsters.h"','#include "xrServer_Objects_ALife_Monsters.h"\n#include "cst_npc_detail.hpp"')
+edit(factory,'LPCSTR cst_name, unsigned cst_team)\n{','LPCSTR cst_name, unsigned cst_team, const cst_detail::Detail* cst_human)\n{')
+edit(factory,'    if(cst_name){\n        auto* m=smart_cast<CSE_ALifeMonsterAbstract*>(abstract);',
+    '''    CSE_ALifeHumanStalker* cst_new_human=nullptr;
+    if(cst_human){
+        cst_new_human=smart_cast<CSE_ALifeHumanStalker*>(abstract);
+        if(!cst_name||!registration||parent_id!=u16(-1)||!cst_new_human||
+           cst_human->name!=cst_name||cst_human->section!=section||
+           !cst_new_human->cst_prepare_human_replica(*cst_human,cst_team)){
+            F_entity_Destroy(abstract);return nullptr;
+        }
+    }else if(cst_name){
+        auto* m=smart_cast<CSE_ALifeMonsterAbstract*>(abstract);''')
+edit(factory,'    dynamic_object->spawn_supplies();\n    dynamic_object->on_spawn();',
+    '''    dynamic_object->spawn_supplies();
+    if(cst_new_human)cst_new_human->cst_replica_profile=nullptr;
+    dynamic_object->on_spawn();''')
+trader=root.parent/"xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+edit(trader,'    bool cst_apply_spawn_profile(const cst_detail::Detail& d);',
+    '''    bool cst_apply_spawn_profile(const cst_detail::Detail& d);
+    bool cst_prepare_human_replica(const cst_detail::Detail& d,unsigned team);
+    const cst_detail::Detail* cst_replica_profile=nullptr;''')
+native=root.parent/"xrServerEntities/xrServer_Objects_ALife_Monsters.cpp"
+edit(native,'#include "specific_character.h"','#include "specific_character.h"\n#ifdef XRGAME_EXPORTS\n#include "../xrGame/cst_npc_detail.hpp"\n#endif')
+edit(native,'''    if (m_SpecificCharacter.size())
+        return m_SpecificCharacter;
+
+    CCharacterInfo char_info;''','''    if (m_SpecificCharacter.size())
+        return m_SpecificCharacter;
+#ifdef XRGAME_EXPORTS
+    if(cst_replica_profile){
+        const auto& d=*cst_replica_profile;
+        set_specific_character(d.profile.specific_id.c_str());
+        m_character_name=d.display_name.c_str();
+        m_rank=d.profile.rank;m_reputation=d.profile.reputation;
+        return m_SpecificCharacter;
+    }
+#endif
+
+    CCharacterInfo char_info;''')
+edit(root/"alife_trader_abstract.cpp",'''    m_SpecificCharacter = shared_str();
+    m_community_index = NO_COMMUNITY_INDEX;''','''    // Replicas were initialized by the native registration path. Do not
+    // randomly choose a second profile while generating the PDA/supplies.
+    if(!cst_replica_profile){
+        m_SpecificCharacter = shared_str();
+        m_community_index = NO_COMMUNITY_INDEX;
+    }''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
