@@ -106,14 +106,29 @@ public:
             return "ERR archive_wait_world";
         std::map<std::string,const cst_zone::Row*> a,b;
         std::set<std::string> duplicate;
-        for(const auto& r:saved.zone.rows)if(!a.emplace(cst_zone::key(r),&r).second)duplicate.insert(cst_zone::key(r));
-        for(const auto& r:z.census.rows)if(!b.emplace(cst_zone::key(r),&r).second)duplicate.insert(cst_zone::key(r));
+        std::map<std::string,unsigned> saved_names,current_names;
+        for(const auto& r:saved.zone.rows){
+            ++saved_names[r.name];
+            if(!a.emplace(cst_zone::key(r),&r).second)duplicate.insert(cst_zone::key(r));
+        }
+        for(const auto& r:z.census.rows){
+            ++current_names[r.name];
+            if(!b.emplace(cst_zone::key(r),&r).second)duplicate.insert(cst_zone::key(r));
+        }
+        for(const auto& item:a){
+            const auto& name=item.second->name;
+            if(name=="unknown"||saved_names[name]>1||current_names[name]>1)duplicate.insert(item.first);
+        }
+        for(const auto& item:b){
+            const auto& name=item.second->name;
+            if(name=="unknown"||saved_names[name]>1||current_names[name]>1)duplicate.insert(item.first);
+        }
         unsigned matched=0,changed=0;
         for(const auto& item:a){
             const auto it=b.find(item.first);
             if(it==b.end()||duplicate.count(item.first))continue;
             ++matched;const auto& x=*item.second;const auto& y=*it->second;
-            if(x.level!=y.level||x.graph!=y.graph||x.team!=y.team||x.alive!=y.alive||
+            if(x.name!=y.name||x.level!=y.level||x.graph!=y.graph||x.team!=y.team||x.alive!=y.alive||
                x.online!=y.online||x.members!=y.members||x.site!=y.site||x.squad!=y.squad)++changed;
         }
         const auto objects=cst_dynamic::compare(d.current,saved.dynamic);
@@ -121,7 +136,7 @@ public:
             std::to_string(changed)+" "+std::to_string(duplicate.size())+" "+
             std::to_string(objects.matched)+" "+std::to_string(objects.different)+" "+
             std::to_string(objects.ambiguous)+" "+
-            std::to_string(saved.zone.complete&&z.census.complete&&objects.complete);
+            std::to_string(saved.zone.complete&&z.census.complete&&objects.complete&&duplicate.empty());
     }
 };
 }
