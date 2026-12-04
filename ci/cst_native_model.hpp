@@ -37,8 +37,8 @@ inline std::vector<Row> rows(Page page,std::size_t count=0,std::size_t offset=0)
     case P::Home:return {{A::BrowseServers},{A::Create},{A::Continue},{A::Join},{A::ManageLocal},{A::Back}};
     case P::Create:return {{A::Campaign},{A::Name},{A::Address},{A::Slots},{A::Check},{A::Start},{A::Back}};
     case P::Continue:return {{A::BrowseCampaigns},{A::Campaign},{A::Address},{A::Check},{A::Start},{A::Back}};
-    case P::Join:return {{A::Address},{A::Name},{A::BrowseServers},{A::SaveServer},{A::Settings},{A::Check},{A::Start},{A::Back}};
-    case P::JoinSettings:return {{A::NpcSync},{A::Back}};
+    case P::Join:return {{A::Address},{A::Name},{A::BrowseServers},{A::SaveServer},{A::Check},{A::Start},{A::Back}};
+    case P::JoinSettings:return {{A::Back}};
     case P::StopLocal:return {{A::ConfirmStop},{A::Back}};
     case P::Session:return {{A::RuntimeToggle},{A::DeactivateNetwork},{A::LeaveSession},{A::Back}};
     case P::Deactivate:return {{A::ConfirmDeactivate},{A::Back}};
