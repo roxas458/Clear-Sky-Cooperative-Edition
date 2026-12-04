@@ -1,4 +1,4 @@
-"""CST 0.74.3: World Item Replication.
+"""CST 0.74.4: Shared Quest Execution.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -1877,19 +1877,96 @@ edit(hook,'#include "cst_dynamic_world.hpp"',
     '#include "cst_dynamic_world.hpp"\n#include "cst_world_items.hpp"')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_world_items_test tests/world_items_test.cpp)\nadd_test(NAME world_items_preview COMMAND cst_world_items_test)\n")
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.3"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.3",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.3",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.3] frame hook active:")
+# 0.74.4: independently sampled host objective completion.
+# A bridge read returns the journal and its local receive serial under
+# one mutex; repeated reads of a cache are not independent confirmation.
+edit("src/bridge.h",
+    'CST_API int cst_story_read(char* output,unsigned capacity);',
+    'CST_API int cst_story_read(char* output,unsigned capacity);\nCST_API int cst_story_fresh_read(char* output,unsigned capacity,uint64_t* sample);')
+edit(bridge,'Clock::time_point story_received{};',
+    'Clock::time_point story_received{};\nuint64_t story_sample_serial=0;')
+edit(bridge,'if(valid&&story.host==current_host){story_snapshot=reply;story_received=Clock::now();}',
+    'if(valid&&story.host==current_host){story_snapshot=reply;story_received=Clock::now();++story_sample_serial;}')
+with bridge.open("a",encoding="utf-8") as f:
+    f.write("""
+int cst_story_fresh_read(char* output,unsigned capacity,uint64_t* sample){
+    try{
+        std::lock_guard<std::mutex> l(data);
+        if(!output||!capacity||!sample)return -1;
+        *sample=0;output[0]=0;
+        if(stop||!current_self||!current_host||story_snapshot.empty()||
+           Clock::now()-story_received>milliseconds(1200)||!story_sample_serial)return 0;
+        const int result=copy_world(story_snapshot,output,capacity);
+        if(result>0)*sample=story_sample_serial;
+        return result;
+    }catch(...){return -1;}
+}
+""")
+edit(hook,'    Status story_read=nullptr,story_status=nullptr;',
+    '    Status story_read=nullptr,story_status=nullptr;\n    using QuestRead=int (*)(char*,unsigned,uint64_t*);\n    QuestRead story_fresh_read=nullptr;')
+edit(hook,'story_mark=nullptr;story_read=nullptr;story_status=nullptr;',
+    'story_mark=nullptr;story_read=nullptr;story_status=nullptr;story_fresh_read=nullptr;')
+edit(hook,'        story_read=reinterpret_cast<Status>(GetProcAddress(module,"cst_story_read"));',
+    '        story_read=reinterpret_cast<Status>(GetProcAddress(module,"cst_story_read"));\n        story_fresh_read=reinterpret_cast<QuestRead>(GetProcAddress(module,"cst_story_fresh_read"));')
+edit(hook,'        if(story_read(buf.data(),static_cast<unsigned>(buf.size()))<=0||!cst_story::parse(buf.data(),v)||!v.host){',
+    '''        uint64_t quest_sample=0;
+        const auto capacity=static_cast<unsigned>(buf.size());
+        const int read_result=story_fresh_read?
+            story_fresh_read(buf.data(),capacity,&quest_sample):story_read(buf.data(),capacity);
+        if(read_result<=0||!cst_story::parse(buf.data(),v)||!v.host){''')
+edit(hook,'cst_quest_execution::gate.publish(v,map);',
+    'cst_quest_execution::gate.publish(v,map,now,quest_sample);')
+edit(hook,'story_hud+=" | Native quest coordination ON";',
+    'story_hud+=" | Shared quest execution ON";')
+# Apply only already existing child objectives with a purely declarative
+# positive-info condition and no objective-specific action. The regular
+# manager completes them, removes markers, updates PDA and issues its
+# ordinary state-change notification once. No task or info is created.
+edit(manager,'                ETaskState const state = obj.UpdateState();',
+    '''                ETaskState state = obj.UpdateState();
+                bool cst_remote_completion=false;
+                if(state==eTaskStateInProgress&&i!=ROOT_TASK_OBJECTIVE&&
+                   t->GetTaskType()==eTaskTypeStoryline&&
+                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&
+                   obj.m_complete_lua_functions.empty()&&obj.m_fail_lua_functions.empty()&&
+                   obj.m_lua_functions_on_complete.empty()&&obj.m_lua_functions_on_fail.empty()&&
+                   obj.m_infos_on_complete.empty()&&obj.m_infos_on_fail.empty()&&
+                   !obj.m_pScriptHelper.not_empty()){
+                    std::vector<std::string> required;
+                    bool valid=true;
+                    for(const auto& flag:obj.m_completeInfos){
+                        const char* key=flag.c_str();
+                        if(!key||!cst_story::token(key)){valid=false;break;}
+                        required.emplace_back(key);
+                    }
+                    if(valid&&cst_quest_execution::gate.completed(
+                        Level().name().c_str()?Level().name().c_str():"",
+                        t->m_ID.c_str()?t->m_ID.c_str():"",
+                        static_cast<unsigned>(t->GetTaskType()),static_cast<unsigned>(objectives),
+                        static_cast<unsigned>(i),required)){
+                        state=eTaskStateCompleted;cst_remote_completion=true;
+                    }
+                }''')
+edit(manager,'''                if ((state == eTaskStateFail) || (state == eTaskStateCompleted))
+                    SetTaskState(t, state, i);''',
+    '''                if ((state == eTaskStateFail) || (state == eTaskStateCompleted)){
+                    if(cst_remote_completion)
+                        Msg("[CST quest] Confirmed host objective %s:%u",t->m_ID.c_str(),unsigned(i));
+                    SetTaskState(t, state, i);
+                }''')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.4"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.4",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.4",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.4] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.3")
+    edit(path,"0.65.5","0.74.4")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.3_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.3 - World Item Replication",1)+"""
+new=old.with_name("CST_0.74.4_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.4 - Shared Quest Execution",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -1919,13 +1996,24 @@ fresh snapshots and duplicate suppression. Movement and disappearance
 update the render-only replicas. Native pickup, ammo, item orientation,
 guest-to-host drops and shared inventory transfer are NOT implemented
 by these previews. Never treat a preview as an owned game object.
+
+0.74.4 Shared Quest Execution: enable guest coordination for existing
+main-story child objectives with purely positive info predicates and no
+objective-specific actions. Require two independently received matching
+host observations and the required host info flags. Apply through the
+native task manager, only while the local objective is in progress.
+The ordinary global task-state notification still runs; test profiles
+and playtesting are required. No new task creation, forced root tasks,
+rewards, failure mirroring, flag writes or arbitrary Lua replication.
+Disable with cst_story execution off; enable with execution on.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.3",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.4",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
-    "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n",encoding="utf-8")
+    "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
+    "0.74.4: подтверждённое завершение существующих простых целей хоста через штатный менеджер задач гостя.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
 Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
@@ -1944,4 +2032,4 @@ copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.3 World Item Replication overlay applied")
+print("CST 0.74.4 Shared Quest Execution overlay applied")
