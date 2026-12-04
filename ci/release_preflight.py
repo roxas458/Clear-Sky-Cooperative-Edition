@@ -148,6 +148,8 @@ if "--generated" in sys.argv:
     assert "ProcessEvent(E_Begin);" in menu and "m_view->ScrollToWindow(m_selected)" in menu
     assert "cst_menu_language(m_buttons)" in page and "WideCharToMultiByte" in page
     assert (root / "ci-runtime/NATIVE_CLEAR_SKY_MENU_0763.md").is_file()
+    assert menu.count("else if(m_page==epi_cst)return static_cast<int>(m_cst_rows.size());")==1
+    assert "else if(m_page==epi_cst)return static_cast<int>(m_cst_buttons.size());" not in menu
     assert "CstTableSetup();" in page and "CstTableRefresh();" in page
     assert "CstTableReset();m_page=epi_cst;m_view->Clear();" in page
     assert "CstTableReset();m_view->Clear();" in panel

@@ -2704,9 +2704,11 @@ edit(menu_header,'    bool m_cst_native_capture=false;',
     void CstTableSetup();
     void CstTableRefresh();
     bool m_cst_native_capture=false;''')
-# Use the actual active row count for native controller navigation.
-edit(menu,'else if(m_page==epi_cst)return static_cast<int>(m_cst_buttons.size());',
-    'else if(m_page==epi_cst)return static_cast<int>(m_cst_rows.size());')
+# Build 76 confirmed the earlier overlay already uses the active row count.
+# Assert that invariant instead of applying the same replacement twice.
+menu_source=menu.read_text(encoding="utf-8")
+if menu_source.count('else if(m_page==epi_cst)return static_cast<int>(m_cst_rows.size());')!=1 or 'else if(m_page==epi_cst)return static_cast<int>(m_cst_buttons.size());' in menu_source:
+    raise RuntimeError("Native cooperative menu active-row count mismatch")
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.4"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.76.4",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.4",')
