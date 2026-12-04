@@ -34,5 +34,19 @@ int main(){
     assert(s.squad_page(1,9,0,32).find("unobserved")!=std::string::npos);
     assert(s.squad_members(1,9,2,0,32)=="ERR squad_uncertain");
     s.expire(2,t+std::chrono::seconds(4));assert(s.squad_info()=="ERR squad_unavailable");
-    std::cout<<"PASS shared squad roster consistency and cross-map identity\n";
+    // Same headcount is not evidence of valid membership when two native
+    // names alias across sections or a creature aliases a group name.
+    Stream alias("A",8,5);npc.map=group.map="marsh";npc.graph=group.graph=1;
+    npc.online=group.online=1;
+    auto twin=npc;twin.key="npc:other:one";twin.section="other";
+    group.members=2;
+    alias.ingest(1,"marsh",12,34,true,{npc,twin,group},t);
+    assert(alias.squad_page(1,1,0,32).find("ambiguous")!=std::string::npos);
+    assert(alias.shared_page(1,1,0,64).find("site team A")==std::string::npos);
+    twin.name="team";twin.key="npc:other:team";twin.squad="-";
+    group.members=1;
+    alias.ingest(1,"marsh",12,34,true,{npc,twin,group},t);
+    assert(alias.squad_page(1,2,0,32).find("ambiguous")!=std::string::npos);
+    assert(alias.shared_page(1,2,0,64).find("site team A")==std::string::npos);
+    std::cout<<"PASS shared squad roster consistency, alias protection and cross-map identity\n";
 }
