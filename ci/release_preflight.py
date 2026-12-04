@@ -48,8 +48,12 @@ if "--generated" in sys.argv:
     assert "population_history.clear()" in population_hook
     assert "cst_ai_authority::SessionAuthority unified_authority;" in population_hook
     assert "unified_authority.accept(replica.owner,replica.revision,map)" in population_hook
-    assert "unified_authority.allows_offline(snapshot.owner,snapshot.census.scope,now)" in population_hook
-    assert "mailbox.configure(role,map,unified_offline,snapshot,unified_offline&&entity_replication)" in population_hook
+    assert "unified_authority.allows_offline(snapshot.owner,snapshot.census.scope," in population_hook
+    assert "mailbox.configure(role,map,unified_offline,snapshot," in population_hook
+    assert "unified_offline&&entity_replication,unified_authority.deadline()" in population_hook
+    authority_mail=(root / "upstream/src/xrGame/cst_zone_mailbox.hpp").read_text(encoding="utf-8")
+    assert "if(reconcile&&now>authority_deadline)return {};" in authority_mail
+    assert "(!r.reconcile||Clock::now()<=authority_deadline)" in authority_mail
     assert "if(unified_authority.clear())cst_zone::mailbox.reset();" in population_hook
     entity_policy=(root / "upstream/src/xrGame/cst_entity_replication.hpp").read_text(encoding="utf-8")
     entity_engine=(root / "upstream/src/xrGame/cst_entity_engine.inc").read_text(encoding="utf-8")

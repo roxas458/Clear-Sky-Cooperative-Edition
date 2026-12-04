@@ -3232,9 +3232,25 @@ edit(hook,'    cst_native::Gate native_gate;',
 edit(hook,'cst_zone::mailbox.configure(role,map,role==1&&zone_reconcile,snapshot,role==1&&zone_reconcile&&native_npc&&entity_replication);',
     '''const bool unified_offline=role==1&&native_npc&&zone_reconcile&&
             cst_runtime::controller().managed()&&cst_profile_verified()&&
-            unified_authority.allows_offline(snapshot.owner,snapshot.census.scope,now)&&
+            unified_authority.allows_offline(snapshot.owner,snapshot.census.scope,
+                cst_ai_authority::SessionAuthority::Clock::now())&&
             snapshot.census.scope==map;
-        cst_zone::mailbox.configure(role,map,unified_offline,snapshot,unified_offline&&entity_replication);''')
+        cst_zone::mailbox.configure(role,map,unified_offline,snapshot,
+            unified_offline&&entity_replication,unified_authority.deadline());''')
+# A scheduler request cannot outlive the live observation, even when the
+# render thread stalls. Read-only capture remains independent.
+authority_mail=root/"cst_zone_mailbox.hpp"
+edit(authority_mail,'    Clock::time_point refreshed{},captured{};',
+    '    Clock::time_point refreshed{},captured{},authority_deadline{};')
+edit(authority_mail,'bool enabled,const Snapshot& snap,bool entity_enabled=false){',
+    'bool enabled,const Snapshot& snap,bool entity_enabled=false,Clock::time_point deadline=Clock::time_point::max()){')
+edit(authority_mail,'role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;',
+    'role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;authority_deadline=deadline;')
+edit(authority_mail,'        return {role,reconcile,generation,map,remote,entities};',
+    '''        if(reconcile&&now>authority_deadline)return {};
+        return {role,reconcile,generation,map,remote,entities};''')
+edit(authority_mail,'reconcile==r.reconcile&&entities==r.entities&&Clock::now()',
+    'reconcile==r.reconcile&&entities==r.entities&&(!r.reconcile||Clock::now()<=authority_deadline)&&Clock::now()')
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")

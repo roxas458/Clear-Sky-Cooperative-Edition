@@ -50,10 +50,12 @@ int main(){
        authority.accept(1,1,"-",at)!=A::Rejected||
        authority.accept(1,1,"marsh",at)!=A::Changed||
        !authority.allows_offline(1,"marsh",at)||
+       authority.deadline()!=at+ms(2500)||
        authority.allows_offline(2,"marsh",at)||
        authority.allows_offline(1,"cordon",at)||
        authority.accept(1,1,"marsh",at+ms(2000))!=A::Rejected||
        authority.allows_offline(1,"marsh",at+ms(2501))||
+       authority.deadline()!=at+ms(2500)||
        authority.accept(1,2,"marsh",at+ms(2600))!=A::Changed||
        authority.accept(1,3,"marsh",at+ms(2700))!=A::Continued||
        authority.accept(1,2,"marsh",at+ms(2800))!=A::Rejected||
@@ -62,6 +64,7 @@ int main(){
        authority.accept(2,1,"cordon",at+ms(3000))!=A::Changed||
        authority.allows_offline(2,"marsh",at+ms(3000))||
        !authority.clear()||authority.clear()||
+       authority.deadline()!=SessionAuthority::Clock::time_point{}||
        authority.allows_offline(2,"cordon",at+ms(3000))){
         std::cerr<<"FAIL shared live/offline session authority\n";return 1;
     }

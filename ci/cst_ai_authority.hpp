@@ -46,6 +46,9 @@ public:
         owner_=owner;revision_=revision;scope_=scope;at_=now;
         return changed?Acceptance::Changed:Acceptance::Continued;
     }
+    Clock::time_point deadline()const{
+        return owner_?at_+std::chrono::milliseconds(route_lease_ms):Clock::time_point{};
+    }
     bool allows_offline(unsigned owner,const std::string& scope,
                         Clock::time_point now=Clock::now())const{
         return owner&&owner==owner_&&scope==scope_&&fresh(now);
