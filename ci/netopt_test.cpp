@@ -18,9 +18,14 @@ int main(){
     CHECK(reply=="ERR expired"&&client.decode(0,reply));
     reply="NETSAME";CHECK(!client.decode(0,reply));
     CHECK(server.encode(0,second)==second);
-    Cache another;
-    CHECK(another.encode(0,second)==second);
-    reply="NETSAME";CHECK(!another.decode(0,reply));
+    // Encoder and decoder are different connection endpoints. An encoder
+    // already owns its baseline; a fresh decoder must not invent one.
+    Cache another, another_client;
+    reply=another.encode(0,second);CHECK(reply==second);
+    auto premature=std::string("NETSAME");CHECK(!another_client.decode(0,premature));
+    CHECK(another_client.decode(0,reply)&&reply==second);
+    reply=another.encode(0,second);
+    CHECK(reply=="NETSAME"&&another_client.decode(0,reply)&&reply==second);
     for(unsigned i=1;i<reads.size();++i){
         static const std::array<const char*,6> tags{"WORLD ","ZONE ","STORY ","INTER ","PARTY ","COOP "};
         const auto text=std::string(tags[i])+"1";
