@@ -82,8 +82,8 @@ class CstRemotePlayerObject final : public CGameObject {
         }
         torch_on_=false;
     }
-    void update_torch(bool on,const cst_equipment::Look& look,unsigned motion){
-        if(!on){clear_torch();return;}
+    void update_torch(){
+        if(!torch_on_){clear_torch();return;}
         if(!adopted_||getDestroy()||!GEnv.Render)return;
         if(!torch_light_){
             torch_light_=GEnv.Render->light_create();
@@ -98,8 +98,9 @@ class CstRemotePlayerObject final : public CGameObject {
             torch_light_->set_cone(deg2rad(45.f));
         }
         Fvector position=Position();
-        position.y+=motion==4?.95f:1.5f;
+        position.y+=body_motion_==4?.95f:1.5f;
         Fvector dir=XFORM().k,right=XFORM().i;
+        const auto& look=actor_state_.look;
         if(look.present&&cst_equipment::valid_look(look)){
             constexpr float rad=.00174532925199f;
             const float yaw=float(look.yaw)*rad;
@@ -111,7 +112,6 @@ class CstRemotePlayerObject final : public CGameObject {
         torch_light_->set_position(position);
         torch_light_->set_rotation(dir,right);
         torch_light_->set_active(true);
-        torch_on_=true;
     }
     void clear_held(){
         release_attachment(held_);held_section_="-";
@@ -229,6 +229,7 @@ public:
         Center(spatial.sphere.P);spatial.sphere.R=Radius();
         setVisible(true);
         SpatialBase::spatial_register();spatial_registered_=true;
+        update_torch();
         publish_recognition();
         return true;
     }
@@ -389,10 +390,11 @@ public:
             update_attachment(observed.attachments);
             update_held(observed.held);
         }else clear_attachment();
-        update_torch(p.alive&&observed.torch_on,observed.actor.look,p.motion);
+        torch_on_=p.alive&&observed.torch_on;
         // A prepared object is not yet a registered world participant.
         // Publication occurs only after successful object-list adoption.
         if(adopted_){
+            update_torch();
             Center(spatial.sphere.P);spatial.sphere.R=Radius();
             setVisible(true);
             if(spatial_registered_)SpatialBase::spatial_move();

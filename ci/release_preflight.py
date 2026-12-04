@@ -231,13 +231,22 @@ if "--generated" in sys.argv:
     assert "cst_attachment::held(*actor)" in movement_hook
     assert "cst_attachment::torch_on(*actor)" in movement_hook
     assert "torch->torch_active()" in remote_visual and "ItemFromSlot(TORCH_SLOT)" in remote_visual
-    assert "update_torch(p.alive&&observed.torch_on" in remote_visual
+    publish = remote_visual.split("bool publish(CLevel& level)", 1)[1].split("bool owns_reservation(", 1)[0]
+    assert publish.index("adopted_=true;") < publish.index("update_torch();")
+    apply_pose = remote_visual.split("bool apply_pose(const Pose& p)", 1)[1].split("void net_Destroy()", 1)[0]
+    assert apply_pose.index("torch_on_=p.alive&&observed.torch_on;") < apply_pose.index("if(adopted_)") < apply_pose.index("update_torch();")
+    assert "if(!torch_on_){clear_torch();return;}" in remote_visual
     assert "clear_torch();remove_recognition();" in remote_visual
     assert "clear_torch();clear_attachment();actor_state_={};" in remote_visual
     assert (root / "ci-runtime/NATIVE_PLAYER_EQUIPMENT_FIX_0767.md").is_file()
     assert "confirmed.rest_confirmed.count(match.host_id)" in movement_hook
     animation = (root / "upstream/src/xrGame/cst_stalker_rest_animation.inc").read_text(encoding="utf-8")
-    assert "ID_Cycle_Safe" in animation and "esmFX|esmRootMover|esmNoMix" in animation
+    # Verify the native adapter and exercise flag policy in npc_binding_test.
+    assert "ID_Cycle_Safe" in animation
+    assert animation == (root / "ci/cst_stalker_rest_animation.inc").read_text(encoding="utf-8")
+    flags = "(def->flags&{})!=0"
+    flag_args = ",".join(flags.format(f) for f in ("esmStopAtEnd", "esmFX", "esmRootMover", "esmNoMix"))
+    assert "definition_allowed(name," + flag_args + ")" in "".join(animation.split())
     assert "LL_MotionsSlot(" in animation and "slot.motion_map()" in animation
     assert "->LL_MotionDefName_dbg(" not in animation
     assert "cst_rest_animation::correction" in animation and "m_cst_rest_phase_pending=false" in animation
@@ -268,6 +277,11 @@ if "--generated" in sys.argv:
     assert "plan->animation" in movement_hook and "plan->props" in movement_hook and "plan->audio" in movement_hook
     assert "authority=host_state_machine states=%u changes=%u activated=%u retired=%u rebound=%u rest_braked=%u rest_granted=%u rest_rejected=%u rest_waiting=%u" in movement_hook
     assert "current_instance(*plan,local,remote)" in movement_hook
+    native_apply = movement_hook.split("const auto* plan=confirmed.current_plan(here,host);", 1)[1]
+    guard = native_apply.index('(host.kind=="npc"&&!plan)')
+    for effect in ("owner->cst_set_game_name(", "owner->cst_apply_rank_reputation(",
+                   "npc->cst_apply_health(", "const auto authority=plan->mode;"):
+        assert guard < native_apply.index(effect), effect
     binding_header = (root / "upstream/src/xrGame/cst_npc_binding.hpp").read_text(encoding="utf-8")
     assert "rev-revision>3||now-sampled>std::chrono::milliseconds(1500)" in binding_header
     assert "!it->second.host_instance||!it->second.local_instance||!it->second.host_alive" in binding_header

@@ -2637,8 +2637,14 @@ edit(root/"CustomMonster.cpp",'void CCustomMonster::net_Destroy()\n{\n    cst_cl
 edit(hook,'                        d.props=stalker->cst_props_observe();',
     '                        d.instance=stalker->cst_instance();\n                        d.props=stalker->cst_props_observe();')
 # Revalidate instance at each native application, not only at matching time.
-edit(hook,'const auto authority=plan?plan->mode:cst_ai_authority::Mode::Local;',
-    '''const auto authority=plan&&cst_npc_binding::current_instance(*plan,here,host)?plan->mode:cst_ai_authority::Mode::Local;
+edit(hook,'            if(!cst_npc_binding::state_eligible(here,host)||!npc->cst_can_follow()){++native_skipped;continue;}',
+    '''            const auto* plan=confirmed.current_plan(here,host);
+            if((host.kind=="npc"&&!plan)||!cst_npc_binding::state_eligible(here,host)||!npc->cst_can_follow()){
+                ++native_skipped;continue;
+            }''')
+edit(hook,'''                const auto* plan=confirmed.plan(match.host_id);
+                const auto authority=plan?plan->mode:cst_ai_authority::Mode::Local;''',
+    '''                const auto authority=plan->mode;
                 // A newly observed moving state must revoke the old rest
                 // grant before the native route controller resumes.
                 if(authority==cst_ai_authority::Mode::Route){

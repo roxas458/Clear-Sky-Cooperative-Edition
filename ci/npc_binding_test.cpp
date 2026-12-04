@@ -427,7 +427,13 @@ int main(){
     assert(frame(1).states.empty());
     auto bound=frame(2);
     assert(bound.activated==1&&bound.plan(7)&&current_instance(*bound.plan(7),al,ah));
+    // The native object can be replaced after the census and before applying any grant.
+    assert(bound.current_plan(al,ah)==bound.plan(7));
+    auto other_host=ah;
+    ++other_host.detail.instance;
+    assert(!bound.current_plan(al,other_host));
     al.detail.instance=21;
+    assert(!bound.current_plan(al,ah));
     assert(!current_instance(*bound.plan(7),al,ah));
     auto reused=frame(3);
     assert(reused.states.empty()&&reused.retired==1&&reused.rebound==1);

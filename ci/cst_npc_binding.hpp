@@ -179,6 +179,10 @@ struct Result {
     std::map<unsigned,StatePlan> states;
     unsigned state_changed=0,activated=0,retired=0,rebound=0;
     const StatePlan* plan(unsigned id)const{const auto it=states.find(id);return it==states.end()?nullptr:&it->second;}
+    const StatePlan* current_plan(const Entity& local,const Entity& host)const{
+        const auto* state=plan(host.id);
+        return state&&current_instance(*state,local,host)?state:nullptr;
+    }
     unsigned pending=0,unmatched=0,excluded=0;
 };
 class Confirmations {
