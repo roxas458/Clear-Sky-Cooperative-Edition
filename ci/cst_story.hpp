@@ -98,10 +98,10 @@ struct Store {
     }
     void remove(unsigned id){if(members.erase(id)){reset_ready();++revision;}}
     void joined(){reset_ready();++revision;}
-    void host_changed(){reset_ready();events.clear();++revision;}
+    void host_changed(){members.clear();events.clear();++revision;}
     void sweep(Clock::time_point now=Clock::now()){
         bool changed=false;for(auto i=members.begin();i!=members.end();){
-            if(now-i->second.at>std::chrono::seconds(4)){i=members.erase(i);changed=true;}else ++i;}
+            if(now<i->second.at||now-i->second.at>std::chrono::seconds(4)){i=members.erase(i);changed=true;}else ++i;}
         if(changed){reset_ready();++revision;}
     }
     std::string submit(unsigned id,unsigned host,const std::string& map,std::istream& in){
