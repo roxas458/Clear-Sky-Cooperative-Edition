@@ -73,14 +73,16 @@ int main(){
     // A stationary host must not hold its guest counterpart 1 m away.
     local=host;local.id=99;local.x=host.x+1.f;
     assert(!position_aligned(local,host));
-    assert(managed_route(local,host));
+    assert(!managed_route(local,host)); // mutant remains on the existing path
     local.x=host.x+.2f;assert(position_aligned(local,host));
-    assert(managed_route(local,host)); // retain ownership at the deadband
-    local.detail.flags=4;assert(!managed_route(local,host));local.detail.flags=0;
-    local.x=host.x+81.f;assert(!managed_route(local,host));
-    local.x=host.x;local.y=host.y+4.f;assert(!managed_route(local,host));
-    local.y=host.y;local.alive=0;assert(!managed_route(local,host));
-    local.alive=1;local.x=host.x+.2f;
+    auto human_host=host;human_host.kind="npc";
+    auto human_local=local;human_local.kind="npc";
+    assert(managed_route(human_local,human_host)); // retain ownership at the deadband
+    human_local.x=human_host.x+1.f;assert(managed_route(human_local,human_host));
+    human_local.detail.flags=4;assert(!managed_route(human_local,human_host));human_local.detail.flags=0;
+    human_local.x=human_host.x+81.f;assert(!managed_route(human_local,human_host));
+    human_local.x=human_host.x;human_local.y=human_host.y+4.f;assert(!managed_route(human_local,human_host));
+    human_local.y=human_host.y;human_local.alive=0;assert(!managed_route(human_local,human_host));
     // Direct correction rejects vertical differences > .6 m. The existing
     // validated graph route is now allowed within the former 6 m gap.
     local=host;local.id=99;local.y=host.y+1.f;
