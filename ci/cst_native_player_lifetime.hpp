@@ -159,6 +159,14 @@ public:
             (now<it->second.at||now-it->second.at<std::chrono::seconds(1)))return false;
         attempts_[p.connection]={p,now};return true;
     }
+    // Reset only the current incarnation after its native visual is retired.
+    // A stale event must never reset a replacement peer's retry budget.
+    bool erase(const Peer& p){
+        if(!valid(p))return false;
+        const auto it=attempts_.find(p.connection);
+        if(it==attempts_.end()||!same(it->second.peer,p))return false;
+        attempts_.erase(it);return true;
+    }
     void prune(const std::vector<Peer>& desired){
         for(auto it=attempts_.begin();it!=attempts_.end();){
             if(std::none_of(desired.begin(),desired.end(),[&](const Peer& p){
