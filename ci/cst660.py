@@ -509,6 +509,30 @@ edit(root/"map_spot.cpp",'bool CMapSpot::OnMouseDown(int mouse_btn)\n{',
 copyfile("ci/peer_markers_test.cpp","tests/peer_markers_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_peer_markers_test tests/peer_markers_test.cpp)\nadd_test(NAME peer_markers COMMAND cst_peer_markers_test)\n")
+# Establish a separate main-thread remote-player lifetime boundary before
+# the future native object factory. Existing rendering remains fallback.
+for folder in (Path("engine"),root):
+    copyfile("ci/cst_native_player_lifetime.hpp",folder/"cst_native_player_lifetime.hpp")
+edit(hook,'#include "cst_peer_markers.hpp"','#include "cst_peer_markers.hpp"\n#include "cst_native_player_lifetime.hpp"')
+edit(hook,'    std::map<unsigned,std::uint64_t> player_bindings;',
+    '    std::map<unsigned,std::uint64_t> player_bindings;\n    cst_native_player::Registry native_players;')
+edit(hook,'void clear_players() { proxies.clear(); player_failed.clear(); player_bindings.clear(); player_map.clear(); }',
+    'void clear_players() { native_players.clear(); proxies.clear(); player_failed.clear(); player_bindings.clear(); player_map.clear(); }')
+edit(hook,'        if(count<0) count=0;',
+    '''        if(count<0||count>3)count=0;
+        std::vector<cst_native_player::Peer> desired;
+        for(int i=0;i<count;++i)desired.push_back({peers[i].id,peers[i].binding,peers[i].incarnation});
+        if(!native_players.update(map.c_str(),desired))count=0;''')
+# Named campaigns must not present a legacy or hidden actor as loaded.
+# The historical unnamed-session protocol remains compatible.
+edit("src/server.cpp",'        if(!p.level.empty()&&now-p.presence_at<=std::chrono::seconds(3)){',
+    '''        const auto* actor=world.actor_registry.current(row.first,now);
+        const bool bound=actor&&actor->map==p.level&&actor->alive==p.alive;
+        if(!p.level.empty()&&now-p.presence_at<=std::chrono::seconds(3)&&
+           (!world.campaign.enabled()||bound)){''')
+copyfile("ci/native_player_lifetime_test.cpp","tests/native_player_lifetime_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_native_player_lifetime_test tests/native_player_lifetime_test.cpp)\nadd_test(NAME native_player_lifetime COMMAND cst_native_player_lifetime_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
