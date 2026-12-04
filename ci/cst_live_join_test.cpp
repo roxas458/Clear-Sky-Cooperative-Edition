@@ -14,6 +14,7 @@ int main(){
     assert(view.released&&view.host==0&&view.member(guest)->ready);
     assert(room.join_live(other,"Other",1,4,1,true,now)=="ERR live_busy");
     assert(room.admission("Other","",now)=="ERR handoff_reserved");
+    assert(room.admission("Host","",now).empty());
     assert(room.live_context("Guest",1,4,true,now));
     assert(!room.live_context("Guest",1,5,true,now));
     assert(!room.live_context("Guest",2,4,true,now));
