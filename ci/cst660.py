@@ -1,4 +1,4 @@
-"""CST 0.76.2: Unified NPC Lifecycle.
+"""CST 0.76.3: Native Clear Sky Menu.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2646,19 +2646,59 @@ edit(hook,'authority=host_state_machine states=%u changes=%u',
     'authority=host_state_machine states=%u changes=%u activated=%u retired=%u rebound=%u')
 edit(hook,'static_cast<unsigned>(confirmed.states.size()),confirmed.state_changed);',
     'static_cast<unsigned>(confirmed.states.size()),confirmed.state_changed,confirmed.activated,confirmed.retired,confirmed.rebound);')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.2"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.2",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.2",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.2] frame hook active:")
+# 0.76.3: native Clear Sky menu list instead of custom dashboard.
+# Source includes were installed by earlier overlays; keep original XML.
+edit(menu_header,'    bool CstPanelOpen();',
+    '    bool m_cst_native_capture=false;\n    Fvector2 m_cst_native_row_size{};\n    u32 m_cst_native_row_color=0;\n    bool CstPanelOpen();')
+edit(menu,'''    if(m_page==epi_cst&&m_cst_panel){
+        if(btn<0||static_cast<std::size_t>(btn)>=m_cst_rows.size())return;
+        m_selected=m_cst_buttons[btn];m_selected_btn=btn;CstPanelRefresh();return;
+    }''','''    if(m_page==epi_cst){
+        if(btn<0||static_cast<std::size_t>(btn)>=m_cst_rows.size())return;
+        if(m_selected_btn==btn&&m_selected==m_cst_buttons[btn])return;
+        m_selected=m_cst_buttons[btn];m_selected_btn=btn;
+        m_view->ForceUpdate();
+        Frect view,row;m_view->GetAbsoluteRect(view);m_selected->GetAbsoluteRect(row);
+        if(row.y1<view.y1||row.y2>view.y2){
+            m_view->ScrollToWindow(m_selected);
+            m_view->ForceUpdate();
+        }
+        ProcessEvent(E_Begin);
+        // Original native magnifier calculation assumes no list scrolling.
+        // Compensate for the actual visible position when an eight-row page scrolls.
+        m_view->GetAbsoluteRect(view);m_selected->GetAbsoluteRect(row);
+        m_destination+=row.y1-view.y1-m_selected->GetWndPos().y;
+        return;
+    }''')
+edit(menu,'''    if(m_page==epi_cst&&m_cst_panel){
+        m_sound->music_Update();CUIWindow::Update();return;
+    }''','''    if(m_page==epi_cst&&!m_selected){m_sound->music_Update();CUIWindow::Update();return;}''')
+# Capture size and color from a real original native menu button, after the
+# main list has been created. The cooperative font is already native.
+edit(root/"ui/cst_native_panel.inc",'''    m_view->Show(true);m_view->Enable(true);
+    m_shniaga->Show(true);''','''    m_view->Show(true);m_view->Enable(true);
+    m_shniaga->Show(true);
+    if(!m_buttons.empty()&&m_buttons.front()){
+        m_cst_native_row_size=m_buttons.front()->GetWndSize();
+        m_cst_native_row_color=m_buttons.front()->GetTextColor();
+        for(auto* item:m_cst_buttons)item->SetFont(m_buttons.front()->GetFont());
+    }else if(!m_cst_buttons.empty()){
+        m_cst_native_row_size=m_cst_buttons.front()->GetWndSize();
+        m_cst_native_row_color=m_cst_buttons.front()->GetTextColor();
+    }''')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.3"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.3",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.3",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.3] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.2")
+    edit(path,"0.65.5","0.76.3")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.2_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.2 - Unified NPC Lifecycle",1)+"""
+new=old.with_name("CST_0.76.3_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.3 - Native Clear Sky Menu",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2726,7 +2766,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.2",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.3",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2761,6 +2801,10 @@ copyfile("ci/NATIVE_NPC_AUDIO_0754.md","ci-runtime/NATIVE_NPC_AUDIO_0754.md")
 copyfile("ci/UNIFIED_NPC_AUTHORITY_0760.md","ci-runtime/UNIFIED_NPC_AUTHORITY_0760.md")
 copyfile("ci/UNIFIED_NPC_STATE_MACHINE_0761.md","ci-runtime/UNIFIED_NPC_STATE_MACHINE_0761.md")
 copyfile("ci/UNIFIED_NPC_LIFECYCLE_0762.md","ci-runtime/UNIFIED_NPC_LIFECYCLE_0762.md")
+copyfile("ci/NATIVE_CLEAR_SKY_MENU_0763.md","ci-runtime/NATIVE_CLEAR_SKY_MENU_0763.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.3: original Clear Sky scroll list, font/color, magnifier and wheel sound for cooperative pages; Russian static labels when native locale detected. See NATIVE_CLEAR_SKY_MENU_0763.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.76.2: native loaded instance serial, identity re-confirmation on reuse, spawn-profile confirmation and lifecycle diagnostics. Absence never authorizes spawn or deletion. See UNIFIED_NPC_LIFECYCLE_0762.md.\n")
@@ -2794,4 +2838,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.2 Unified NPC Lifecycle overlay applied")
+print("CST 0.76.3 Native Clear Sky Menu overlay applied")

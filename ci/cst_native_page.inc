@@ -43,7 +43,116 @@ static std::string cst_lobby_message(const std::string& message){
     if(message=="ERR missing_game_files")return "Missing game files";
     return message;
 }
+// Match the original localized button, rather than OS language.
+// Wide literals are encoded into the same byte convention as the game UI.
+static std::string cst_menu_encode(const wchar_t* value,UINT cp){
+    if(!cp)return {};
+    const int n=WideCharToMultiByte(cp,0,value,-1,nullptr,0,nullptr,nullptr);
+    if(n<=1)return {};
+    std::string result(static_cast<std::size_t>(n),'\0');
+    if(!WideCharToMultiByte(cp,0,value,-1,&result[0],n,nullptr,nullptr))return {};
+    result.pop_back();return result;
+}
+static UINT cst_menu_language(const xr_vector<CUIStatic*>& buttons){
+    for(const auto* button:buttons){
+        if(!button||!button->GetText())continue;
+        const std::string text=button->GetText();
+        for(const UINT cp:{UINT(CP_UTF8),UINT(1251)}){
+            if(text==cst_menu_encode(L"\u041d\u043e\u0432\u0430\u044f \u0438\u0433\u0440\u0430",cp)||
+               text==cst_menu_encode(L"\u041d\u041e\u0412\u0410\u042f \u0418\u0413\u0420\u0410",cp))return cp;
+        }
+    }
+    return 0;
+}
+static std::string cst_menu_label(std::string label,UINT cp,CstAction action){
+    if(!cp)return label;
+    struct Translation {const char* en;const wchar_t* ru;};
+    static const Translation exact[]={
+        {"Create server",L"\u041d\u043e\u0432\u0430\u044f \u0438\u0433\u0440\u0430"},
+        {"Continue campaign",L"\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u0438\u0433\u0440\u0443"},
+        {"Join by IP",L"\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c\u0441\u044f \u043f\u043e IP"},
+        {"Choose saved campaign",L"\u0412\u044b\u0431\u0440\u0430\u0442\u044c \u0441\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0438\u0435"},
+        {"Find servers",L"\u0421\u043f\u0438\u0441\u043e\u043a \u0441\u0435\u0440\u0432\u0435\u0440\u043e\u0432"},
+        {"Server browser",L"\u0421\u043f\u0438\u0441\u043e\u043a \u0441\u0435\u0440\u0432\u0435\u0440\u043e\u0432"},
+        {"Advanced settings",L"\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438"},
+        {"Stop local server",L"\u041e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u0441\u0435\u0440\u0432\u0435\u0440"},
+        {"Pause network activation",L"\u041f\u0440\u0438\u043e\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435"},
+        {"Resume network activation",L"\u0412\u043e\u0437\u043e\u0431\u043d\u043e\u0432\u0438\u0442\u044c \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435"},
+        {"Disconnect network",L"\u041e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c\u0441\u044f"},
+        {"Confirm disconnect",L"\u041f\u043e\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044c \u043e\u0442\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435"},
+        {"Leave cooperative session",L"\u0412\u044b\u0439\u0442\u0438 \u0438\u0437 \u043a\u043e\u043e\u043f\u0435\u0440\u0430\u0442\u0438\u0432\u0430"},
+        {"Confirm return to main menu",L"\u0412\u0435\u0440\u043d\u0443\u0442\u044c\u0441\u044f \u0432 \u0433\u043b\u0430\u0432\u043d\u043e\u0435 \u043c\u0435\u043d\u044e"},
+        {"Checking local server...",L"\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0430..."},
+        {"Confirm stop (idle only)",L"\u041f\u043e\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044c \u043e\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0443"},
+        {"Local server (saved)",L"\u041b\u043e\u043a\u0430\u043b\u044c\u043d\u044b\u0439 \u0441\u0435\u0440\u0432\u0435\u0440"},
+        {"Remove saved IP",L"\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0430\u0434\u0440\u0435\u0441"},
+        {"Save this IP",L"\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0430\u0434\u0440\u0435\u0441"},
+        {"Check connection",L"\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435"},
+        {"Check campaign",L"\u041f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u043a\u0430\u043c\u043f\u0430\u043d\u0438\u044e"},
+        {"World synchronization: automatic",L"\u0421\u0438\u043d\u0445\u0440\u043e\u043d\u0438\u0437\u0430\u0446\u0438\u044f \u043c\u0438\u0440\u0430: \u0430\u0432\u0442\u043e"},
+        {"Connecting...",L"\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435..."},
+        {"Join lobby",L"\u0412\u043e\u0439\u0442\u0438 \u0432 \u043a\u043e\u043c\u043d\u0430\u0442\u0443"},
+        {"Open lobby",L"\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u043e\u043c\u043d\u0430\u0442\u0443"},
+        {"Empty slot",L"\u0421\u0432\u043e\u0431\u043e\u0434\u043d\u043e\u0435 \u043c\u0435\u0441\u0442\u043e"},
+        {"Disconnected",L"\u041d\u0435\u0442 \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u044f"},
+        {"Waiting for server...",L"\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0441\u0435\u0440\u0432\u0435\u0440\u0430..."},
+        {"Team released",L"\u041a\u043e\u043c\u043d\u0430\u0442\u0430 \u0433\u043e\u0442\u043e\u0432\u0430"},
+        {"Mark not ready",L"\u041d\u0435 \u0433\u043e\u0442\u043e\u0432"},
+        {"Mark ready",L"\u0413\u043e\u0442\u043e\u0432"},
+        {"Session released",L"\u0421\u0435\u0441\u0441\u0438\u044f \u0433\u043e\u0442\u043e\u0432\u0430"},
+        {"Start session",L"\u041d\u0430\u0447\u0430\u0442\u044c \u0438\u0433\u0440\u0443"},
+        {"Waiting for readiness",L"\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0438\u0433\u0440\u043e\u043a\u043e\u0432"},
+        {"Waiting for host",L"\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0445\u043e\u0441\u0442\u0430"},
+        {"Retry connection",L"\u041f\u043e\u0432\u0442\u043e\u0440\u0438\u0442\u044c \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435"},
+        {"Enter game",L"\u0412\u043e\u0439\u0442\u0438 \u0432 \u0438\u0433\u0440\u0443"},
+        {"Enter after release",L"\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0437\u0430\u043f\u0443\u0441\u043a\u0430"},
+        {"Unavailable",L"\u041d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e"},
+        {"Refreshing...",L"\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435..."},
+        {"Refresh servers",L"\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c \u0441\u043f\u0438\u0441\u043e\u043a"},
+        {"Checking...",L"\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430..."},
+        {"Not checked",L"\u041d\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043e"},
+        {"Select & join",L"\u0412\u044b\u0431\u0440\u0430\u0442\u044c \u0438 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c\u0441\u044f"},
+        {"Previous page",L"\u041f\u0440\u0435\u0434\u044b\u0434\u0443\u0449\u0430\u044f \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0430"},
+        {"Next page",L"\u0421\u043b\u0435\u0434\u0443\u044e\u0449\u0430\u044f \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0430"},
+        {"No entries - Back",L"\u041d\u0435\u0442 \u0437\u0430\u043f\u0438\u0441\u0435\u0439 - \u041d\u0430\u0437\u0430\u0434"},
+        {"Back",L"\u041d\u0430\u0437\u0430\u0434"},
+    };
+    // Never translate a user-supplied campaign ID, address or player name.
+    if(action==CstAction::Entry)return label;
+    if(action!=CstAction::RoomMember)
+        for(const auto& item:exact)if(label==item.en)return cst_menu_encode(item.ru,cp);
+    static const Translation prefixes[]={
+        {"Campaign: ",L"\u041a\u0430\u043c\u043f\u0430\u043d\u0438\u044f: "},
+        {"Player: ",L"\u0418\u0433\u0440\u043e\u043a: "},
+        {"Players: ",L"\u0418\u0433\u0440\u043e\u043a\u0438: "},
+        {"Map: ",L"\u041b\u043e\u043a\u0430\u0446\u0438\u044f: "},
+    };
+    if(action==CstAction::Campaign||action==CstAction::Name||action==CstAction::Slots||
+       action==CstAction::ServerCampaign||action==CstAction::ServerMap||action==CstAction::ServerPlayers){
+        for(const auto& item:prefixes){
+            const std::string key=item.en;
+            if(label.compare(0,key.size(),key)==0){label.replace(0,key.size(),cst_menu_encode(item.ru,cp));break;}
+        }
+    }
+    static const Translation suffixes[]={
+        {"[Edit]",L"[\u0418\u0437\u043c\u0435\u043d\u0438\u0442\u044c]"},
+        {"[Host]",L"[\u0425\u043e\u0441\u0442]"},
+        {"[You]",L"[\u0412\u044b]"},
+        {" - Entering",L" - \u0412\u0445\u043e\u0434\u0438\u0442"},
+        {" - Ready",L" - \u0413\u043e\u0442\u043e\u0432"},
+        {" - Waiting",L" - \u041e\u0436\u0438\u0434\u0430\u0435\u0442"},
+    };
+    if(action==CstAction::Campaign||action==CstAction::RoomMember)
+        for(const auto& item:suffixes){
+            const std::string key=item.en;
+            // Only generated suffixes, not arbitrary interior user text.
+            if(label.size()>=key.size()&&label.compare(label.size()-key.size(),key.size(),key)==0)
+                label.replace(label.size()-key.size(),key.size(),cst_menu_encode(item.ru,cp));
+        }
+    return label;
+}
 void CUIMMShniaga::CstLabels(){
+    const UINT cp=cst_menu_language(m_buttons);
     for(std::size_t i=0;i<m_cst_rows.size()&&i<m_cst_buttons.size();++i){
         const auto r=m_cst_rows[i];std::string label;
         switch(r.action){
@@ -109,12 +218,14 @@ void CUIMMShniaga::CstLabels(){
             label=m_cst_entries.empty()&&(m_cst_page==CstPageId::Campaigns||m_cst_page==CstPageId::Servers)?
                 "No entries - Back":"Back";break;
         }
+        if(!m_cst_status.empty()&&r.action==CstAction::Check)label=m_cst_status;
         if(m_cst_edit>=0&&static_cast<std::size_t>(m_cst_edit)==i){
             auto value=CstField();
             if(m_cst_editor.all)label="["+value+"]";
             else{value.insert((std::min)(m_cst_editor.cursor,value.size()),"|");label=value;}
         }
         label=cst_lobby_message(label);
+        if(m_cst_edit<0||static_cast<std::size_t>(m_cst_edit)!=i)label=cst_menu_label(std::move(label),cp,r.action);
         m_cst_buttons[i]->SetText(label.c_str());
     }
     CstPanelRefresh();
@@ -125,7 +236,10 @@ void CUIMMShniaga::CstPage(CstPageId page){
     m_cst_rows=cst_native::rows(page,m_cst_entries.size(),m_cst_offset);
     m_page=epi_cst;m_view->Clear();
     if(CstPanelOpen())CstPanelLayout();
-    else for(std::size_t i=0;i<m_cst_rows.size();++i)m_view->AddWindow(m_cst_buttons[i],false);
+    else {
+        for(std::size_t i=0;i<m_cst_rows.size();++i)m_view->AddWindow(m_cst_buttons[i],false);
+        m_view->ScrollToBegin();m_view->ForceUpdate();
+    }
     CstLabels();m_selected=nullptr;m_selected_btn=-1;
     if(!m_cst_rows.empty())SelectBtn(0);
     if(page==CstPageId::Create){
