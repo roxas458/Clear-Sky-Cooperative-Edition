@@ -1534,6 +1534,24 @@ edit("src/server.cpp",'    if(op=="NATIVEINVPUT")return world.actor_registry.inv
         }catch(...){return "ERR character_archive_corrupt";}
         return reply;
     }''')
+# Automatic campaign readiness report; never dispatch native quest rewards,
+# script callbacks or forced transitions from received observations.
+edit(hook,'        if(progress.available&&!progress.host_complete)quest_notice+=" (partial)";',
+    '''        if(progress.available&&!progress.host_complete)quest_notice+=" (partial)";
+        quest_notice+=" | "+cst_quest::campaign_notice(cst_quest::campaign(v));''')
+edit("src/server.cpp",'    if(op=="STORYREAD" && end(in)) return world.story.view(world.host,(unsigned)world.players.size());',
+    '''    if(op=="CAMPAIGNPROGRESS"&&end(in)){
+        cst_story::Snapshot snapshot;
+        if(!cst_story::parse(world.story.view(world.host,(unsigned)world.players.size()),snapshot))
+            return "ERR campaign_progress";
+        const auto report=cst_quest::campaign(snapshot);
+        return "CAMPAIGNPROGRESS 1 "+std::to_string(snapshot.revision)+" "+
+            std::to_string(report.available)+" "+std::to_string(report.total)+" "+
+            std::to_string(report.aligned)+" "+std::to_string(report.different)+" "+
+            std::to_string(report.waiting)+" "+std::to_string(report.ready);
+    }
+    if(op=="STORYREAD" && end(in)) return world.story.view(world.host,(unsigned)world.players.size());''')
+edit("src/server.cpp",'#include "cst_story.hpp"','#include "cst_story.hpp"\n#include "cst_quest_progress.hpp"')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
