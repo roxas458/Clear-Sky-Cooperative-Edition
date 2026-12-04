@@ -225,6 +225,8 @@ public:
         // uniquely represented in the entire current visible sample.
         // Partial coverage cannot establish actual authoritative membership.
         std::map<std::string,std::pair<unsigned,const Entry*>> groups;
+        std::map<std::string,unsigned> names;
+        for(const auto& item:entries)if(item.second.visible)++names[item.second.row.name];
         for(const auto& item:entries){
             const auto& v=item.second;
             if(v.visible&&v.row.kind=="squad"){auto& g=groups[v.row.name];++g.first;g.second=&v;}
@@ -236,7 +238,7 @@ public:
             uint64_t squad_id=0;
             if(!duplicates&&v.visible&&npc(v)&&a.squad!="-"){
                 const auto found=groups.find(a.squad);
-                if(found!=groups.end()&&found->second.first==1){
+                if(found!=groups.end()&&found->second.first==1&&names[a.name]==1&&names[a.squad]==1&&a.name!="unknown"&&a.squad!="unknown"){
                     const auto* group=found->second.second;
                     if(group->row.map==a.map&&(group->row.team==255||group->row.team==a.team))squad_id=group->id;
                 }
@@ -266,13 +268,15 @@ public:
     std::map<uint64_t,Squad> squads()const{
         std::map<uint64_t,Squad> result;
         std::map<std::string,std::vector<uint64_t>> by_name;
+        std::map<std::string,unsigned> names;
+        for(const auto& item:entries)if(item.second.visible)++names[item.second.row.name];
         for(const auto& item:entries){
             const auto& e=item.second;
             if(e.row.kind!="squad")continue;
             result[e.id].group=&e;
             if(e.visible)by_name[e.row.name].push_back(e.id);
         }
-        for(const auto& n:by_name)if(n.second.size()!=1)
+        for(const auto& n:by_name)if(n.second.size()!=1||names[n.first]!=1||n.first=="unknown")
             for(auto id:n.second)result.at(id).ambiguous=true;
         for(const auto& item:entries){
             const auto& e=item.second;
@@ -282,7 +286,7 @@ public:
             auto& g=result.at(found->second.front());
             // Different levels can be observed while a group is switching.
             // Retain the uncertainty rather than guessing membership.
-            if(g.group->row.map!=e.row.map||
+            if(names[e.row.name]!=1||e.row.name=="unknown"||g.group->row.map!=e.row.map||
                (g.group->row.team!=255&&g.group->row.team!=e.row.team)){
                 g.ambiguous=true;continue;
             }
