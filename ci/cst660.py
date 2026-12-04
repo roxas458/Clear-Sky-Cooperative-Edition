@@ -2508,9 +2508,9 @@ edit(hook,'                    if(!d.story&&stalker->g_Alive())d.props=stalker->
 edit(hook,'        unsigned activity_applied=0,props_applied=0;',
     '''        unsigned activity_applied=0,props_applied=0,audio_applied=0;
         auto audio_frame=[&](const cst_native::Match& match,bool scripted){
-            if(audio_applied>=16||!match.local_id||match.local_id>65536)return;
+            if(!match.local_id||match.local_id>65536)return;
             const auto& remote=replica.records.at(match.host_id);
-            if(remote.detail.audio.empty())return;
+            if(remote.detail.audio.empty()||(remote.detail.audio!="-"&&audio_applied>=16))return;
             auto* object=level.Objects.net_Find(static_cast<u16>(match.local_id-1));
             auto* stalker=smart_cast<CAI_Stalker*>(object);
             if(!stalker||!stalker->g_Alive()||stalker->getDestroy()||stalker->H_Parent()||
@@ -2518,7 +2518,8 @@ edit(hook,'        unsigned activity_applied=0,props_applied=0;',
             const auto local=describe(*stalker,map);
             if(scripted?!cst_npc_binding::activity_eligible(local,remote):
                 !cst_npc_binding::eligible(local,remote))return;
-            if(stalker->sound().cst_audio_grant(replica.owner,remote.detail.audio))++audio_applied;
+            const bool accepted=stalker->sound().cst_audio_grant(replica.owner,remote.detail.audio);
+            if(accepted&&remote.detail.audio!="-")++audio_applied;
         };
         for(const auto& match:matches)audio_frame(match,false);
         for(const auto& match:confirmed.script_visual)audio_frame(match,true);''')
