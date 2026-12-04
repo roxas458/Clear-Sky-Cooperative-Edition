@@ -1223,7 +1223,9 @@ edit(manager,'''                if ((state == eTaskStateFail) || (state == eTask
 # Native per-participant condition: extend the bounded POSEACTOR4
 # presentation token without changing the existing bridge ABI. Old tokens
 # remain readable; all peers need the same updated build for the extension.
-edit(hook,'#include "cst_player_equipment.hpp"','#include "cst_player_equipment.hpp"\n#include "ActorCondition.h"\n#include "Inventory.h"')
+# ActorCondition.h and Inventory.h already enter via the original inventory
+# and native stash overlays. Do not duplicate their include anchors.
+edit(hook,'#include "cst_player_equipment.hpp"','#include "cst_player_equipment.hpp"\n#include "CharacterPhysicsSupport.h"')
 edit(hook,'cst_equipment::presentation(appearance,cst_attachment::observe(*actor)).c_str()',
     '''cst_equipment::actor_presentation(appearance,cst_attachment::observe(*actor),
                     {true,actor->g_Alive()?cst_equipment::quantize(actor->conditions().GetHealth()):0u,
@@ -1265,7 +1267,7 @@ edit(hook,'''                if(proxy){
                 }''')
 # Report actual movement flags and native physical environment from each
 # owning CActor. Remote replicas retain the sender's surface height.
-edit(hook,'#include "ActorCondition.h"','#include "ActorCondition.h"\n#include "CharacterPhysicsSupport.h"')
+# CharacterPhysicsSupport.h is included with the equipment extension above.
 edit(hook,'    void configure_appearance(CActor& actor){',
     '''    static cst_equipment::Grounding observe_grounding(CActor& actor){
         using G=cst_equipment::Grounding;
@@ -1428,7 +1430,7 @@ edit(bridge,'''        if(stop||!current_self||current_self!=current_host)return
         if(s.rfind("NATIVEINVPUT ",0)==0){native_inv_scan=std::move(s);return 1;}
         if(current_self!=current_host)return 0;
         inv_scan=std::move(s);return 1;''')
-edit(hook,'#include "Inventory.h"','#include "Inventory.h"\n#include "inventory_item.h"\n#include "cst_native_inventory.hpp"')
+edit(hook,'#include "cst_player_equipment.hpp"','#include "cst_player_equipment.hpp"\n#include "inventory_item.h"\n#include "cst_native_inventory.hpp"')
 edit(hook,'    void configure_appearance(CActor& actor){',
     '''    std::chrono::steady_clock::time_point next_native_inventory{};
     void native_inventory_frame(CActor& actor,const char* map,uint64_t incarnation,
