@@ -11,7 +11,7 @@ from pathlib import Path
 VERSION = "0.66.0"
 REQUIRED = (
     "gamedata/textures/cst/menu_fill.dds",
-    "CST_LAUNCHER.exe", "bin/xrEngine.exe", "bin/xrGame.dll",
+    "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/cst_bridge.dll", "bin/cst_server.exe", "bin/cst_client.exe",
     "bin/cst_launcher.exe", "bin/cst_coop_menu.exe", "CST_README.txt",
     "CST_0.66.0_README.txt", "ALPHA_TEST_GUIDE.md", "OPENXRAY_COMMIT.txt",
@@ -64,7 +64,7 @@ def inventory(root):
         seen.add(name.casefold())
         if name == MANIFEST:
             continue
-        if name.upper().startswith("CST_") and name.lower().endswith(".cmd"):
+        if name.casefold() in {"cst_launcher.exe", "cst_gui.exe", "bin/cst_gui.exe"} or (name.upper().startswith("CST_") and name.lower().endswith(".cmd")):
             raise ValueError(f"Legacy launcher: {name}")
         size = path.stat().st_size
         if not size:
