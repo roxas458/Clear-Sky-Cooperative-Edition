@@ -67,5 +67,14 @@ int main(){
     guest=stationed;guest.rows[0].name="stalker0008";
     r=cst_population::compare(guest,stationed);
     assert(r.ready&&r.sites_mismatch==1&&r.rosters_mismatch==1);
-    std::cout<<"PASS population comparison, exact squad rosters, site affiliation and profile coverage\n";
+    // Identical engine teams can conceal different native communities.
+    stationed.rows[0].native_community=4;stationed.rows[0].native_task=2;
+    guest=stationed;guest.rows[0].native_community=5;guest.rows[0].native_task=1;
+    r=cst_population::compare(guest,stationed);
+    assert(r.ready&&!r.team_mismatch&&r.native_faction_compared==1&&r.native_faction_diff==1&&
+        r.native_task_compared==1&&r.native_task_diff==1);
+    guest.rows[0].native_community=-1;guest.rows[0].native_task=0;
+    r=cst_population::compare(guest,stationed);
+    assert(r.ready&&r.native_faction_unknown==1&&!r.native_faction_diff&&!r.native_task_compared);
+    std::cout<<"PASS population comparison, exact rosters and native community/task coverage\n";
 }
