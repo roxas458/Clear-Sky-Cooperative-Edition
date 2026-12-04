@@ -1875,7 +1875,7 @@ edit(hook,'native_matched,native_applied,native_skipped,routed,close,outside);',
     'native_matched,native_applied,native_skipped,routed,close,outside,managed_routed,managed_parked,managed_deferred);')
 # 0.74.3: render-only ground item replication from existing host census.
 # No gameplay objects are spawned: pickup and transfer remain separate.
-for folder in (Path("engine"),root):
+for folder in (Path("src"),root):
     copyfile("ci/cst_world_items.hpp",folder/"cst_world_items.hpp")
 copyfile("ci/cst_ground_preview.inc",root/"cst_ground_preview.inc")
 copyfile("ci/world_items_test.cpp","tests/world_items_test.cpp")
