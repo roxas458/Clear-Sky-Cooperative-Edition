@@ -12,9 +12,9 @@ static unsigned cst_entity_update(CALifeUpdateManager& manager,const CALifeObjec
     static cst_entity::Tracker tracker;
     static std::map<std::string,CstOwnedReplica> owned;
     static uint64_t generation=0,authority=0;
-    static unsigned created=0;
+    static cst_entity::CreationBudget budget;
     if(generation!=request.gen||authority!=request.remote.owner){
-        tracker.clear();owned.clear();created=0;generation=request.gen;authority=request.remote.owner;
+        tracker.clear();owned.clear();generation=request.gen;authority=request.remote.owner;
     }
     if(!request.entities||!request.reconcile||request.role!=1){
         tracker.clear();owned.clear();return 0;
@@ -36,7 +36,7 @@ static unsigned cst_entity_update(CALifeUpdateManager& manager,const CALifeObjec
     }
     const auto decisions=tracker.update(local,request.remote,keys);
     const auto& graph=ai().game_graph();
-    // At most one operation per scheduler pass, eight creations per scope.
+    // At most one operation per scheduler pass, eight creations per rolling 30 seconds.
     for(const auto& key:decisions.withdraw){
         if(!cst_zone::mailbox.still_current(request))break;
         const auto it=owned.find(key);if(it==owned.end())continue;
@@ -47,11 +47,14 @@ static unsigned cst_entity_update(CALifeUpdateManager& manager,const CALifeObjec
            graph.header().level(graph.vertex(o->m_tGraphID)->level_id()).name().c_str()==local.scope)continue;
         manager.release(o,true);owned.erase(it);tracker.mark_withdrawn(key);return 1;
     }
-    if(created>=8)return 0;
+    if(!budget.available())return 0;
     for(const auto& item:decisions.create){
         if(!cst_zone::mailbox.still_current(request))break;
         const auto& r=item.second;
-        if(names.count(r.name)||!templates.count(r.section)||!templates.at(r.section).count(r.team)||
+        // Humans carry a checked native profile. The factory validates the
+        // installed XML, class, community and visual before registration.
+        // Keep the existing local-template requirement for mutants.
+        if(names.count(r.name)||(r.kind!="npc"&&(!templates.count(r.section)||!templates.at(r.section).count(r.team)))||
            !pSettings->section_exist(r.section.c_str())||
            !graph.valid_vertex_id(r.graph)||!graph.accessible(r.graph))continue;
         const auto* vertex=graph.vertex(r.graph);
@@ -62,7 +65,7 @@ static unsigned cst_entity_update(CALifeUpdateManager& manager,const CALifeObjec
         if(!o)continue;
         // Factory already validated the type before native registration.
         owned.emplace(item.first,CstOwnedReplica{o->ID,o,r.name,r.section});
-        tracker.mark_created(item.first);++created;return 1;
+        tracker.mark_created(item.first);budget.record();return 1;
     }
     return 0;
 }
