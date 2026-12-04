@@ -81,18 +81,23 @@ class Stream {
     uint64_t site_next=1,site_sample_revision=0;
     bool site_ready=false,site_baseline=false;
     void reset_site_sample(){site_pending.clear();site_sample_revision=0;site_ready=false;}
-    void observe_sites(){
-        if(prefix!="A"||!complete||overflow||duplicates){reset_site_sample();return;}
-        Sites current;
+    Sites sampled_sites(bool& trustworthy)const{
+        Sites current;trustworthy=!duplicates;
         std::map<std::string,unsigned> names;
         for(const auto& item:entries)if(item.second.visible)++names[item.second.row.name];
         for(const auto& item:entries){
             const auto& e=item.second;const auto& a=e.row;
             if(!e.visible||a.kind!="npc"||!a.alive)continue;
-            if(a.name=="unknown"||names[a.name]!=1||a.site=="unknown"){reset_site_sample();return;}
+            if(a.name=="unknown"||names[a.name]!=1||a.site=="unknown"){trustworthy=false;continue;}
             if(a.site=="-")continue;
             current[{a.map,a.site}][a.team].insert(a.key);
         }
+        return current;
+    }
+    void observe_sites(){
+        if(prefix!="A"||!complete||overflow||duplicates){reset_site_sample();return;}
+        bool trustworthy=false;auto current=sampled_sites(trustworthy);
+        if(!trustworthy){reset_site_sample();return;}
         // Two consecutive complete observations must agree. Absence of a
         // smart-terrain affiliation is NOT proof of capture or vacancy.
         const bool confirmed=site_sample_revision&&revision-site_sample_revision==1&&current==site_pending;
@@ -432,6 +437,25 @@ public:
         }
         return "TERRITORYPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
             std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(site_stable.size())+rows.str();
+    }
+    // Even when the original 128-row census is incomplete, allow a
+    // separately labelled sample. It cannot change confirmed event history.
+    std::string territory_sample(uint64_t e,uint64_t r,unsigned offset,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR territory_unavailable";
+        if(e!=epoch||r!=revision)return "ERR territory_revision";
+        bool trustworthy=false;const auto sample=sampled_sites(trustworthy);
+        if(!count||count>32||offset>sample.size())return "ERR territory_page";
+        std::ostringstream rows;unsigned i=0,n=0;
+        for(const auto& site:sample){
+            if(i++<offset)continue;if(n>=count)break;
+            rows<<" | "<<site.first.first<<' '<<site.first.second<<' '
+                <<population(site.second)<<' '<<site.second.size();
+            for(const auto& team:site.second)rows<<' '<<team.first<<':'<<team.second.size();
+            ++n;
+        }
+        return "TERRITORYSAMPLE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            (trustworthy?"sampled":"ambiguous")+" "+std::to_string(offset)+" "+
+            std::to_string(n)+" "+std::to_string(sample.size())+rows.str();
     }
     std::string territory_history(uint64_t e,uint64_t after,unsigned count)const{
         if(prefix!="A"||!available())return "ERR territory_unavailable";
