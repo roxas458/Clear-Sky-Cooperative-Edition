@@ -147,6 +147,14 @@ if "--generated" in sys.argv:
     assert "m_cst_local_vertex=u32(-1); // no stale destination to restore" in follow_source
     assert '[CST NPC route reject]' in follow_source
     assert "restrictions().accessible(vertex)" in follow_source
+    assert "cst_follow(vertex,&goal)" in movement_hook
+    assert "restrictions().accessible(*exact)" in follow_source
+    assert "m_cst_exact=false;" in follow_source
+    assert "detail().set_dest_position(m_cst_local_detail)" in follow_source
+    movement_source=(root / "upstream/src/xrGame/movement_manager.cpp").read_text(encoding="utf-8")
+    assert "if(m_cst_exact&&cst_follow_active())" in movement_source
+    assert "detail().set_dest_position(m_cst_goal)" in movement_source
+    assert "[CST NPC position]" in movement_hook
     assert runtime_hook.index("if(stop) stop();") < runtime_hook.index("FreeLibrary(module)")
     assert "CstAction::ConfirmDeactivate" in page and "cst_runtime_deactivate()" in page
     panel = (root / "upstream/src/xrGame/ui/cst_native_panel.inc").read_text(encoding="utf-8")

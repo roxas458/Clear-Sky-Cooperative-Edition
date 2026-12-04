@@ -42,8 +42,8 @@ inline bool managed_route(const Entity& local,const Entity& host){
 // A managed idle grant must not arrest position convergence prematurely.
 inline bool position_aligned(const Entity& local,const Entity& host){
     const float dx=local.x-host.x,dy=local.y-host.y,dz=local.z-host.z;
-    const float d2=dx*dx+dy*dy+dz*dz;
-    return std::isfinite(d2)&&d2<.45f*.45f;
+    return cst_ai_authority::position_aligned(dx,dy,dz,
+        local.kind=="npc"&&host.kind=="npc");
 }
 // Activity-only authorization is separate from ordinary AI ownership.
 // A host script-control bit is admissible only for a stationary observed

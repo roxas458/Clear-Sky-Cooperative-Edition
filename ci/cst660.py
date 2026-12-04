@@ -3074,6 +3074,98 @@ edit(follow,'''    if (!enabled() || m_path_type != MovementManager::ePathTypeLe
         }
         return false;
     }''')
+# NPC Position Reconciliation: the graph vertex alone is not the host
+# destination. Feed an accessible exact point to the native detail path.
+# Never move an object directly or bypass restrictions/collision handling.
+move_header=root/"movement_manager.h"
+move_source=root/"movement_manager.cpp"
+edit(move_header,'    bool cst_follow(u32 vertex);',
+    '    bool cst_follow(u32 vertex,const Fvector* exact=nullptr);')
+edit(move_header,'    u64 m_cst_epoch=0;',
+    '''    u64 m_cst_epoch=0;
+    bool m_cst_exact=false,m_cst_saved_detail=false;
+    Fvector m_cst_goal{},m_cst_local_detail{};''')
+edit(follow,'bool CMovementManager::cst_follow(u32 vertex)',
+    'bool CMovementManager::cst_follow(u32 vertex,const Fvector* exact)')
+edit(follow,'    else if(!restrictions().accessible(vertex))reason="inaccessible";',
+    '''    else if(!restrictions().accessible(vertex))reason="inaccessible";
+    else if(exact&&(!std::isfinite(exact->x)||!std::isfinite(exact->y)||!std::isfinite(exact->z)||
+        !ai().level_graph().inside(vertex,*exact)||!restrictions().accessible(*exact)))reason="inaccessible_exact";''')
+edit(follow,'''    if (m_cst_vertex == u32(-1))
+        m_cst_local_vertex = level_dest_vertex_id();''',
+    '''    if (m_cst_vertex == u32(-1)){
+        m_cst_local_vertex = level_dest_vertex_id();
+        m_cst_local_detail=detail().dest_position();
+        m_cst_saved_detail=true;
+    }''')
+edit(follow,'    m_cst_vertex = vertex;',
+    '''    m_cst_vertex = vertex;
+    m_cst_exact=exact!=nullptr;
+    if(exact)m_cst_goal=*exact;''')
+edit(move_source,'''    if (!enabled() || wait_for_distributed_computation())
+        return;
+
+    START_PROFILE("Build Path::update")''',
+    '''    if (!enabled() || wait_for_distributed_computation())
+        return;
+
+    // Local movement code can update the detail target between snapshots.
+    // Reassert the precise host point only under a live, checked route.
+    if(m_cst_exact&&cst_follow_active()){
+        const auto& graph=ai().level_graph();
+        if(graph.inside(m_cst_vertex,m_cst_goal)&&restrictions().accessible(m_cst_goal)){
+            const auto& old=detail().dest_position();
+            if(!restrictions().accessible(old)||cst_ai_authority::precise_goal_changed(
+                old.x-m_cst_goal.x,old.y-m_cst_goal.y,old.z-m_cst_goal.z)){
+                detail().set_dest_position(m_cst_goal);
+                m_path_actuality=false;
+            }
+        }else{
+            cst_cancel_follow();
+        }
+    }
+
+    START_PROFILE("Build Path::update")''')
+edit(follow,'    m_cst_epoch = 0;',
+    '''    m_cst_epoch = 0;
+    m_cst_exact=false;
+    const bool saved_detail=m_cst_saved_detail;
+    m_cst_saved_detail=false;''')
+edit(follow,'''        level_path().set_dest_vertex(m_cst_local_vertex);
+        m_path_actuality = false;''',
+    '''        level_path().set_dest_vertex(m_cst_local_vertex);
+        const auto& graph=ai().level_graph();
+        if(saved_detail&&graph.inside(m_cst_local_vertex,m_cst_local_detail)&&
+            restrictions().accessible(m_cst_local_detail))
+            detail().set_dest_position(m_cst_local_detail);
+        else{
+            const auto center=graph.vertex_position(m_cst_local_vertex);
+            if(restrictions().accessible(center))detail().set_dest_position(center);
+        }
+        m_path_actuality = false;''')
+# A newly initialized movement manager cannot retain a previous actor's goal.
+edit(move_source,'    m_cst_vertex=u32(-1);\n    m_path_type = ePathTypeNoPath;',
+    '    m_cst_vertex=u32(-1);\n    m_cst_exact=false;m_cst_saved_detail=false;\n    m_path_type = ePathTypeNoPath;')
+# Only the confirmed ordinary-human path uses the host's precise target.
+# The earlier script/dialogue path remains unchanged.
+edit(hook,'''                    if(graph.valid_vertex_id(vertex)&&graph.inside(vertex,goal)&&
+                        npc->movement().cst_follow(vertex)){
+                        ++routed;++managed_routed;''',
+    '''                    if(graph.valid_vertex_id(vertex)&&graph.inside(vertex,goal)&&
+                        npc->movement().cst_follow(vertex,&goal)){
+                        ++routed;++managed_routed;''')
+# Report the actual observed position error for confirmed ordinary NPCs.
+edit(hook,'                const auto authority=plan->mode;',
+    '''                const auto authority=plan->mode;
+                const float cst_dx=here.x-host.x,cst_dy=here.y-host.y,cst_dz=here.z-host.z;
+                const float cst_error=std::sqrt(cst_dx*cst_dx+cst_dy*cst_dy+cst_dz*cst_dz);
+                static u32 cst_last_position_log=0;
+                if(cst_error>=.25f&&(!cst_last_position_log||
+                    Device.dwTimeGlobal-cst_last_position_log>=1000)){
+                    cst_last_position_log=Device.dwTimeGlobal;
+                    Msg("[CST NPC position] host=%u local=%u error=%.3f mode=%u",
+                        match.host_id,match.local_id,cst_error,unsigned(authority));
+                }''')
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")

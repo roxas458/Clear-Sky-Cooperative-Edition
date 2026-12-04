@@ -83,6 +83,16 @@ int main(){
     auto human_host=host;human_host.kind="npc";
     auto human_local=local;human_local.kind="npc";
     assert(managed_route(human_local,human_host)); // retain ownership at the deadband
+    assert(position_aligned(human_local,human_host));
+    human_local.x=human_host.x+.35f;
+    assert(!position_aligned(human_local,human_host));
+    assert(managed_route(human_local,human_host));
+    assert(cst_ai_authority::position_aligned(.34f,0,0,false));
+    assert(!cst_ai_authority::position_aligned(.34f,0,0,true));
+    assert(!cst_ai_authority::precise_goal_changed(.05f,0,0));
+    assert(cst_ai_authority::precise_goal_changed(.15f,0,0));
+    assert(cst_ai_authority::precise_goal_changed(0,0,.15f));
+    assert(!cst_ai_authority::position_aligned(0,.3f,0,true));
     human_local.x=human_host.x+1.f;assert(managed_route(human_local,human_host));
     human_local.detail.flags=4;assert(!managed_route(human_local,human_host));human_local.detail.flags=0;
     human_local.x=human_host.x+81.f;assert(!managed_route(human_local,human_host));

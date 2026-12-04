@@ -21,6 +21,17 @@ inline bool route_candidate(float dx,float dy,float dz){
     const float d2=dx*dx+dy*dy+dz*dz;
     return std::isfinite(d2)&&d2<=6400.f&&std::abs(dy)<=3.f;
 }
+// Native human reconciliation uses the actual point inside the level
+// graph cell. Keep the previous looser threshold for other entity types.
+inline bool position_aligned(float dx,float dy,float dz,bool human){
+    const float d2=dx*dx+dy*dy+dz*dz;
+    const float tolerance=human?.25f:.45f;
+    return std::isfinite(d2)&&d2<tolerance*tolerance;
+}
+inline bool precise_goal_changed(float dx,float dy,float dz){
+    const float d2=dx*dx+dy*dy+dz*dz;
+    return std::isfinite(d2)&&d2>=.1f*.1f;
+}
 inline bool destination_changed(uint32_t current_vertex,uint32_t target_vertex){
     return current_vertex!=target_vertex;
 }
