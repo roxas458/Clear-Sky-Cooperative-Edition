@@ -35,6 +35,39 @@ public:
         recent_.push_back(now);return true;
     }
 };
+// Death observations are authority-scoped and independent of temporary
+// missing or partial local rosters. A native name is not an incarnation ID:
+// suppress ambiguous re-use rather than silently recreate a dead human.
+class HumanLifecycle {
+    unsigned owner_=0;
+    uint64_t revision_=0,g0_=0,g1_=0;
+    unsigned vertices_=0;
+    std::set<std::string> dead_;
+    bool saturated_=false;
+public:
+    void clear(){owner_=vertices_=0;revision_=g0_=g1_=0;dead_.clear();saturated_=false;}
+    void observe(const cst_zone::Snapshot& snapshot){
+        const auto& c=snapshot.census;
+        if(!snapshot.owner||!snapshot.revision||!c.complete||!cst_zone::valid(c))return;
+        if(owner_!=snapshot.owner||g0_!=c.guid0||g1_!=c.guid1||vertices_!=c.vertices){
+            clear();owner_=snapshot.owner;g0_=c.guid0;g1_=c.guid1;vertices_=c.vertices;
+        }
+        if(snapshot.revision<=revision_)return;
+        revision_=snapshot.revision;
+        std::map<std::string,unsigned> keys,names;
+        for(const auto& r:c.rows){++keys[cst_zone::key(r)];++names[r.name];}
+        for(const auto& r:c.rows){
+            if(r.kind!="npc"||r.alive||r.story||r.name=="unknown"||
+               keys.at(cst_zone::key(r))!=1||names.at(r.name)!=1)continue;
+            // Do not infer death from an omitted row or a partial census.
+            if(dead_.size()>=4096&&!dead_.count(r.name)){saturated_=true;continue;}
+            dead_.insert(r.name);
+        }
+    }
+    bool blocks(const cst_zone::Row& r)const{
+        return r.kind=="npc"&&(saturated_||dead_.count(r.name)!=0);
+    }
+};
 struct Decisions {
     std::map<std::string,cst_zone::Row> create;
     std::set<std::string> withdraw;
@@ -45,16 +78,20 @@ class Tracker {
     std::map<std::string,cst_zone::Row> previous;
     std::map<std::string,unsigned> absent;
     std::set<std::string> issued,previous_missing;
+    HumanLifecycle lifecycle;
 public:
-    void clear(){owner=0;revision=g0=g1=0;scope.clear();previous.clear();absent.clear();issued.clear();previous_missing.clear();}
+    // Invalidate a confirmation window without discarding known deaths.
+    void invalidate(){owner=0;revision=g0=g1=0;scope.clear();previous.clear();absent.clear();issued.clear();previous_missing.clear();}
+    void clear(){invalidate();lifecycle.clear();}
     Decisions update(const cst_zone::Census& local,const cst_zone::Snapshot& host,
                      const std::set<std::string>& owned){
         Decisions out;
         const auto& remote=host.census;
+        lifecycle.observe(host);
         if(!host.owner||!host.revision||!local.complete||!remote.complete||
            !cst_zone::valid(local)||!cst_zone::valid(remote)||!cst_zone::compatible(local,remote)||
-           local.scope!=remote.scope){clear();return out;}
-        if(owner!=host.owner||scope!=remote.scope||g0!=remote.guid0||g1!=remote.guid1)clear();
+           local.scope!=remote.scope){invalidate();return out;}
+        if(owner!=host.owner||scope!=remote.scope||g0!=remote.guid0||g1!=remote.guid1)invalidate();
         if(owner&&host.revision<=revision)return out;
         const bool consecutive=owner&&host.revision-revision==1;
         if(!consecutive){previous.clear();absent.clear();previous_missing.clear();}
@@ -80,7 +117,7 @@ public:
         std::set<std::string> missing;
         for(const auto& item:rows){
             const auto& key=item.first;const auto& r=item.second;
-            if(!candidate(r,local.scope)||local_keys.count(key)||local_names.count(r.name)||owned.count(key)||issued.count(key))continue;
+            if(lifecycle.blocks(r)||!candidate(r,local.scope)||local_keys.count(key)||local_names.count(r.name)||owned.count(key)||issued.count(key))continue;
             missing.insert(key);
             const auto prior=previous.find(key);
             if(previous_missing.count(key)&&prior!=previous.end()&&candidate(prior->second,local.scope)&&same(prior->second,r))
@@ -106,7 +143,7 @@ public:
     }
     void mark_created(const std::string& key){issued.insert(key);previous_missing.erase(key);}
     // Only the engine's successful withdrawal path may re-arm this key.
-    // The existing per-generation creation cap still applies.
+    // The engine rolling creation budget still applies.
     void mark_withdrawn(const std::string& key){issued.erase(key);absent.erase(key);previous.erase(key);previous_missing.erase(key);}
 };
 }
