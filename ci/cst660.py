@@ -232,7 +232,7 @@ edit(hook,'if(!snapshot.owner){zone_view={};zone_hud=" | Zone: waiting";return;}
 edit(hook,'        zone_view=std::move(snapshot);',
     '''        if(role==1){
             if(population_owner!=snapshot.owner||population_scope!=map||
-               snapshot.census.scope!=map||!snapshot.census.complete||
+               snapshot.census.scope!=map||
                now-population_at>std::chrono::seconds(3))reset_population();
             if(!pending.first.empty()){
                 cst_zone::Census local;std::string verb;
