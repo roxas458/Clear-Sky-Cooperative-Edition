@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <tuple>
 namespace cst_unified {
 using Clock=std::chrono::steady_clock;
 constexpr unsigned page_limit=128,event_limit=128;
@@ -21,6 +22,8 @@ struct Observation {
     unsigned graph=0,online=0,alive=0,members=0,state=0;
     unsigned team=255;
     std::string site="-",squad="-";
+    int native_community=-1;
+    unsigned native_task=0;
 };
 inline Observation from(const cst_zone::Row& r){
     return {cst_zone::key(r),r.kind,r.section,r.name,r.level,r.story,
@@ -33,7 +36,8 @@ inline Observation from(const cst_dynamic::Row& r,const std::string& map){
 inline bool changed(const Observation& a,const Observation& b){
     return a.map!=b.map||a.graph!=b.graph||a.online!=b.online||
         a.alive!=b.alive||a.members!=b.members||a.state!=b.state||
-        a.team!=b.team||a.site!=b.site||a.squad!=b.squad;
+        a.team!=b.team||a.site!=b.site||a.squad!=b.squad||
+        a.native_community!=b.native_community||a.native_task!=b.native_task;
 }
 struct Entry {
     uint64_t id=0;
@@ -189,6 +193,8 @@ public:
                 if(old.alive!=e.row.alive)life(e.row.alive?"alive_observed":"death_observed",e);
                 if(old.online!=e.row.online)life(e.row.online?"online":"offline",e);
                 if(old.team!=e.row.team)life("team_changed",e);
+                if(old.native_community!=e.row.native_community)life("community_observed",e);
+                if(old.native_task!=e.row.native_task)life("site_task_observed",e);
                 if(old.squad!=e.row.squad)life("squad_changed",e);
                 if(old.site!=e.row.site)life("site_changed",e);
                 if(old.map!=e.row.map)life("map_changed",e);
@@ -416,6 +422,43 @@ public:
     }
     // Read-only, revision-bound views of observed affiliation. Never
     // advertise ownership, hostility, reinforcements or empty bases.
+    // Native community is distinct from s_team. Reached means the engine's
+    // smart-terrain task flag is set; it is not proof of base ownership.
+    std::string faction_page(uint64_t e,uint64_t r,unsigned offset,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR faction_unavailable";
+        if(e!=epoch||r!=revision)return "ERR faction_revision";
+        struct Counts {unsigned alive=0,dead=0,assigned=0,reached=0;};
+        using Key=std::tuple<std::string,std::string,int>;
+        std::map<Key,Counts> factions;
+        std::map<std::string,unsigned> names;
+        for(const auto& item:entries)if(item.second.visible)++names[item.second.row.name];
+        bool reliable=complete&&!overflow&&!duplicates;
+        unsigned unknown=0;
+        for(const auto& item:entries){
+            const auto& v=item.second;const auto& a=v.row;
+            if(!v.visible||a.kind!="npc")continue;
+            if(a.name=="unknown"||names[a.name]!=1){reliable=false;continue;}
+            if(a.native_community<0){++unknown;continue;}
+            auto& c=factions[{a.map,a.site,a.native_community}];
+            if(a.alive){
+                ++c.alive;
+                if(a.native_task==1)++c.assigned;
+                if(a.native_task==2)++c.reached;
+            }else ++c.dead;
+        }
+        if(!count||count>32||offset>factions.size())return "ERR faction_page";
+        std::ostringstream rows;unsigned i=0,n=0;
+        for(const auto& item:factions){
+            if(i++<offset)continue;if(n>=count)break;
+            const auto& key=item.first;const auto& c=item.second;
+            rows<<" | "<<std::get<0>(key)<<' '<<std::get<1>(key)<<' '<<std::get<2>(key)
+                <<' '<<c.alive<<' '<<c.dead<<' '<<c.assigned<<' '<<c.reached;
+            ++n;
+        }
+        return "FACTIONPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            (reliable&&!unknown?"complete":"sampled")+" "+std::to_string(unknown)+" "+
+            std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(factions.size())+rows.str();
+    }
     std::string territory_info()const{
         if(prefix!="A"||!available())return "ERR territory_unavailable";
         return "TERRITORYINFO 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
