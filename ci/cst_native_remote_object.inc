@@ -216,6 +216,9 @@ public:
            !interaction_fresh_.current()||peer_name_.empty())return false;
         name=peer_name_;faction=peer_faction_;return true;
     }
+    void retire_presentation(){
+        remove_recognition();interaction_fresh_.clear();setVisible(false);
+    }
     bool body_pose(Fvector& feet,unsigned& motion)const{
         if(!initialized_||!adopted_||!body_query_||!getVisible()||getDestroy()||!interaction_fresh_.current())return false;
         feet=Position();motion=body_motion_;return true;
@@ -245,7 +248,12 @@ public:
                cst_equipment::surface_height(grounding)))return false;
         auto* anim=Visual()->dcast_PKinematicsAnimated();
         if(!anim)return false;
-        if(previous_motion_!=p.motion||previous_grounding_!=grounding){
+        // Jump/fall/landing phase changes may switch a cycle, but changes
+        // to the horizontal movement flag alone must not restart that phase.
+        const bool phase_locked=grounding==cst_equipment::Grounding::jump||
+            grounding==cst_equipment::Grounding::fall||grounding==cst_equipment::Grounding::air||
+            grounding==cst_equipment::Grounding::landing;
+        if(previous_grounding_!=grounding||(!phase_locked&&previous_motion_!=p.motion)||previous_motion_==~0u){
             auto play=[&](const char* name){
                 const auto cycle=anim->ID_Cycle_Safe(name);
                 return cycle.valid()&&anim->PlayCycle(cycle,previous_motion_!=~0u?TRUE:FALSE);
@@ -340,7 +348,7 @@ inline CstRemotePlayerObject* find(CLevel& level,u16 id,std::uintptr_t instance,
 inline bool retire(CLevel& level,u16 id,std::uintptr_t instance,u64 ticket){
     auto* object=find(level,id,instance,ticket);
     if(!object)return false;
-    object->setVisible(false);
+    object->retire_presentation();
     if(!object->getDestroy())object->setDestroy(true);
     // Normal CObjectList destruction unregisters before returning the ID.
     return true;
