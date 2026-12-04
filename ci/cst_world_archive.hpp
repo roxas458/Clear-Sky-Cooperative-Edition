@@ -107,21 +107,24 @@ public:
         std::map<std::string,const cst_zone::Row*> a,b;
         std::set<std::string> duplicate;
         std::map<std::string,unsigned> saved_names,current_names;
+        std::map<std::string,std::string> saved_identity,current_identity;
         for(const auto& r:saved.zone.rows){
-            ++saved_names[r.name];
+            ++saved_names[r.name];saved_identity.emplace(r.name,cst_zone::key(r));
             if(!a.emplace(cst_zone::key(r),&r).second)duplicate.insert(cst_zone::key(r));
         }
         for(const auto& r:z.census.rows){
-            ++current_names[r.name];
+            ++current_names[r.name];current_identity.emplace(r.name,cst_zone::key(r));
             if(!b.emplace(cst_zone::key(r),&r).second)duplicate.insert(cst_zone::key(r));
         }
         for(const auto& item:a){
             const auto& name=item.second->name;
-            if(name=="unknown"||saved_names[name]>1||current_names[name]>1)duplicate.insert(item.first);
+            if(name=="unknown"||saved_names[name]>1||current_names[name]>1||
+               (current_identity.count(name)&&current_identity.at(name)!=item.first))duplicate.insert(item.first);
         }
         for(const auto& item:b){
             const auto& name=item.second->name;
-            if(name=="unknown"||saved_names[name]>1||current_names[name]>1)duplicate.insert(item.first);
+            if(name=="unknown"||saved_names[name]>1||current_names[name]>1||
+               (saved_identity.count(name)&&saved_identity.at(name)!=item.first))duplicate.insert(item.first);
         }
         unsigned matched=0,changed=0;
         for(const auto& item:a){
