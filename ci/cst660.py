@@ -877,7 +877,7 @@ edit(hook,'                const auto& peer=peers[i];',
                            cst_equipment::mesh_key(native->cNameVisual().c_str()?native->cNameVisual().c_str():"")!=
                            cst_equipment::mesh_key(profiles[peer.outfit].model)){
                             native_players.detach(key,h);retire_native_players();
-                            native_retry.erase(peer.id);
+                            native_retry.erase(key);
                         }
                     }
                 }''')
