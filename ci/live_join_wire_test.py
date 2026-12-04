@@ -1,0 +1,86 @@
+"""Loopback regression: late admission must not interrupt the host."""
+import pathlib
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from server_ready import wait_ready
+
+exe=pathlib.Path(sys.argv[1]).resolve()
+
+@contextmanager
+def peer(port):
+    with socket.create_connection(("127.0.0.1",port),timeout=5) as sock:
+        with sock.makefile("rwb") as stream:
+            def cmd(line):
+                time.sleep(.11)
+                stream.write((line+"\n").encode("ascii"));stream.flush()
+                return stream.readline().decode("ascii").strip()
+            yield cmd
+
+def publish(h,data):
+    assert h("CHECKPOINT START "+str(len(data)))=="OK START"
+    assert h("CHECKPOINT PUT 0 "+data.hex())=="OK PUT"
+    assert h("CHECKPOINT COMMIT")=="OK COMMIT"
+
+def prepare(g,name):
+    view=g("PRELIVE "+name)
+    assert view.startswith("PRELOBBY 1 "),view
+    for op in ("PREENTER","PRECOMMIT"):
+        view=g(op+" "+view.split()[2])
+        assert view.startswith("PRELOBBY 1 "),view
+    ticket=g("PRETICKET "+view.split()[2])
+    assert ticket.startswith("TICKET1 "),ticket
+    return ticket.split()[1]
+
+with tempfile.TemporaryDirectory() as td:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+    process=subprocess.Popen([str(exe),"127.0.0.1",str(port),"Host","--campaign","live_join_test","3"],
+                             cwd=td,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        wait_ready(process,port)
+        with peer(port) as h,peer(port) as g,peer(port) as other:
+            assert h("JOIN Host").startswith("OK JOIN ")
+            assert g("PRELIVE Guest")=="ERR live_unavailable"
+            assert h("POSEPROFILE marsh 0 0 0 0 0 0 csky 1").startswith("STATE ")
+            assert g("PRELIVE Guest")=="ERR live_unavailable"
+            data=struct.pack("<III",0xffffffff,7,128)+b"first checkpoint"
+            publish(h,data)
+            assert g("PREJOIN Guest")=="ERR pre_unavailable"
+            assert g("PRELIVE host")=="ERR pre_name"
+            ticket=prepare(g,"Guest")
+            assert other("PRELIVE Other")=="ERR live_busy"
+            assert other("JOIN Other")=="ERR handoff_reserved"
+            assert g("PREPLAN "+ticket).startswith(f"BOOT1 live_join_test 1 {len(data)} ")
+            assert g("PREGET "+ticket+" 1 0")=="BOOTDATA 0 "+data.hex()
+            with peer(port) as premature:
+                assert premature("HANDOFF Guest "+ticket)=="OK HANDOFF"
+                assert premature("JOIN Guest")=="ERR handoff_invalid"
+            # Changed checkpoint invalidates the first reservation, even
+            # before the worker is prepared. The host remains connected.
+            publish(h,data+b" updated")
+            assert g("PREPLAN "+ticket)=="ERR live_changed"
+            assert g("PREABORT").startswith("PRELOBBY ")
+            assert h("CAMPAIGNPLAYER")=="CAMPAIGNPLAYER 1 1"
+        with peer(port) as h,peer(port) as g:
+            assert h("JOIN Host").startswith("OK JOIN ")
+            assert h("POSEPROFILE marsh 0 0 0 0 0 0 csky 1").startswith("STATE ")
+            ticket=prepare(g,"Guest")
+            assert g("PREGET "+ticket+" 2 0")=="BOOTDATA 0 "+(data+b" updated").hex()
+            assert g("PRESEAL "+ticket)=="OK SEAL"
+            with peer(port) as game:
+                assert game("HANDOFF Guest "+ticket)=="OK HANDOFF"
+                assert game("JOIN Guest").startswith("OK JOIN ")
+                assert h("CAMPAIGNPLAYER")=="CAMPAIGNPLAYER 1 1"
+                assert game("CHECKPOINT META")==f"SAVE 2 {len(data+b' updated')}"
+                with peer(port) as replay:
+                    assert replay("HANDOFF Guest "+ticket)=="OK HANDOFF"
+                    assert replay("JOIN Guest")=="ERR handoff_invalid"
+    finally:
+        if process.poll() is None:process.kill()
+        process.wait(timeout=5)
+print("PASS active campaign admission, checkpoint transfer, revision guard and single-use ticket")
