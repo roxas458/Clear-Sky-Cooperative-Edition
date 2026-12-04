@@ -30,6 +30,17 @@ int main(){
     assert(!r.contains(next));
     assert(r.update("cordon",{next}));
     assert(r.attach(next,{6,987},1));
+    const auto current=r.handle(next);
+    assert(current.id==6&&current.instance==987);
+    assert(r.handle(a).id==no_object);
+    assert(!r.detach(a,current)); // stale peer identity
+    assert(!r.detach(next,{6,789})); // stale instance at same ID
+    assert(r.detach(next,current));
+    assert(r.handle(next).id==no_object&&r.native_count()==0);
+    assert(!r.attach(next,{6,321},1)); // wait for retirement
+    retired=r.take_retired();
+    assert(retired.size()==1&&retired[0].instance==987);
+    assert(r.attach(next,{6,987},1));
     r.clear();
     assert(!r.contains(next)&&r.native_count()==0);
     retired=r.take_retired();
