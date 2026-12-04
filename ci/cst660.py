@@ -1,4 +1,4 @@
-"""CST 0.75.2: Native NPC Activity Synchronization.
+"""CST 0.75.3: Native NPC Attachment Synchronization.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2359,19 +2359,114 @@ edit(hook,'        const auto& matches=confirmed.confirmed;',
         }''')
 edit(hook,'human_routes=%u parked=%u deferred=%u','human_routes=%u parked=%u deferred=%u activity_visual=%u')
 edit(hook,'managed_routed,managed_parked,managed_deferred);','managed_routed,managed_parked,managed_deferred,activity_applied);')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.75.2"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.75.2",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.75.2",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.75.2] frame hook active:")
+# 0.75.3: bounded observed attachment sections; local LTX defines all assets,
+# bones and offsets. Unknown observation is distinct from a confirmed empty list.
+for folder in (Path("src"),Path("engine"),root):
+    detail=folder/"cst_npc_detail.hpp"
+    copyfile("ci/cst_npc_props.hpp",folder/"cst_npc_props.hpp")
+    edit(detail,'#include "cst_npc_rest_animation.hpp"',
+        '#include "cst_npc_rest_animation.hpp"\n#include "cst_npc_props.hpp"')
+    edit(detail,'    unsigned rest_phase=cst_rest_animation::unknown_phase;',
+        '    unsigned rest_phase=cst_rest_animation::unknown_phase;\n    std::string props={};')
+    edit(detail,'inline bool valid(const Detail& d) {',
+        '''inline bool valid(const Detail& d) {
+    cst_npc_props::Sections props;
+    if(!d.props.empty()&&(!d.present||!d.extended||!cst_npc_props::decode(d.props,props)))return false;''')
+    edit(detail,'''            if(!field.empty()){
+                if(field!="R"||!(in>>d.rest_cycle)||!cst_rest_animation::clip_allowed(d.rest_cycle))return false;
+                in>>std::ws;
+                if(!in.eof()){
+                    std::string phase_tag;
+                    if(!(in>>phase_tag>>d.rest_phase)||phase_tag!="T"||d.rest_phase>=cst_rest_animation::unknown_phase)return false;
+                }
+            }''','''            if(field=="R"){
+                if(!(in>>d.rest_cycle)||!cst_rest_animation::clip_allowed(d.rest_cycle))return false;
+                in>>std::ws;
+                if(!in.eof()){if(!(in>>field))return false;}else field.clear();
+                if(field=="T"){
+                    if(!(in>>d.rest_phase)||d.rest_phase>=cst_rest_animation::unknown_phase)return false;
+                    in>>std::ws;
+                    if(!in.eof()){if(!(in>>field))return false;}else field.clear();
+                }
+            }
+            if(!field.empty()){
+                cst_npc_props::Sections props;
+                if(field!="J"||!(in>>d.props)||!cst_npc_props::decode(d.props,props))return false;
+            }''')
+    edit(detail,'a.rest_phase==b.rest_phase;','a.rest_phase==b.rest_phase&&a.props==b.props;')
+    edit(detail,'out<<" T "<<d.rest_phase;}','out<<" T "<<d.rest_phase;}\n    if(d.present&&d.extended&&!d.props.empty())out<<" J "<<d.props;')
+owner=root/"attachment_owner.h"
+owner_cpp=root/"attachment_owner.cpp"
+copyfile("ci/cst_npc_props_native.inc",root/"cst_npc_props_native.inc")
+edit(owner,'class CGameObject;','#include <string>\n#include <vector>\nclass IRenderVisual;\nclass CGameObject;')
+edit(owner,'    xr_vector<CAttachableItem*> m_attached_objects;',
+    '''    xr_vector<CAttachableItem*> m_attached_objects;
+private:
+    struct CstPropVisual {
+        std::string section;
+        IRenderVisual* visual=nullptr;
+        u16 bone=u16(-1);
+        Fmatrix offset{},transform{};
+    };
+    std::vector<CstPropVisual> m_cst_props;
+    std::string m_cst_prop_wire;
+    IRenderVisual* m_cst_prop_model=nullptr;
+    u64 m_cst_prop_epoch=0;
+    u32 m_cst_prop_until=0;
+    bool cst_prop_permitted(const std::string& section) const;
+public:
+    std::string cst_props_observe() const;
+    bool cst_props_grant(const std::string& wire);
+    void cst_props_clear();
+    void cst_props_tick();
+    void cst_props_render(u32 context_id,IRenderable* root,const char* active);''')
+edit(owner_cpp,'CAttachmentOwner::~CAttachmentOwner() {}',
+    '#include "cst_npc_props_native.inc"\nCAttachmentOwner::~CAttachmentOwner() {cst_props_clear();}')
+edit(owner_cpp,'void CAttachmentOwner::reinit() { VERIFY(m_attached_objects.empty()); }',
+    'void CAttachmentOwner::reinit() { cst_props_clear(); VERIFY(m_attached_objects.empty()); }')
+for method in ('reload(LPCSTR section)','net_Destroy()','reattach_items()'):
+    anchor='void CAttachmentOwner::'+method+'\n{'
+    edit(owner_cpp,anchor,anchor+'\n    cst_props_clear();')
+edit(root/"InventoryOwner.cpp",'void CInventoryOwner::UpdateInventoryOwner(u32 deltaT)\n{',
+    'void CInventoryOwner::UpdateInventoryOwner(u32 deltaT)\n{\n    cst_props_tick();')
+edit(root/"InventoryOwner.cpp",'    CAttachmentOwner::renderable_Render(context_id, root);',
+    '''    CAttachmentOwner::renderable_Render(context_id, root);
+    if(is_alive()&&!IsTalking()&&!IsTrading()){
+        const auto* active=inventory().ActiveItem();
+        const auto section=active?active->object().cNameSect():shared_str();
+        cst_props_render(context_id,root,section.c_str());
+    }''')
+edit(hook,'                    if(!d.story&&stalker->g_Alive()&&cst_rest_animation::stationary(std::abs(stalker->movement().speed())))',
+    '''                    if(!d.story&&stalker->g_Alive())d.props=stalker->cst_props_observe();
+                    if(!d.story&&stalker->g_Alive()&&cst_rest_animation::stationary(std::abs(stalker->movement().speed())))''')
+edit(hook,'        unsigned activity_applied=0;',
+    '''        unsigned activity_applied=0,props_applied=0;
+        for(const auto& visual:confirmed.props_visual){
+            if(props_applied>=24||!visual.local_id||visual.local_id>65536)continue;
+            const auto& remote=replica.records.at(visual.host_id);
+            auto* object=level.Objects.net_Find(static_cast<u16>(visual.local_id-1));
+            auto* stalker=smart_cast<CAI_Stalker*>(object);
+            if(!stalker||!stalker->cst_can_follow()||
+                stalker->Position().distance_to_sqr(actor.Position())>900.f)continue;
+            const auto local=describe(*stalker,map);
+            if(!cst_npc_binding::props_eligible(local,remote))continue;
+            if(stalker->cst_props_grant(remote.detail.props))++props_applied;
+        }''')
+edit(hook,'deferred=%u activity_visual=%u','deferred=%u activity_visual=%u props_visual=%u')
+edit(hook,'managed_deferred,activity_applied);','managed_deferred,activity_applied,props_applied);')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.75.3"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.75.3",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.75.3",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.75.3] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.75.2")
+    edit(path,"0.65.5","0.75.3")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.75.2_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.75.2 - Native NPC Activity Synchronization",1)+"""
+new=old.with_name("CST_0.75.3_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.75.3 - Native NPC Attachment Synchronization",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2439,7 +2534,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.75.2",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.75.3",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2469,6 +2564,10 @@ copyfile("ci/SHARED_NPC_BEHAVIOR_0749.md","ci-runtime/SHARED_NPC_BEHAVIOR_0749.m
 copyfile("ci/NATIVE_NPC_ANIMATION_0750.md","ci-runtime/NATIVE_NPC_ANIMATION_0750.md")
 copyfile("ci/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md","ci-runtime/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md")
 copyfile("ci/NATIVE_NPC_ACTIVITY_0752.md","ci-runtime/NATIVE_NPC_ACTIVITY_0752.md")
+copyfile("ci/NATIVE_NPC_ATTACHMENTS_0753.md","ci-runtime/NATIVE_NPC_ATTACHMENTS_0753.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.75.3: bounded native attached-prop observations and visual-only missing accessories, local configured bones and offsets, lifetime and duplicate checks. Not shared inventory. See NATIVE_NPC_ATTACHMENTS_0753.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.75.2: stationary NPC activity motion families, independent visual confirmation for host script-control observations, guarded native playback and activity diagnostics. Props, audio and actual script actions remain separate. See NATIVE_NPC_ACTIVITY_0752.md.\n")
@@ -2487,4 +2586,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.75.2 Native NPC Activity Synchronization overlay applied")
+print("CST 0.75.3 Native NPC Attachment Synchronization overlay applied")

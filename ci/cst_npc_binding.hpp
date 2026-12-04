@@ -60,6 +60,12 @@ inline bool activity_eligible(const Entity& local,const Entity& host){
         cst_rest_animation::stationary(host.detail.speed)&&
         cst_rest_animation::stationary(local.detail.speed)&&position_aligned(local,host);
 }
+inline bool props_eligible(const Entity& local,const Entity& host){
+    cst_npc_props::Sections props;
+    return host.kind=="npc"&&host.alive&&
+        (eligible(local,host)||activity_eligible(local,host))&&
+        cst_npc_props::decode(host.detail.props,props);
+}
 // Count identities without appearance so a duplicate with a different
 // model cannot authorize a name or state update on the wrong native object.
 inline std::string base_key(const Entity& e){
@@ -84,6 +90,7 @@ struct Binding {
     unsigned stance=0,gait=0;
     std::string rest_cycle;
     unsigned rest_phase=cst_rest_animation::unknown_phase;
+    std::string props;
 };
 // Locomotion observations are diagnostics and a conservative idle guard.
 // They do not execute an animation, script, or NPC behavior graph.
@@ -100,7 +107,7 @@ struct BehaviorReport {
     }
 };
 struct Result {
-    std::vector<cst_native::Match> confirmed,script_visual;
+    std::vector<cst_native::Match> confirmed,script_visual,props_visual;
     std::set<unsigned> stationary,health_confirmed,name_confirmed,profile_confirmed,rest_confirmed;
     unsigned pending=0,unmatched=0,excluded=0;
 };
@@ -183,12 +190,16 @@ public:
             }
             const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
                 a.detail.health,a.detail.display_name,a.detail.profile,
-                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase};
+                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props};
             if(activity_eligible(*b,a)){
                 next_visual.emplace(key,binding);
                 const auto old_visual=prior_visual.find(key);
                 if(old_visual!=prior_visual.end()){
                     const auto& p=old_visual->second;
+                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&
+                       compatible_profile(p.profile,binding.profile)&&props_eligible(*b,a)&&
+                       cst_npc_props::confirmed(p.props,binding.props))
+                        result.props_visual.push_back({binding.host_id,binding.local_id});
                     if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&
                        compatible_profile(p.profile,binding.profile)&&
                        cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z)&&
@@ -203,6 +214,8 @@ public:
                (a.kind!="npc"||compatible_profile(old->second.profile,binding.profile))){
                 result.confirmed.push_back({binding.host_id,binding.local_id});
                 const auto& p=old->second;
+                if(props_eligible(*b,a)&&cst_npc_props::confirmed(p.props,binding.props))
+                    result.props_visual.push_back({binding.host_id,binding.local_id});
                 if(a.kind=="npc"&&binding.host_alive&&!binding.display_name.empty()&&
                    p.display_name==binding.display_name&&cst_detail::display_name_ok(binding.display_name))
                     result.name_confirmed.insert(binding.host_id);
