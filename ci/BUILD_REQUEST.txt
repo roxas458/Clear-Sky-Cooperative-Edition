@@ -1,3 +1,6 @@
 Manual full Windows validation: CST 0.66.0 Campaign Stabilization
 Compile all 77 overlays, run CTest and wire regressions, build patched OpenXRay, verify installation ZIP. Validate accumulated campaign startup, checkpoint transfer, camera, dialogue, quest reporting and active campaign admission. Gameplay acceptance remains manual.
 Source baseline: 7dc88586e065529b964556ae67fd84c6813baff6
+
+Manual retry after build #50: fix native actor registration in live_join_wire_test.py.
+Fixture commit: f768e3775081c38dfbaf6dc2efc58a4df618646f
