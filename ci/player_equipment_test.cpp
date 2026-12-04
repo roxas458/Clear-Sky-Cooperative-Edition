@@ -62,7 +62,9 @@ int main(){
     assert(surface_height(Grounding::ground)&&surface_height(Grounding::landing)&&surface_height(Grounding::climb));
     assert(!surface_height(Grounding::fall)&&!surface_height(Grounding::jump));
     assert(!valid_presentation("-~1:2:3:4:-5"));
-    const auto compact=actor_presentation("actors\\ "+std::string(145,'a'),"torch",actor);
+    const auto long_mesh="actors\\"+std::string(145,'a');
+    assert(valid_wire(long_mesh));
+    const auto compact=actor_presentation(long_mesh,"torch",actor);
     assert(parse_presentation(compact,state)&&state.actor.present&&compact.size()<=160);
     assert(quantize(.825f)==825&&quantize(-1.f)==0&&quantize(2.f)==1000);
     actor.look=observe_look(1,0,0);
