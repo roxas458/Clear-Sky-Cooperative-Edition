@@ -24,7 +24,10 @@ std::string& CUIMMShniaga::CstField(){
 // Keep wire errors unchanged, but give players actionable text in the menu.
 static std::string cst_lobby_message(const std::string& message){
     if(message=="ERR another_server_running")return "Another local server is running";
-    if(message=="ERR pre_requires_idle_named_campaign")return "Server needs an idle campaign";
+    if(message=="ERR pre_requires_idle_named_campaign")return "Compatible named campaign required";
+    if(message=="ERR live_unavailable")return "Active campaign needs a host, checkpoint and free seat";
+    if(message=="ERR live_busy")return "Another player is joining - retry";
+    if(message=="ERR live_changed")return "Host or checkpoint changed - retry";
     if(message=="ERR campaign_exists")return "Use Continue campaign";
     if(message=="ERR campaign_missing")return "Campaign not found";
     if(message=="ERR pre_full")return "Lobby is full";
