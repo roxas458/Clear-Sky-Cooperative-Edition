@@ -70,7 +70,7 @@ void CUIMMShniaga::CstLabels(){
             label=std::find(m_cst_saved.begin(),m_cst_saved.end(),m_cst_ip)!=m_cst_saved.end()?
                 (m_cst_ip=="127.0.0.1"?"Local server (saved)":"Remove saved IP"):"Save this IP";break;
         case CstAction::Check:label=m_cst_status.empty()?(m_cst_page==CstPageId::Join?"Check connection":"Check campaign"):m_cst_status;break;
-        case CstAction::NpcSync:label=m_cst_entity_replication?"NPC sync: entities (test)":m_cst_native_npc?"NPC sync: ON (test)":"NPC sync: OFF";break;
+        case CstAction::NpcSync:label="World synchronization: automatic";break;
         case CstAction::Start:label=m_cst_check?"Connecting...":m_cst_page==CstPageId::Join?"Join lobby":"Open lobby";break;
         case CstAction::RoomMember:{
             const auto& v=m_cst_room_view;
@@ -239,10 +239,7 @@ void CUIMMShniaga::CstClick(){
     case CstAction::Previous:if(m_cst_offset)--m_cst_offset;CstPage(m_cst_page);return;
     case CstAction::Next:if(m_cst_offset<(m_cst_page==CstPageId::Servers?cst_native::server_last_page(m_cst_entries.size()):cst_native::last_page(m_cst_entries.size())))++m_cst_offset;CstPage(m_cst_page);return;
     case CstAction::NpcSync:
-        if(!m_cst_native_npc){m_cst_native_npc=true;m_cst_entity_replication=false;}
-        else if(!m_cst_entity_replication)m_cst_entity_replication=true;
-        else{m_cst_native_npc=false;m_cst_entity_replication=false;}
-        m_cst_status.clear();break;
+        m_cst_status="World synchronization is automatic";break;
     case CstAction::Check:case CstAction::Start:{
         const auto args=CstArgs();
         if(args.empty()){m_cst_status="Check campaign, name and IPv4";break;}
@@ -294,7 +291,7 @@ void CUIMMShniaga::CstPoll(){
     if(!code&&m_cst_start){
         const auto args=CstArgs();
         if(!args.empty()){
-            CstRoomBegin(args+(m_cst_page==CstPageId::Join&&m_cst_native_npc?(m_cst_entity_replication?" --native-entities":" --native-npc"):""));return;
+            CstRoomBegin(args);return;
         }
         m_cst_status="Could not open cooperative lobby";
     }
