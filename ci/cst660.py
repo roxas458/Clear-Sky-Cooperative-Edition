@@ -1,4 +1,4 @@
-"""CST 0.74.1: Native Transition Fix.
+"""CST 0.74.2: NPC Authority & Movement.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -1797,19 +1797,89 @@ edit("src/server.cpp",'    if(op=="CHECKPOINT") return world.checkpoint.process(
                 world.players.at(id).level,now)+" "+world.campaign_capture_status;
         }catch(...){return "ERR story_archive_corrupt";}
     }''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.1"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.1",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.1",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.1] frame hook active:")
+# 0.74.2: single movement owner for confirmed ordinary human NPCs.
+# Keep all identity, script, graph, accessibility and player clearance gates.
+# Do not repeatedly ForceTransform a human when its native route rejects
+# the goal: defer and report rather than fighting the engine planner.
+edit(hook,'            const bool idle=cst_exp::idle_lease(local,host);',
+    '''            // Managed human movement is applied only after the two-snapshot binding.
+            if(native_npc&&host.kind=="npc")continue;
+            const bool idle=cst_exp::idle_lease(local,host);''')
+edit(root/"CustomMonster.h",
+    '    bool cst_host_idle(bool managed=false);\n    void cst_clear_idle(){cst_idle_until=0;cst_idle_epoch=0;}',
+    '    bool cst_host_idle(bool managed=false,bool parked=false);\n    void cst_clear_idle(){cst_idle_until=0;cst_idle_epoch=0;cst_idle_parked=false;}')
+edit(root/"CustomMonster.h",'    u64 cst_idle_epoch=0;',
+    '    u64 cst_idle_epoch=0;\n    bool cst_idle_parked=false;')
+edit(root/"CustomMonster.cpp",'bool CCustomMonster::cst_host_idle(bool managed){',
+    'bool CCustomMonster::cst_host_idle(bool managed,bool parked){')
+edit(root/"CustomMonster.cpp",
+    '        (cst_idle_epoch&&(!cst_can_follow()||std::abs(movement().speed())>.15f)) ||',
+    '''        (cst_idle_epoch&&(!cst_can_follow()||std::abs(movement().speed())>.15f)) ||
+        (cst_idle_parked&&!movement().cst_follow_active()) ||''')
+edit(root/"CustomMonster.cpp",'''    if(managed)movement().cst_cancel_follow();
+    cst_idle_epoch=managed?cst_ai_authority::current():0;
+    cst_idle_until=Device.dwTimeGlobal+1250;''',
+    '''    if(parked&&(!managed||!movement().cst_follow_active()))return false;
+    if(managed&&!parked)movement().cst_cancel_follow();
+    // A parked human keeps its validated host destination while the
+    // stationary lease suppresses local thinking; do not restore a stale
+    // local route merely because the guest reached the host's location.
+    cst_idle_parked=parked;
+    cst_idle_epoch=managed?cst_ai_authority::current():0;
+    cst_idle_until=Device.dwTimeGlobal+(parked?cst_ai_authority::hold_lease_ms:1250);''')
+edit(root/"cst_npc_follow.inc",'''    m_cst_until = Device.dwTimeGlobal + 1500;
+    level_path().set_dest_vertex(vertex);''',
+    '''    m_cst_until = Device.dwTimeGlobal + cst_ai_authority::route_lease_ms;
+    // A repeated host sample renews the lease without rebuilding the path.
+    if(cst_ai_authority::destination_changed(level_dest_vertex_id(),vertex))
+        level_path().set_dest_vertex(vertex);''')
+edit(hook,'        unsigned routed=0, outside=0, close=0;',
+    '        unsigned routed=0, outside=0, close=0, managed_routed=0, managed_parked=0, managed_deferred=0;')
+edit(hook,'            cst_native::Step step;',
+    '''            // One native path owns human locomotion, including at the
+            // old distance deadband. Protected or unavailable goals defer;
+            // no forced position transform is used for ordinary humans.
+            if(host.kind=="npc"){
+                Fvector goal;goal.set(host.x,host.y,host.z);
+                if(cst_npc_binding::managed_route(here,host)&&ai().get_level_graph()&&
+                    goal.distance_to_sqr(actor.Position())>2.25f){
+                    const auto& graph=ai().level_graph();
+                    const auto vertex=graph.vertex_id(goal);
+                    if(graph.valid_vertex_id(vertex)&&graph.inside(vertex,goal)&&
+                        npc->movement().cst_follow(vertex)){
+                        ++routed;++managed_routed;
+                        const bool parked=confirmed.stationary.count(match.host_id)&&
+                            cst_npc_binding::position_aligned(here,host)&&
+                            cst_exp::idle_lease(here,host)&&npc->cst_host_idle(true,true);
+                        if(parked){++npc_idle_applied;++managed_parked;}
+                        if(parked||host.detail.speed>.15f)
+                            npc->cst_apply_pose(host.detail.yaw,
+                                host.detail.locomotion?host.detail.stance:0,
+                                host.detail.locomotion?host.detail.gait:0,parked);
+                        continue;
+                    }
+                }
+                if(cst_npc_binding::position_aligned(here,host))++close;else ++outside;
+                ++managed_deferred;continue;
+            }
+            cst_native::Step step;''')
+edit(hook,'matched=%u corrected=%u skipped=%u routed=%u close=%u outside=%u',
+    'matched=%u corrected=%u skipped=%u routed=%u close=%u outside=%u human_routes=%u parked=%u deferred=%u')
+edit(hook,'native_matched,native_applied,native_skipped,routed,close,outside);',
+    'native_matched,native_applied,native_skipped,routed,close,outside,managed_routed,managed_parked,managed_deferred);')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.2"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.2",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.2",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.2] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.1")
+    edit(path,"0.65.5","0.74.2")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.1_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.1 - Native Transition Fix",1)+"""
+new=old.with_name("CST_0.74.2_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.2 - NPC Authority & Movement",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -1823,11 +1893,20 @@ servers stop normally after 15 seconds with no players, open control
 connections or reservations, once gameplay has occurred. Unmanaged
 servers are unaffected. Keep the campaign and both save profiles.
 Exact cause of the reported Fatal Error remains unconfirmed.
+
+0.74.2 NPC Authority & Movement: confirmed human NPCs renew native
+navigation even inside the old deadband. Matching graph targets do not
+force position transforms or rebuild identical destinations. A settled
+guest can park while retaining the host route; the legacy expansion pass
+does not compete for human locomotion. Protected or inaccessible goals
+defer, and new logs report human_routes, parked and deferred. Mutant
+reconciliation remains on the existing path. This is bounded movement
+authority, not full scripted, combat or A-Life ownership. Playtest needed.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.1",1)+
-    "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n",encoding="utf-8")
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.2",1)+
+    "\n0.74.2: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
 Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
@@ -1846,4 +1925,4 @@ copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.1 Native Transition Fix overlay applied")
+print("CST 0.74.2 NPC Authority & Movement overlay applied")
