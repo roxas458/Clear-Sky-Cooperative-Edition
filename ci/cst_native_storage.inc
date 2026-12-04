@@ -5,6 +5,15 @@ static std::filesystem::path cst_native_root(){
     if(!n||n>=path.size())return {};
     return std::filesystem::path(std::wstring(path.data(),n)).parent_path().parent_path();
 }
+static std::string cst_native_new_campaign(){
+    const auto root=cst_native_root();if(root.empty())return {};
+    return cst_native::suggest_campaign([&](const std::string& id){
+        const auto path=root/L"cst_campaigns"/(L"campaign_"+std::wstring(id.begin(),id.end()));
+        if(GetFileAttributesW(path.c_str())!=INVALID_FILE_ATTRIBUTES)return false;
+        const auto error=GetLastError();
+        return error==ERROR_FILE_NOT_FOUND||error==ERROR_PATH_NOT_FOUND;
+    });
+}
 static std::vector<std::string> cst_native_campaigns(){
     namespace fs=std::filesystem;std::vector<std::string> result;
     const auto root=cst_native_root();if(root.empty())return result;
