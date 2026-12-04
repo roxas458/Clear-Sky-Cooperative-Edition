@@ -20,7 +20,8 @@ inline bool eligible(const Entity& e,const std::string& scope){
         !d.display_name.empty()&&cst_detail::display_name_ok(d.display_name);
 }
 inline bool agrees(const Entity& a,const Entity& b){
-    return a.id==b.id&&a.group==b.group&&a.detail.model==b.detail.model&&
+    return a.id==b.id&&a.level==b.level&&a.kind==b.kind&&a.group==b.group&&
+        cst_detail::same_identity(a.detail,b.detail)&&a.detail.model==b.detail.model&&
         a.detail.squad==b.detail.squad&&a.detail.subgroup==b.detail.subgroup&&
         a.detail.display_name==b.detail.display_name&&
         cst_detail::equal_profile(a.detail.profile,b.detail.profile);
@@ -82,7 +83,10 @@ public:
     }
     bool current(const Grant& g,Clock::time_point now=Clock::now())const{
         std::lock_guard<std::mutex> l(mutex_);
-        return g.owner&&fresh(now)&&g.owner==owner_&&g.revision==revision_&&g.generation==generation_;
+        if(!g.owner||!fresh(now)||g.owner!=owner_||g.revision!=revision_||g.generation!=generation_||
+           !eligible(g.entity,scope_))return false;
+        const auto it=confirmed_.find(key(g.entity.detail.section,g.entity.detail.name));
+        return it!=confirmed_.end()&&agrees(it->second,g.entity);
     }
 };
 inline Catalogue catalogue;
