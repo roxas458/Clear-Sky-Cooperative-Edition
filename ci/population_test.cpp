@@ -91,7 +91,8 @@ int main(){
     assert(!r.ready&&!r.sample_ready&&!r.area_ready);
     g=h;g.rows[0].graph=11;r=cst_population::compare(g,h);
     assert(r.ready&&r.graph_mismatch==1);
-    g=stationed;g.rows[0].site="-";r=cst_population::compare(g,stationed);
+    g=stationed;g.rows[0].site="-";g.rows[0].native_task=0;
+    r=cst_population::compare(g,stationed);
     assert(r.ready&&r.sites_mismatch==1&&r.guest_sites.empty());
     std::cout<<"PASS population comparison, partial diagnostics and exact roster coverage\n";
 }
