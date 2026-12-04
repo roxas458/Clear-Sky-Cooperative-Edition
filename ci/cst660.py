@@ -1599,6 +1599,31 @@ edit(bridge,'''            if(!personal_scan.empty()){
                 if(!exchange(s.fd,personal_scan,reply)){report("ERROR native inventory exchange");return;}
                 inventory_pacer.acknowledge(personal_scan,reply,Clock::now());
             }''')
+# Stabilization: the personal snapshot belongs to the pose just accepted
+# by the bridge mailbox, never an old incarnation without a queued pose.
+edit(hook,'            if(incarnation)tick(map.c_str(),p.x,p.y,p.z,std::atan2(d.x,d.z),motion,current_outfit,',
+    '            if(incarnation&&tick(map.c_str(),p.x,p.y,p.z,std::atan2(d.x,d.z),motion,current_outfit,')
+edit(hook,'''observe_player_effects(*actor)}).c_str());
+            native_inventory_frame(*actor,map.c_str(),incarnation,now);''',
+    '''observe_player_effects(*actor)}).c_str()))
+                native_inventory_frame(*actor,map.c_str(),incarnation,now);''')
+edit(hook,'inv_enabled=false; next_inv_scan={};',
+    'inv_enabled=false; next_inv_scan={}; next_native_inventory={};')
+# The worker must discard acknowledgements across inventory reset, and
+# not transmit a personal scan removed from the previous generation.
+edit(bridge,'        cst_netopt::InventoryPacer inventory_pacer;',
+    '        cst_netopt::InventoryPacer inventory_pacer;\n        uint64_t paced_inventory_generation=0;')
+edit(bridge,'''            if(!personal_scan.empty()&&(!net_negotiated||
+                    inventory_pacer.due(personal_scan,Clock::now()))){''',
+    '''            {
+                std::lock_guard<std::mutex> l(data);
+                if(paced_inventory_generation!=inv_generation){
+                    inventory_pacer.clear();paced_inventory_generation=inv_generation;
+                }
+                if(inventory_generation!=inv_generation)personal_scan.clear();
+            }
+            if(!personal_scan.empty()&&(!net_negotiated||
+                    inventory_pacer.due(personal_scan,Clock::now()))){''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
