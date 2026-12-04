@@ -13,6 +13,7 @@ hook=root/"cst_engine_hook.hpp"
 for dst in (Path("src"),root):
     copyfile("ci/cst_quest_progress.hpp",dst/"cst_quest_progress.hpp")
 copyfile("ci/cst_quest_progress_test.cpp","tests/cst_quest_progress_test.cpp")
+copyfile("ci/cst_quest_journal_test.cpp","tests/cst_quest_journal_test.cpp")
 # Mark changes after native task actions have returned. Never call those
 # actions from a network event or re-enter the task manager in its callback.
 manager=root/"GametaskManager.cpp"
@@ -90,7 +91,7 @@ edit(hook,'list | compare | follow on | follow off | ready | unready | anchor',
     'list | compare | progress | follow on | follow off | ready | unready | anchor')
 edit(hook,'            row(dialogue_notice.c_str());','            row(dialogue_notice.c_str());\n            row(quest_notice.c_str());')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
-    f.write("\nadd_executable(cst_quest_progress_test tests/cst_quest_progress_test.cpp)\nadd_test(NAME shared_quest_progress COMMAND cst_quest_progress_test)\n")
+    f.write("\nadd_executable(cst_quest_progress_test tests/cst_quest_progress_test.cpp)\nadd_test(NAME shared_quest_progress COMMAND cst_quest_progress_test)\nadd_executable(cst_quest_journal_test tests/cst_quest_journal_test.cpp)\nadd_test(NAME shared_quest_journal COMMAND cst_quest_journal_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.3"','version="0.65.4"')
 edit("src/cst_coop_menu.cpp","0.65.3","0.65.4",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.3",','row("CLEAR SKY TOGETHER 0.65.4",')
