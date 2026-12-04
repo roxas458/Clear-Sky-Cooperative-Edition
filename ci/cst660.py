@@ -1676,6 +1676,10 @@ edit(hook,'''            Fvector feet;feet.set(p.x,p.y,p.z);unsigned motion=p.mo
             // the suppressed visual's stale pose as another participant.
             if(item.second->native_render||native_body_for(p))continue;
             Fvector feet;feet.set(p.x,p.y,p.z);unsigned motion=p.motion;''')
+# NPC Behavior source milestone: diagnose actual locomotion agreement
+# only for confirmed NPC pairs. The idle guard is in the binding helper.
+edit(hook,'                npc_hud+=" | host AI leases";',
+    '                npc_hud+=" | host AI leases"+npc_bindings.behavior().text();')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
