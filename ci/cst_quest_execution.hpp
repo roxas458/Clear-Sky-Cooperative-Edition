@@ -10,9 +10,21 @@ class Gate {
     uint64_t revision_=0,sample_=0;
     cst_story::Journal journal_,previous_;
     cst_story::Clock::time_point at_{},sampled_{},previous_at_{};
+    mutable std::map<std::pair<std::string,unsigned>,cst_story::Clock::time_point> pending_;
+    bool delay(const std::string& id,unsigned index,cst_story::Clock::time_point now)const{
+        const auto key=std::make_pair(id,index);
+        auto it=pending_.find(key);
+        if(it==pending_.end()){
+            // Bound by the maximum objectives in a complete journal.
+            // Saturation must allow native completion, not block it.
+            if(pending_.size()>=cst_story::objective_limit)return false;
+            it=pending_.emplace(key,now).first;
+        }
+        return now>=it->second&&now-it->second<std::chrono::seconds(5);
+    }
 public:
     explicit Gate(bool enabled=false):enabled_(enabled){}
-    void clear(){host_=0;revision_=sample_=0;journal_={};previous_={};at_=sampled_=previous_at_={};}
+    void clear(){host_=0;revision_=sample_=0;journal_={};previous_={};at_=sampled_=previous_at_={};pending_.clear();}
     void enable(bool value){enabled_=value;clear();}
     bool enabled()const{return enabled_;}
     void publish(const cst_story::Snapshot& snapshot,const std::string& map,
@@ -48,7 +60,7 @@ public:
         const auto h=journal_.tasks.find(id);
         if(h==journal_.tasks.end()||h->second.type!=type||
            h->second.goals.size()!=size||h->second.goals.find('x')!=std::string::npos)return true;
-        return h->second.goals[index]!='1';
+        return h->second.goals[index]!='1'||!delay(id,index,now);
     }
     // A root task is terminal only after all local children completed
     // independently or through their own confirmed grants. Never cascade
@@ -64,7 +76,7 @@ public:
         const auto h=journal_.tasks.find(id);
         if(h==journal_.tasks.end()||h->second.type!=type||h->second.goals.size()!=local.size()||
            h->second.goals.find('x')!=std::string::npos)return true;
-        return h->second.goals[0]!='1';
+        return h->second.goals[0]!='1'||!delay(id,0,now);
     }
     // Two independently received server replies must agree. A repeated
     // render/frame read of the same bridge cache cannot create a grant.

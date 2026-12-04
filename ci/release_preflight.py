@@ -308,6 +308,11 @@ if "--generated" in sys.argv:
     assert "Gate::root_ready(cst_local_root)" in quest_manager
     assert "obj.m_ReceiveTime==obj.m_TimeToComplete" in quest_manager
     assert "gate.root_permits(" in quest_manager
+    quest_gate = (root / "upstream/src/xrGame/cst_quest_execution.hpp").read_text(encoding="utf-8")
+    assert "now-it->second<std::chrono::seconds(5)" in quest_gate
+    assert "pending_.clear();" in quest_gate
+    assert "stalker->animation().cst_rest_revoke();" in movement_hook
+    assert "npc->cst_release_idle();" in movement_hook
     assert "cst_quest::differences(h->second.journal,j)" in scene_hook
     assert (root / "ci-runtime/SHARED_QUEST_EXECUTION_0768.md").is_file()
     assert (root / "tests/shared_quest_execution_test.cpp").is_file()

@@ -2319,7 +2319,7 @@ edit(manager,'    CStalkerAnimationPair m_script;',
     bool m_cst_rest_playing=false;\n    unsigned m_cst_rest_phase=1000;\n    bool m_cst_rest_phase_pending=false;
     bool cst_rest_play();
     void cst_rest_reset();''')
-edit(manager,'    virtual void update();','    virtual void update();\n    std::string cst_rest_sample(unsigned& phase) const;\n    bool cst_rest_grant(const std::string& name,unsigned phase);')
+edit(manager,'    virtual void update();','    virtual void update();\n    std::string cst_rest_sample(unsigned& phase) const;\n    bool cst_rest_grant(const std::string& name,unsigned phase);\n    void cst_rest_revoke(){m_cst_rest_epoch=0;m_cst_rest_until=0;}')
 edit(manager_cpp,'m_legs(object), m_script(object), m_object(object)',
     'm_legs(object), m_script(object), m_cst_rest_pair(object), m_object(object)')
 edit(manager_cpp,'void CStalkerAnimationManager::reinit()\n{','void CStalkerAnimationManager::reinit()\n{\n    cst_rest_reset();')
@@ -2636,7 +2636,14 @@ edit(hook,'                        d.props=stalker->cst_props_observe();',
     '                        d.instance=stalker->cst_instance();\n                        d.props=stalker->cst_props_observe();')
 # Revalidate instance at each native application, not only at matching time.
 edit(hook,'const auto authority=plan?plan->mode:cst_ai_authority::Mode::Local;',
-    'const auto authority=plan&&cst_npc_binding::current_instance(*plan,here,host)?plan->mode:cst_ai_authority::Mode::Local;')
+    '''const auto authority=plan&&cst_npc_binding::current_instance(*plan,here,host)?plan->mode:cst_ai_authority::Mode::Local;
+                // A newly observed moving state must revoke the old rest
+                // grant before the native route controller resumes.
+                if(authority==cst_ai_authority::Mode::Route){
+                    npc->cst_release_idle();
+                    if(auto* stalker=smart_cast<CAI_Stalker*>(npc))
+                        stalker->animation().cst_rest_revoke();
+                }''')
 edit(hook,'            if(!cst_npc_binding::presentation_eligible(local,remote,scripted))return;',
     '            if(!cst_npc_binding::current_instance(*plan,local,remote)||!cst_npc_binding::presentation_eligible(local,remote,scripted))return;')
 edit(hook,'            if(!cst_npc_binding::props_eligible(local,remote))continue;',
@@ -2655,7 +2662,7 @@ edit(menu,'''    if(m_page==epi_cst&&m_cst_panel){
         if(btn<0||static_cast<std::size_t>(btn)>=m_cst_rows.size())return;
         m_selected=m_cst_buttons[btn];m_selected_btn=btn;CstPanelRefresh();return;
     }''','''    if(m_page==epi_cst){
-        if(btn<0||static_cast<std::size_t>(btn)>=m_cst_rows.size())return;
+        if(btn<0||static_cast<std::size_t>(btn)>=m_cst_rows.size()||static_cast<std::size_t>(btn)>=m_cst_buttons.size())return;
         if(m_selected_btn==btn&&m_selected==m_cst_buttons[btn])return;
         m_selected=m_cst_buttons[btn];m_selected_btn=btn;
         m_view->ForceUpdate();

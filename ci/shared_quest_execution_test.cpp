@@ -44,5 +44,18 @@ int main(){
     diff=cst_quest::differences(j,guest);
     if(diff.guest_only!=1||diff.matched!=1)return 13;
     guest.complete=false;if(cst_quest::differences(j,guest).available)return 14;
-    std::cout<<"PASS shared quest root proof and journal reconciliation\n";
+    // A fresh but indefinitely unchanged host journal cannot deadlock
+    // independent native progression on the guest.
+    g.clear();s.members[1].journal.tasks["task"].goals="111";
+    s.revision++;
+    for(unsigned second=0;second<=6;++second){
+        const auto at=now+std::chrono::seconds(second);
+        g.publish(s,"marsh",at,100+second);
+        const bool allow=second>=5;
+        if(g.root_permits("marsh","task",0,"122",at)!=allow||
+           g.permits("marsh","task",0,3,1,at)!=allow)return 15;
+    }
+    g.clear();g.publish(s,"marsh",now,200);
+    if(g.permits("marsh","task",0,3,1,now))return 16;
+    std::cout<<"PASS shared quest root proof, bounded delay and journal reconciliation\n";
 }

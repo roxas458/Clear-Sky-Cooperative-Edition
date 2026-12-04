@@ -297,6 +297,7 @@ void CUIMMShniaga::CstPage(CstPageId page){
     if(page!=CstPageId::Campaigns&&page!=CstPageId::Servers&&page!=CstPageId::ServerDetails){m_cst_entries.clear();m_cst_offset=0;}
     m_cst_rows=cst_native::rows(page,m_cst_entries.size(),m_cst_offset);
     CstTableReset();m_page=epi_cst;m_view->Clear();
+    m_selected=nullptr;m_selected_btn=-1;
     if(CstPanelOpen())CstPanelLayout();
     else {
         CstTableSetup();

@@ -20,10 +20,10 @@ inline bool configured(const std::string& section){
 // Observe only the selected visible HUD item, not its gameplay actions.
 inline std::string held(const CActor& actor){
     if(!actor.g_Alive())return "-";
-    const auto* active=actor.inventory().ActiveItem();
+    auto* active=actor.inventory().ActiveItem();
     if(!active)return "-";
     auto& object=active->object();
-    const auto* hud=smart_cast<CHudItem*>(&object);
+    const auto* hud=smart_cast<CHudItem*>(active);
     if(!hud||hud->IsHidden()||object.getDestroy()||object.H_Parent()!=&actor)return "-";
     const auto section=object.cNameSect();
     if(!section.c_str()||!cst_equipment::valid_held(section.c_str()))return "-";
