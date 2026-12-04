@@ -26,6 +26,13 @@ def publish(h,data):
     assert h("CHECKPOINT PUT 0 "+data.hex())=="OK PUT"
     assert h("CHECKPOINT COMMIT")=="OK COMMIT"
 
+def host_loaded(h):
+    # PRELIVE requires a fresh native actor binding, not merely a legacy pose.
+    reply=h("POSEACTOR2 marsh 0 0 0 0 1 0 csky 1 0 1")
+    assert reply.startswith("STATE "),reply
+    life=h("ACTORLIFE")
+    assert life.startswith("ACTORLIFE 1 1 | ") and life.endswith(" marsh loaded"),life
+
 def prepare(g,name):
     view=g("PRELIVE "+name)
     assert view.startswith("PRELOBBY 1 "),view
@@ -50,6 +57,9 @@ with tempfile.TemporaryDirectory() as td:
             assert g("PRELIVE Guest")=="ERR live_unavailable"
             data=struct.pack("<III",0xffffffff,7,128)+b"first checkpoint"
             publish(h,data)
+            # A checkpoint and legacy pose alone must not grant live admission.
+            assert g("PRELIVE Guest")=="ERR live_unavailable"
+            host_loaded(h)
             assert g("PREJOIN Guest")=="ERR pre_unavailable"
             assert g("PRELIVE host")=="ERR pre_name"
             ticket=prepare(g,"Guest")
@@ -62,13 +72,14 @@ with tempfile.TemporaryDirectory() as td:
                 assert premature("JOIN Guest")=="ERR handoff_invalid"
             # Changed checkpoint invalidates the first reservation, even
             # before the worker is prepared. The host remains connected.
+            host_loaded(h)
             publish(h,data+b" updated")
             assert g("PREPLAN "+ticket)=="ERR live_changed"
             assert g("PREABORT").startswith("PRELOBBY ")
             assert h("CAMPAIGNPLAYER")=="CAMPAIGNPLAYER 1 1"
         with peer(port) as h,peer(port) as g:
             assert h("JOIN Host").startswith("OK JOIN ")
-            assert h("POSEPROFILE marsh 0 0 0 0 0 0 csky 1").startswith("STATE ")
+            host_loaded(h)
             ticket=prepare(g,"Guest")
             assert g("PREGET "+ticket+" 2 0")=="BOOTDATA 0 "+(data+b" updated").hex()
             assert g("PRESEAL "+ticket)=="OK SEAL"
