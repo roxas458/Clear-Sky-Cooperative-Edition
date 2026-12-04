@@ -7,21 +7,21 @@ int main(){
     Peer a{2,11,1},b{3,12,1};
     assert(r.update("marsh",{a,b}));
     assert(r.contains(a)&&r.contains(b)&&r.native_count()==0);
-    assert(!r.attach(a,{1,123},1)); // local story actor
-    assert(!r.attach(a,{no_object,123},1));
-    assert(!r.attach(a,{4,0},1));
-    assert(r.attach(a,{4,123},1));
-    assert(!r.attach(b,{4,456},1));
-    assert(!r.attach(b,{5,123},1));
-    assert(r.attach(b,{5,456},1));
+    assert(!r.attach(a,{1,123,1},1)); // local story actor
+    assert(!r.attach(a,{no_object,123,1},1));
+    assert(!r.attach(a,{4,0,1},1));
+    assert(r.attach(a,{4,123,1},1));
+    assert(!r.attach(b,{4,456,2},1));
+    assert(!r.attach(b,{5,123,2},1));
+    assert(r.attach(b,{5,456,2},1));
     assert(r.update("marsh",{a,b})&&r.native_count()==2);
     auto next=a;next.binding=13;next.incarnation=2;
     assert(r.update("marsh",{next,b}));
     assert(!r.contains(a)&&r.contains(next)&&r.native_count()==1);
-    assert(!r.attach(next,{4,789},1)); // old ID not yet retired
+    assert(!r.attach(next,{4,789,3},1)); // old ID not yet retired
     auto retired=r.take_retired();
-    assert(retired.size()==1&&retired[0].id==4&&retired[0].instance==123);
-    assert(r.attach(next,{6,789},1));
+    assert(retired.size()==1&&retired[0].id==4&&retired[0].instance==123&&retired[0].ticket==1);
+    assert(r.attach(next,{6,789,3},1));
     assert(r.update("cordon",{next}));
     retired=r.take_retired();
     assert(retired.size()==2&&r.native_count()==0);
@@ -29,18 +29,20 @@ int main(){
     assert(!r.update("cordon",{next,duplicate}));
     assert(!r.contains(next));
     assert(r.update("cordon",{next}));
-    assert(r.attach(next,{6,987},1));
+    assert(r.attach(next,{6,987,4},1));
     const auto current=r.handle(next);
-    assert(current.id==6&&current.instance==987);
+    assert(current.id==6&&current.instance==987&&current.ticket==4);
     assert(r.handle(a).id==no_object);
     assert(!r.detach(a,current)); // stale peer identity
-    assert(!r.detach(next,{6,789})); // stale instance at same ID
+    assert(!r.detach(next,{6,789,3})); // stale instance at same ID
+    assert(!r.detach(next,{6,987,3})); // same ID/address, old reservation
     assert(r.detach(next,current));
     assert(r.handle(next).id==no_object&&r.native_count()==0);
-    assert(!r.attach(next,{6,321},1)); // wait for retirement
+    assert(!r.attach(next,{6,321,5},1)); // wait for retirement
     retired=r.take_retired();
     assert(retired.size()==1&&retired[0].instance==987);
-    assert(r.attach(next,{6,987},1));
+    assert(r.attach(next,{6,987,5},1));
+    assert(!r.detach(next,current)); // recycled ID and address, new ticket
     r.clear();
     assert(!r.contains(next)&&r.native_count()==0);
     retired=r.take_retired();
