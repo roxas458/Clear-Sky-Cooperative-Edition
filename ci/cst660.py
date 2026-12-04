@@ -1131,6 +1131,54 @@ edit(hook,'            story_apply_focus(level,j,h->second.journal);',
                 if(!flags.complete)story_hud+=" (partial)";
             }
             story_apply_focus(level,j,h->second.journal);''')
+# Cooperative quest execution: optional native completion gate for a narrow
+# subset of existing non-root story objectives with declarative conditions.
+# Native UpdateState still evaluates local conditions. Never call SetTaskState
+# from a network packet or synthesize quest rewards/flags.
+for folder in (Path("src"),root):
+    copyfile("ci/cst_quest_execution.hpp",folder/"cst_quest_execution.hpp")
+edit(hook,'#include "cst_story.hpp"','#include "cst_story.hpp"\n#include "cst_quest_execution.hpp"')
+edit(hook,'    void reset_story_view(){',
+    '    void reset_story_view(){\n        cst_quest_execution::gate.clear();')
+edit(hook,'        if(cmd=="progress"){quest_progress_console();return;}',
+    '''        if(cmd=="execution on"||cmd=="execution off"){
+            cst_quest_execution::gate.enable(cmd=="execution on");
+            Msg("[CST quest] Native completion coordination %s (experimental, guest only)",
+                cst_quest_execution::gate.enabled()?"enabled":"disabled");
+            return;
+        }
+        if(cmd=="progress"){quest_progress_console();return;}''')
+edit(hook,'list | compare | progress | follow on | follow off | ready | unready | anchor',
+    'list | compare | progress | execution on | execution off | follow on | follow off | ready | unready | anchor')
+edit(hook,'        story_view=std::move(v);',
+    '''        if(world_role&&world_role()==1)
+            cst_quest_execution::gate.publish(v,map);
+        else cst_quest_execution::gate.clear();
+        if(cst_quest_execution::gate.enabled()&&world_role&&world_role()==1)
+            story_hud+=" | Native quest coordination ON";
+        story_view=std::move(v);''')
+edit(hook,'story_view={};story_focus_stamp.clear();story_event_baseline=false;story_hud=" | story: waiting";quest_notice="Shared quests: waiting";return;',
+    'cst_quest_execution::gate.clear();story_view={};story_focus_stamp.clear();story_event_baseline=false;story_hud=" | story: waiting";quest_notice="Shared quests: waiting";return;')
+manager=root/"GametaskManager.cpp"
+edit(manager,'#include "GameTask.h"','#include "GameTask.h"\n#include "cst_quest_execution.hpp"')
+edit(manager,'''                if ((state == eTaskStateFail) || (state == eTaskStateCompleted))
+                    SetTaskState(t, state, i);''',
+    '''                // Only delay an ordinary locally justified completion.
+                // CGameTaskManager is a friend of SGameTaskObjective.
+                // No root task, Lua predicates, scripted side effects or
+                // info-portion grants are eligible for this first gate.
+                if(state==eTaskStateCompleted&&i!=ROOT_TASK_OBJECTIVE&&
+                   t->GetTaskType()==eTaskTypeStoryline&&
+                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&
+                   obj.m_complete_lua_functions.empty()&&obj.m_fail_lua_functions.empty()&&
+                   obj.m_lua_functions_on_complete.empty()&&obj.m_lua_functions_on_fail.empty()&&
+                   obj.m_infos_on_complete.empty()&&obj.m_infos_on_fail.empty()&&
+                   !obj.m_pScriptHelper.not_empty()&&
+                   !cst_quest_execution::gate.permits(Level().name().c_str()?Level().name().c_str():"",
+                       t->m_ID.c_str()?t->m_ID.c_str():"",static_cast<unsigned>(t->GetTaskType()),
+                       static_cast<unsigned>(objectives),static_cast<unsigned>(i)))continue;
+                if ((state == eTaskStateFail) || (state == eTaskStateCompleted))
+                    SetTaskState(t, state, i);''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
