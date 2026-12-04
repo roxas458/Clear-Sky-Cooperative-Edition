@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as td:
         bad.write_bytes(b"fixture")
         rejects(lambda: inventory(root))
         bad.unlink()
-        if bad.parent != root: bad.parent.rmdir()
+        if bad.parent != root and not any(bad.parent.iterdir()): bad.parent.rmdir()
     save = root / "test.sav"
     save.write_bytes(b"fixture")
     rejects(lambda: inventory(root))
