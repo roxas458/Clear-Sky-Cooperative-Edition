@@ -23,3 +23,5 @@ Retry after Build #57: preserve Dynamic World reset and exclusive door authority
 Retry after Build #58: remove redundant ActorCondition/Inventory include anchors and preserve native inventory/equipment header integration; four related include edits replayed with no duplicates. Source 2009774ac5cfc0aeaec9c95c76986f7fb6847e6d. Full 0.74.0 Windows compile and tests pending.
 
 Retry after Build #59: all overlays completed; repair source audit for intentionally patched entity replication headers (three edits per copy) and native engine include (two edits). Exact literal replay verified against template files. Source ca7cf48c912902bd16c10dbe0b4f8bab7aba6a25. Full Windows compilation and tests pending.
+
+Retry after Build #60: late network header and test copies now install merged current NETCAPS2, checksum delta and inventory pacing implementation while retaining 1 MiB per server channel and v1 compatibility. Add oversized v2 baseline reset regressions. Source f67efd028252da2ee54bb4b27f304e6d251a9138. Full compilation and tests pending.
