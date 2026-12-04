@@ -21,3 +21,5 @@ Retry after Build #56: preserve native panel cancellation when clearing peer mar
 Retry after Build #57: preserve Dynamic World reset and exclusive door authority; nine related textual edit anchors verified; improve strict anchor failure context. Source e65d13a7b6cd0b6b5ac661b2bad5d3ce053b8f50. Full Windows compilation and tests pending.
 
 Retry after Build #58: remove redundant ActorCondition/Inventory include anchors and preserve native inventory/equipment header integration; four related include edits replayed with no duplicates. Source 2009774ac5cfc0aeaec9c95c76986f7fb6847e6d. Full 0.74.0 Windows compile and tests pending.
+
+Retry after Build #59: all overlays completed; repair source audit for intentionally patched entity replication headers (three edits per copy) and native engine include (two edits). Exact literal replay verified against template files. Source ca7cf48c912902bd16c10dbe0b4f8bab7aba6a25. Full Windows compilation and tests pending.
