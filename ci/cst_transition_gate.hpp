@@ -4,6 +4,11 @@
 #include <string>
 
 namespace cst_transition {
+// Allow slow engine shutdown without starting a second engine or bypassing
+// server validation. The worker budget includes preparation and final checks.
+inline constexpr DWORD parent_shutdown_ms=50000;
+inline constexpr DWORD worker_wait_ms=70000;
+static_assert(worker_wait_ms>parent_shutdown_ms+10000,"staged worker must outlive shutdown checks");
 struct Event {
     HANDLE value=nullptr;
     ~Event(){if(value)CloseHandle(value);}
@@ -41,15 +46,17 @@ struct Gate {
         HANDLE handles[]={parent,child,ready.value};
         return WaitForMultipleObjects(3,handles,FALSE,timeout)==WAIT_OBJECT_0+2;
     }
+    void abort(){if(!released&&cancel.value)SetEvent(cancel.value);}
     bool release(){
         if(!SetEvent(start.value))return false;
         released=true;return true;
     }
-    ~Gate(){if(!released&&cancel.value)SetEvent(cancel.value);}
+    ~Gate(){abort();}
 };
 struct WorkerGate {
     Event ready,start,cancel;
     bool active=false;
+    DWORD wait_result=WAIT_FAILED;
     bool open(){
         wchar_t raw[128]={};
         SetLastError(ERROR_SUCCESS);
@@ -67,7 +74,8 @@ struct WorkerGate {
         if(!active)return true;
         if(!SetEvent(ready.value))return false;
         HANDLE handles[]={cancel.value,start.value};
-        return WaitForMultipleObjects(2,handles,FALSE,45000)==WAIT_OBJECT_0+1;
+        wait_result=WaitForMultipleObjects(2,handles,FALSE,worker_wait_ms);
+        return wait_result==WAIT_OBJECT_0+1;
     }
 };
 }
