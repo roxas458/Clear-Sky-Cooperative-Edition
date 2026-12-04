@@ -29,18 +29,23 @@ struct Snapshot {
     unsigned total=0;
     bool complete=false;
     std::map<unsigned,Item> items;
+    bool equipment_observed=false;
+    unsigned active=65535,outfit=65535;
 };
 inline bool valid(const Snapshot& s){
     if(s.native>=65535||!s.incarnation||s.incarnation>9007199254740991ULL||
        !token(s.map)||s.total>65535||s.items.size()>limit||s.items.size()>s.total||
        (s.complete&&s.items.size()!=s.total))return false;
     for(const auto& row:s.items)if(row.first>=65535||row.first==s.native||!valid(row.second))return false;
-    return true;
+    if(!s.equipment_observed)return s.active==65535&&s.outfit==65535;
+    return (s.active==65535||s.items.count(s.active))&&
+        (s.outfit==65535||s.items.count(s.outfit));
 }
 inline void write(std::ostream& out,const Snapshot& s){
     out<<s.native<<' '<<s.incarnation<<' '<<s.map<<' '<<s.total<<' '<<s.complete<<' '<<s.items.size();
     for(const auto& row:s.items)out<<' '<<row.first<<' '<<row.second.section<<' '<<row.second.condition
         <<' '<<row.second.place<<' '<<row.second.slot;
+    if(s.equipment_observed)out<<" E "<<s.active<<' '<<s.outfit;
 }
 inline bool read(std::istream& in,Snapshot& output){
     Snapshot s;unsigned complete,n;
@@ -51,7 +56,14 @@ inline bool read(std::istream& in,Snapshot& output){
         if(!(in>>id>>item.section>>item.condition>>item.place>>item.slot)||
             !s.items.emplace(id,std::move(item)).second)return false;
     }
-    in>>std::ws;if(!in.eof()||!valid(s))return false;
+    in>>std::ws;
+    if(!in.eof()){
+        std::string tag;
+        if(!(in>>tag>>s.active>>s.outfit)||tag!="E")return false;
+        s.equipment_observed=true;
+        in>>std::ws;
+    }
+    if(!in.eof()||!valid(s))return false;
     output=std::move(s);return true;
 }
 struct Record {
@@ -72,7 +84,8 @@ public:
         if(row.binding==binding&&now<row.at)return false;
         const auto& old=row.snapshot;
         if(row.binding==binding&&old.native==s.native&&old.incarnation==s.incarnation&&old.map==s.map&&
-           old.total==s.total&&old.complete==s.complete&&old.items==s.items){
+           old.total==s.total&&old.complete==s.complete&&old.items==s.items&&
+           old.equipment_observed==s.equipment_observed&&old.active==s.active&&old.outfit==s.outfit){
             row.at=now;return true;
         }
         row={binding,next_++,s,now};return true;
