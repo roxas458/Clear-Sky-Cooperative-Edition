@@ -407,5 +407,28 @@ int main(){
     assert(sp.state==State::Dialogue&&sp.mode==Mode::Local&&!sp.animation&&!sp.audio&&!sp.props);
     ah.detail.flags=0;ah.detail.story=1;
     assert(observed_state(ah)==State::Protected&&!state_plan(al,ah,true,true,true,true).audio);
+    ah.detail.story=al.detail.story=0;ah.detail.flags=al.detail.flags=0;
+    ah.detail.rest_cycle="sit_idle_0";ah.detail.instance=10;al.detail.instance=20;
+    ah.id=7;al.id=99;
+    Confirmations life;
+    auto frame=[&](uint64_t rev){return life.update(1,rev,"marsh",{{7,ah}},{al},now);};
+    assert(frame(1).states.empty());
+    auto bound=frame(2);
+    assert(bound.activated==1&&bound.plan(7)&&current_instance(*bound.plan(7),al,ah));
+    al.detail.instance=21;
+    assert(!current_instance(*bound.plan(7),al,ah));
+    auto reused=frame(3);
+    assert(reused.states.empty()&&reused.retired==1&&reused.rebound==1);
+    assert(frame(4).activated==1);
+    auto absent=life.update(1,5,"marsh",{}, {al},now);
+    assert(absent.retired==1&&absent.states.empty());
+    assert(frame(6).states.empty()&&frame(7).activated==1);
+    ah.detail.instance=11;
+    assert(frame(8).states.empty()&&frame(9).activated==1);
+    assert(frame(11).states.empty()&&frame(12).activated==1);
+    life.clear();assert(frame(1).states.empty()&&frame(2).activated==1);
+    std::ostringstream instance_wire;cst_detail::write(instance_wire,ah.detail);
+    std::istringstream instance_read(instance_wire.str());cst_detail::Detail instance_decoded;
+    assert(cst_detail::read(instance_read,instance_decoded)&&instance_decoded.instance==11);
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }

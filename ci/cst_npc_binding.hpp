@@ -105,12 +105,14 @@ struct StatePlan {
     State state=State::Local;
     cst_ai_authority::Mode mode=cst_ai_authority::Mode::Local;
     bool animation=false,props=false,audio=false;
+    uint64_t host_instance=0,local_instance=0;
 };
 inline StatePlan state_plan(const Entity& local,const Entity& host,bool confirmed,
         bool stationary_confirmed,bool clip_confirmed,bool props_confirmed){
     using Mode=cst_ai_authority::Mode;
     StatePlan plan;
     plan.state=observed_state(host);
+    plan.host_instance=host.detail.instance;plan.local_instance=local.detail.instance;
     if(!confirmed||plan.state==State::Protected||plan.state==State::Dialogue)return plan;
     plan.mode=authority_mode(local,host,true,stationary_confirmed&&plan.state!=State::Moving);
     if(plan.mode==Mode::Local)return plan;
@@ -119,6 +121,9 @@ inline StatePlan state_plan(const Entity& local,const Entity& host,bool confirme
     plan.props=props_confirmed;
     plan.audio=true;
     return plan;
+}
+inline bool current_instance(const StatePlan& p,const Entity& local,const Entity& host){
+    return p.host_instance==host.detail.instance&&p.local_instance==local.detail.instance;
 }
 // Count identities without appearance so a duplicate with a different
 // model cannot authorize a name or state update on the wrong native object.
@@ -146,7 +151,11 @@ struct Binding {
     unsigned rest_phase=cst_rest_animation::unknown_phase;
     std::string props;
     State state=State::Local;
+    uint64_t host_instance=0,local_instance=0;
 };
+inline bool same_instance(const Binding& a,const Binding& b){
+    return a.host_instance==b.host_instance&&a.local_instance==b.local_instance;
+}
 // Locomotion observations are diagnostics and a conservative idle guard.
 // They do not execute an animation, script, or NPC behavior graph.
 inline bool resting(const Entity& e){
@@ -165,7 +174,7 @@ struct Result {
     std::vector<cst_native::Match> confirmed,script_visual,props_visual;
     std::set<unsigned> stationary,health_confirmed,name_confirmed,profile_confirmed,rest_confirmed;
     std::map<unsigned,StatePlan> states;
-    unsigned state_changed=0;
+    unsigned state_changed=0,activated=0,retired=0,rebound=0;
     const StatePlan* plan(unsigned id)const{const auto it=states.find(id);return it==states.end()?nullptr:&it->second;}
     unsigned pending=0,unmatched=0,excluded=0;
 };
@@ -174,11 +183,11 @@ class Confirmations {
     uint64_t revision=0;
     std::string map;
     Clock::time_point sampled{};
-    std::map<std::string,Binding> prior,prior_visual;
+    std::map<std::string,Binding> prior,prior_visual,active_;
     unsigned guest_only_=0,model_mismatch_=0,profile_mismatch_=0;
     BehaviorReport behavior_;
 public:
-    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();prior_visual.clear();guest_only_=model_mismatch_=profile_mismatch_=0;behavior_={};}
+    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();prior_visual.clear();active_.clear();guest_only_=model_mismatch_=profile_mismatch_=0;behavior_={};}
     const BehaviorReport& behavior()const{return behavior_;}
     unsigned guest_only()const{return guest_only_;}
     unsigned model_mismatch()const{return model_mismatch_;}
@@ -233,7 +242,7 @@ public:
             if(!key.empty()&&guests.unique(key)==&e&&!hosts.rows.count(key))++guest_only_;
         }
         behavior_={};
-        std::map<std::string,Binding> next,next_visual;
+        std::map<std::string,Binding> next,next_visual,next_active;
         for(const auto& item:remote){
             const auto& a=item.second;
             if(a.kind!="npc"&&a.kind!="mutant")continue;
@@ -248,27 +257,28 @@ public:
             }
             const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
                 a.detail.health,a.detail.display_name,a.detail.profile,
-                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props,observed_state(a)};
+                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props,observed_state(a),a.detail.instance,b->detail.instance};
             if(activity_eligible(*b,a)){
                 next_visual.emplace(key,binding);
                 const auto old_visual=prior_visual.find(key);
                 if(old_visual!=prior_visual.end()){
                     const auto& p=old_visual->second;
-                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&
+                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&same_instance(p,binding)&&
                        compatible_profile(p.profile,binding.profile)&&props_eligible(*b,a)&&
                        cst_npc_props::confirmed(p.props,binding.props))
                         result.props_visual.push_back({binding.host_id,binding.local_id});
-                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&
+                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&same_instance(p,binding)&&
                        compatible_profile(p.profile,binding.profile)&&
                        cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z)&&
                        cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase))
                         result.script_visual.push_back({binding.host_id,binding.local_id});
-                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&compatible_profile(p.profile,binding.profile)){
+                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&same_instance(p,binding)&&compatible_profile(p.profile,binding.profile)){
                         const bool clip=cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z)&&
                             cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase);
                         auto plan=state_plan(*b,a,true,false,clip,cst_npc_props::confirmed(p.props,binding.props));
                         if(!clip){plan.animation=false;plan.audio=false;}
                         result.states.emplace(binding.host_id,plan);
+                        if(plan.mode!=cst_ai_authority::Mode::Local)next_active.emplace(key,binding);
                         if(p.state!=binding.state)++result.state_changed;
                     }
                 }
@@ -276,7 +286,7 @@ public:
             if(!state_eligible(*b,a)){++result.excluded;continue;}
             next.emplace(key,binding);
             const auto old=prior.find(key);
-            if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive&&
+            if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive&&same_instance(old->second,binding)&&
                (a.kind!="npc"||compatible_profile(old->second.profile,binding.profile))){
                 result.confirmed.push_back({binding.host_id,binding.local_id});
                 const auto& p=old->second;
@@ -313,10 +323,39 @@ public:
                         result.stationary.count(binding.host_id)!=0,
                         result.rest_confirmed.count(binding.host_id)!=0,
                         cst_npc_props::confirmed(p.props,binding.props));
+                    if(result.states.at(binding.host_id).mode!=cst_ai_authority::Mode::Local)
+                        next_active.emplace(key,binding);
                     if(p.state!=binding.state)++result.state_changed;
                 }
             }else ++result.pending;
         }
+        // Absence is retirement of network authority, never evidence of death.
+        for(const auto& old:active_){
+            const auto n=next_active.find(old.first);
+            if(n==next_active.end()||!same_instance(old.second,n->second)||
+               old.second.host_id!=n->second.host_id||old.second.local_id!=n->second.local_id)
+                ++result.retired;
+        }
+        for(const auto& n:next_active){
+            const auto old=active_.find(n.first);
+            if(old==active_.end()||!same_instance(old->second,n.second)||
+               old->second.host_id!=n.second.host_id||old->second.local_id!=n.second.local_id)
+                ++result.activated;
+        }
+        // Count observed reuse even before a new binding is confirmed.
+        for(const auto& n:next){
+            const auto old=prior.find(n.first);
+            if(old!=prior.end()&&(!same_instance(old->second,n.second)||
+               old->second.host_id!=n.second.host_id||old->second.local_id!=n.second.local_id))
+                ++result.rebound;
+        }
+        for(const auto& n:next_visual){
+            const auto old=prior_visual.find(n.first);
+            if(old!=prior_visual.end()&&(!same_instance(old->second,n.second)||
+               old->second.host_id!=n.second.host_id||old->second.local_id!=n.second.local_id))
+                ++result.rebound;
+        }
+        active_=std::move(next_active);
         owner=h;map=scope;revision=rev;sampled=now;prior=std::move(next);prior_visual=std::move(next_visual);
         return result;
     }

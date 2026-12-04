@@ -43,6 +43,12 @@ int main(){
     assert(!c.find("marsh","stalker","stalker0007",now+std::chrono::seconds(4)).owner);
     c.update(2,1,"marsh",{{7,host}},now);assert(!find().owner);
     c.update(2,2,"marsh",{{7,host}},now);assert(find().owner);
+    g=find();
+    host.detail.instance=10;
+    c.update(2,3,"marsh",{{7,host}},now);
+    if(find().owner||c.current(g,now))return 1;
+    c.update(2,4,"marsh",{{7,host}},now);
+    if(!find().owner)return 1;
     g=find();c.clear();assert(!c.current(g,now)&&!find().owner);
     host.detail.story=1;sample(1);sample(2);assert(!find().owner);
     std::cout<<"PASS confirmed host spawn profiles, scope, duplicate identity, revision and expiry guards\n";

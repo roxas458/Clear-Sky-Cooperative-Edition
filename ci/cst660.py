@@ -1,4 +1,4 @@
-"""CST 0.76.1: Unified NPC State Machine.
+"""CST 0.76.2: Unified NPC Lifecycle.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2598,19 +2598,67 @@ edit(hook,'        auto audio_frame=[&](const cst_native::Match& match,bool scri
 edit(hook,'authority=host_route_rest','authority=host_state_machine states=%u changes=%u')
 edit(hook,'activity_applied,props_applied,audio_applied);',
     'activity_applied,props_applied,audio_applied,static_cast<unsigned>(confirmed.states.size()),confirmed.state_changed);')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.1"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.1",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.1",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.1] frame hook active:")
+# 0.76.2: native load incarnation, independent of persistent matching key.
+# Optional U field; zero/absent is legacy unknown.
+for folder in (Path("src"),Path("engine"),root):
+    detail=folder/"cst_npc_detail.hpp"
+    edit(detail,'    std::string audio={};','    std::string audio={};\n    uint64_t instance=0;')
+    edit(detail,'    cst_npc_audio::Sample audio;\n    if(!d.audio.empty()',
+        '    if(d.instance&&(!d.present||!d.extended))return false;\n    cst_npc_audio::Sample audio;\n    if(!d.audio.empty()')
+    edit(detail,'''            if(!field.empty()){
+                cst_npc_audio::Sample audio;
+                if(field!="S"||!(in>>d.audio)||!cst_npc_audio::decode(d.audio,audio))return false;
+            }''','''            if(field=="S"){
+                cst_npc_audio::Sample audio;
+                if(!(in>>d.audio)||!cst_npc_audio::decode(d.audio,audio))return false;
+                in>>std::ws;
+                if(!in.eof()){if(!(in>>field))return false;}else field.clear();
+            }
+            if(!field.empty()){
+                std::string serial;
+                if(field!="U"||!(in>>serial)||
+                    !cst_npc_audio::number(serial,(std::numeric_limits<uint64_t>::max)(),d.instance)||!d.instance)return false;
+            }''')
+    edit(detail,'a.audio==b.audio;','a.audio==b.audio&&a.instance==b.instance;')
+    edit(detail,'out<<" S "<<d.audio;','out<<" S "<<d.audio;\n    if(d.present&&d.extended&&d.instance)out<<" U "<<d.instance;')
+edit(root/"CustomMonster.h",'    bool cst_idle_parked=false;',
+    '    bool cst_idle_parked=false;\n    u64 cst_instance_=0;')
+edit(root/"CustomMonster.h",'    void cst_clear_leases();',
+    '    void cst_clear_leases();\n    u64 cst_instance() const{return cst_instance_;}')
+edit(root/"CustomMonster.cpp",'void CCustomMonster::reinit()\n{\n    cst_clear_leases();',
+    'void CCustomMonster::reinit()\n{\n    cst_instance_=cst_ai_authority::next_instance();\n    cst_clear_leases();')
+edit(root/"CustomMonster.cpp",'bool CCustomMonster::net_Spawn(CSE_Abstract* DC)\n{',
+    'bool CCustomMonster::net_Spawn(CSE_Abstract* DC)\n{\n    cst_instance_=cst_ai_authority::next_instance();')
+edit(root/"CustomMonster.cpp",'void CCustomMonster::net_Destroy()\n{\n    cst_clear_leases();',
+    'void CCustomMonster::net_Destroy()\n{\n    cst_instance_=0;\n    cst_clear_leases();')
+edit(hook,'                        d.props=stalker->cst_props_observe();',
+    '                        d.instance=stalker->cst_instance();\n                        d.props=stalker->cst_props_observe();')
+# Revalidate instance at each native application, not only at matching time.
+edit(hook,'const auto authority=plan?plan->mode:cst_ai_authority::Mode::Local;',
+    'const auto authority=plan&&cst_npc_binding::current_instance(*plan,here,host)?plan->mode:cst_ai_authority::Mode::Local;')
+edit(hook,'            if(!cst_npc_binding::presentation_eligible(local,remote,scripted))return;',
+    '            if(!cst_npc_binding::current_instance(*plan,local,remote)||!cst_npc_binding::presentation_eligible(local,remote,scripted))return;')
+edit(hook,'            if(!cst_npc_binding::props_eligible(local,remote))continue;',
+    '            if(!cst_npc_binding::current_instance(*plan,local,remote)||!cst_npc_binding::props_eligible(local,remote))continue;')
+edit(hook,'            if(!cst_npc_binding::activity_eligible(local,remote))continue;',
+    '            if(!cst_npc_binding::current_instance(*plan,local,remote)||!cst_npc_binding::activity_eligible(local,remote))continue;')
+edit(hook,'authority=host_state_machine states=%u changes=%u',
+    'authority=host_state_machine states=%u changes=%u activated=%u retired=%u rebound=%u')
+edit(hook,'static_cast<unsigned>(confirmed.states.size()),confirmed.state_changed);',
+    'static_cast<unsigned>(confirmed.states.size()),confirmed.state_changed,confirmed.activated,confirmed.retired,confirmed.rebound);')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.2"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.2",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.2",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.2] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.1")
+    edit(path,"0.65.5","0.76.2")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.1_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.1 - Unified NPC State Machine",1)+"""
+new=old.with_name("CST_0.76.2_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.2 - Unified NPC Lifecycle",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2678,7 +2726,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.1",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.2",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2712,6 +2760,10 @@ copyfile("ci/NATIVE_NPC_ATTACHMENTS_0753.md","ci-runtime/NATIVE_NPC_ATTACHMENTS_
 copyfile("ci/NATIVE_NPC_AUDIO_0754.md","ci-runtime/NATIVE_NPC_AUDIO_0754.md")
 copyfile("ci/UNIFIED_NPC_AUTHORITY_0760.md","ci-runtime/UNIFIED_NPC_AUTHORITY_0760.md")
 copyfile("ci/UNIFIED_NPC_STATE_MACHINE_0761.md","ci-runtime/UNIFIED_NPC_STATE_MACHINE_0761.md")
+copyfile("ci/UNIFIED_NPC_LIFECYCLE_0762.md","ci-runtime/UNIFIED_NPC_LIFECYCLE_0762.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.2: native loaded instance serial, identity re-confirmation on reuse, spawn-profile confirmation and lifecycle diagnostics. Absence never authorizes spawn or deletion. See UNIFIED_NPC_LIFECYCLE_0762.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.76.1: per-NPC semantic state plan, common route/rest and presentation gates, observed state transitions and snapshot diagnostics. See UNIFIED_NPC_STATE_MACHINE_0761.md.\n")
@@ -2742,4 +2794,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.1 Unified NPC State Machine overlay applied")
+print("CST 0.76.2 Unified NPC Lifecycle overlay applied")

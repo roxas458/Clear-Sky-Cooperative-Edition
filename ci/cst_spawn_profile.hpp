@@ -20,7 +20,7 @@ inline bool eligible(const Entity& e,const std::string& scope){
         !d.display_name.empty()&&cst_detail::display_name_ok(d.display_name);
 }
 inline bool agrees(const Entity& a,const Entity& b){
-    return a.id==b.id&&a.level==b.level&&a.kind==b.kind&&a.group==b.group&&
+    return a.id==b.id&&a.detail.instance==b.detail.instance&&a.level==b.level&&a.kind==b.kind&&a.group==b.group&&
         cst_detail::same_identity(a.detail,b.detail)&&a.detail.model==b.detail.model&&
         a.detail.squad==b.detail.squad&&a.detail.subgroup==b.detail.subgroup&&
         a.detail.display_name==b.detail.display_name&&

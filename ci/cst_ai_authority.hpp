@@ -7,6 +7,9 @@ namespace cst_ai_authority {
 // processing a fresh accepted snapshot. No engine pointers cross threads.
 // Zero is reserved for historical, time-limited local lab leases.
 inline std::atomic<uint64_t> generation{1};
+// Process-local instance serial, never a persistent save ID or a cross-peer ID.
+inline std::atomic<uint64_t> instance_sequence{0};
+inline uint64_t next_instance(){return instance_sequence.fetch_add(1,std::memory_order_relaxed)+1;}
 // Leases are renewed only by freshly accepted host observations. A new
 // snapshot still revokes every prior grant; the longer bound tolerates
 // scheduling delay without retaining ownership through disconnects.
