@@ -35,6 +35,7 @@ class CstRemotePlayerObject final : public CGameObject {
     cst_native_player::Identity peer_identity_;
     cst_native_player::MotionFilter motion_filter_;
     unsigned previous_motion_=~0u;
+    cst_equipment::Grounding previous_grounding_=cst_equipment::Grounding::unknown;
     Fbox fallback_box_{};
     CCF_Shape* body_query_=nullptr;
     unsigned body_stance_=~0u;
@@ -203,24 +204,39 @@ public:
     }
     template<class Pose>
     bool apply_pose(const Pose& p){
+        cst_equipment::Presentation observed;
+        if(!cst_equipment::parse_presentation(p.appearance,observed))return false;
+        const auto grounding=observed.actor.grounding;
         if(!initialized_||getDestroy()||!Visual()||!matches_peer({p.id,p.binding,p.incarnation})||
-           !motion_filter_.update({p.x,p.y,p.z,p.yaw}))return false;
+           !motion_filter_.update({p.x,p.y,p.z,p.yaw},cst_native_player::MotionFilter::Clock::now(),
+               cst_equipment::surface_height(grounding)))return false;
         auto* anim=Visual()->dcast_PKinematicsAnimated();
         if(!anim)return false;
-        if(previous_motion_!=p.motion){
+        if(previous_motion_!=p.motion||previous_grounding_!=grounding){
             auto play=[&](const char* name){
                 const auto cycle=anim->ID_Cycle_Safe(name);
                 return cycle.valid()&&anim->PlayCycle(cycle,previous_motion_!=~0u?TRUE:FALSE);
             };
             const char* legs=p.motion==1?"norm_walk_fwd_0":
                 (p.motion==2||p.motion==3)?"norm_run_fwd_0":p.motion==4?"cr_idle_0":"norm_idle_0";
+            const char* phase=nullptr;
+            using G=cst_equipment::Grounding;
+            switch(grounding){
+                case G::jump:phase="norm_jump_begin";break;
+                case G::fall:case G::air:phase="norm_jump_idle";break;
+                case G::landing:phase="norm_jump_end";break;
+                case G::climb:phase=p.motion?"cl_run_fwd_0":"cl_idle_1";break;
+                default:break;
+            }
             if(previous_motion_==~0u||((previous_motion_==4)!=(p.motion==4))){
                 if(!play(p.motion==4?"cr_torso_0_idle_0":"norm_torso_0_idle_0"))
                     play("norm_torso_0_aim_0");
             }
             if(previous_motion_==~0u)play("head_idle_0");
-            if(!play(legs)&&!play("norm_idle_0"))return false;
-            previous_motion_=p.motion;
+            // NPC meshes may lack actor-specific cycles. Check locally and
+            // keep locomotion fallback rather than destroying the peer.
+            if(!(phase&&play(phase))&&!play(legs)&&!play("norm_idle_0"))return false;
+            previous_motion_=p.motion;previous_grounding_=grounding;
         }
         anim->UpdateTracks();
         if(auto* bones=Visual()->dcast_PKinematics()){
@@ -231,9 +247,7 @@ public:
         const auto& pose=motion_filter_.current();
         XFORM().rotateY(pose.yaw);Position().set(pose.x,pose.y,pose.z);
         update_body(p.motion);
-        cst_equipment::Presentation observed;
-        actor_state_={};
-        if(cst_equipment::parse_presentation(p.appearance,observed))actor_state_=observed.actor;
+        actor_state_=observed.actor;
         update_attachment(p.appearance);
         // A prepared object is not yet a registered world participant.
         // Publication occurs only after successful object-list adoption.
