@@ -5,10 +5,10 @@
 namespace {
 cst_shared_start::FirstSave first_save;
 bool cst_fresh_host(){
-    return ClearSkyMode&&g_pGameLevel&&
-        cst_runtime::read_env("CST_BOOT_NEW")=="1"&&
-        cst_runtime::read_env("CST_RUNTIME_PROFILE")=="lan_host"&&
-        cst_runtime::controller().phase()==cst_runtime::Phase::Started;
+    return ClearSkyMode&&g_pGameLevel&&cst_shared_start::first_checkpoint_host(
+        cst_runtime::read_env("CST_RUNTIME_PROFILE"),
+        cst_runtime::read_env("CST_BOOT_PLAN"),
+        cst_runtime::controller().phase()==cst_runtime::Phase::Started);
 }
 }
 #endif
