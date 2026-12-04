@@ -46,6 +46,11 @@ if "--generated" in sys.argv:
     population_hook=(root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8")
     assert "population_history.update(local,snapshot,now)" in population_hook
     assert "population_history.clear()" in population_hook
+    assert "cst_ai_authority::SessionAuthority unified_authority;" in population_hook
+    assert "unified_authority.accept(replica.owner,replica.revision,map)" in population_hook
+    assert "unified_authority.allows_offline(snapshot.owner,snapshot.census.scope,now)" in population_hook
+    assert "mailbox.configure(role,map,unified_offline,snapshot,unified_offline&&entity_replication)" in population_hook
+    assert "if(unified_authority.clear())cst_zone::mailbox.reset();" in population_hook
     entity_policy=(root / "upstream/src/xrGame/cst_entity_replication.hpp").read_text(encoding="utf-8")
     entity_engine=(root / "upstream/src/xrGame/cst_entity_engine.inc").read_text(encoding="utf-8")
     assert "out.retire_humans.insert(key)" in entity_policy

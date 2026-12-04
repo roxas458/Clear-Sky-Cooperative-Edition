@@ -38,5 +38,32 @@ int main(){
        planner_owned(false,true,true)||planner_owned(true,false,false)){
         std::cerr<<"FAIL unified NPC ownership policy\n";return 1;
     }
+    // Offline authority is scoped to fresh accepted native observations.
+    // Repeated/older revisions never extend its lifetime.
+    SessionAuthority authority;
+    using A=SessionAuthority::Acceptance;
+    const auto at=SessionAuthority::Clock::now();
+    const auto ms=[](int n){return std::chrono::milliseconds(n);};
+    if(authority.allows_offline(1,"marsh",at)||
+       authority.accept(0,1,"marsh",at)!=A::Rejected||
+       authority.accept(1,0,"marsh",at)!=A::Rejected||
+       authority.accept(1,1,"-",at)!=A::Rejected||
+       authority.accept(1,1,"marsh",at)!=A::Changed||
+       !authority.allows_offline(1,"marsh",at)||
+       authority.allows_offline(2,"marsh",at)||
+       authority.allows_offline(1,"cordon",at)||
+       authority.accept(1,1,"marsh",at+ms(2000))!=A::Rejected||
+       authority.allows_offline(1,"marsh",at+ms(2501))||
+       authority.accept(1,2,"marsh",at+ms(2600))!=A::Changed||
+       authority.accept(1,3,"marsh",at+ms(2700))!=A::Continued||
+       authority.accept(1,2,"marsh",at+ms(2800))!=A::Rejected||
+       authority.accept(2,1,"marsh",at+ms(2900))!=A::Changed||
+       authority.allows_offline(1,"marsh",at+ms(2900))||
+       authority.accept(2,1,"cordon",at+ms(3000))!=A::Changed||
+       authority.allows_offline(2,"marsh",at+ms(3000))||
+       !authority.clear()||authority.clear()||
+       authority.allows_offline(2,"cordon",at+ms(3000))){
+        std::cerr<<"FAIL shared live/offline session authority\n";return 1;
+    }
     std::cout<<"PASS revocable AI grants, continuous navigation and settled position\n";
 }

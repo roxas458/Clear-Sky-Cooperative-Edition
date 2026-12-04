@@ -2,6 +2,8 @@
 #include <atomic>
 #include <cstdint>
 #include <cmath>
+#include <chrono>
+#include <string>
 namespace cst_ai_authority {
 // The network frame invalidates previous native-menu grants before
 // processing a fresh accepted snapshot. No engine pointers cross threads.
@@ -15,6 +17,40 @@ inline uint64_t next_instance(){return instance_sequence.fetch_add(1,std::memory
 // scheduling delay without retaining ownership through disconnects.
 inline constexpr uint32_t route_lease_ms=2500;
 inline constexpr uint32_t hold_lease_ms=2000;
+// Main-thread authority shared by native NPC frames and the offline census
+// producer. The two streams have independent revisions; never compare them.
+// The scheduler receives only already-gated mailbox requests.
+class SessionAuthority {
+public:
+    using Clock=std::chrono::steady_clock;
+    enum class Acceptance { Rejected, Continued, Changed };
+private:
+    unsigned owner_=0;
+    uint64_t revision_=0;
+    std::string scope_;
+    Clock::time_point at_{};
+public:
+    bool clear(){
+        const bool had=owner_!=0;
+        owner_=0;revision_=0;scope_.clear();at_={};return had;
+    }
+    bool fresh(Clock::time_point now)const{
+        return owner_&&now>=at_&&now-at_<=std::chrono::milliseconds(route_lease_ms);
+    }
+    Acceptance accept(unsigned owner,uint64_t revision,const std::string& scope,
+                      Clock::time_point now=Clock::now()){
+        if(!owner||!revision||scope.empty()||scope=="-")return Acceptance::Rejected;
+        const bool same=owner_==owner&&scope_==scope;
+        if(same&&revision<=revision_)return Acceptance::Rejected;
+        const bool changed=!same||!fresh(now);
+        owner_=owner;revision_=revision;scope_=scope;at_=now;
+        return changed?Acceptance::Changed:Acceptance::Continued;
+    }
+    bool allows_offline(unsigned owner,const std::string& scope,
+                        Clock::time_point now=Clock::now())const{
+        return owner&&owner==owner_&&scope==scope_&&fresh(now);
+    }
+};
 // A goal remains meaningful even when the guest has reached it: dropping
 // the route at the deadband restores the competing local AI destination.
 inline bool route_candidate(float dx,float dy,float dz){

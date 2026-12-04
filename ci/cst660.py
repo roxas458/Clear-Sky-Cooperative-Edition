@@ -227,9 +227,17 @@ copyfile("ci/cst_spawn_profile_native.inc",root.parent/"xrServerEntities/cst_spa
 copyfile("ci/cst_spawn_profile_switch.inc",root/"cst_spawn_profile_switch.inc")
 edit(hook,'#include "cst_npc_binding.hpp"','#include "cst_npc_binding.hpp"\n#include "cst_spawn_profile.hpp"')
 edit(hook,'cst_ai_authority::revoke();npc_bindings.clear();',
-    'cst_spawn_profile::catalogue.clear();cst_ai_authority::revoke();npc_bindings.clear();',3)
+    'if(unified_authority.clear())cst_zone::mailbox.reset();cst_spawn_profile::catalogue.clear();cst_ai_authority::revoke();npc_bindings.clear();',3)
 edit(hook,'        if(!native_gate.accept(replica.owner,replica.revision,map))return;',
     '''        if(!native_gate.accept(replica.owner,replica.revision,map))return;
+        const auto admission=unified_authority.accept(replica.owner,replica.revision,map);
+        if(admission==cst_ai_authority::SessionAuthority::Acceptance::Rejected)return;
+        if(admission==cst_ai_authority::SessionAuthority::Acceptance::Changed){
+            npc_bindings.clear();cst_spawn_profile::catalogue.clear();
+            cst_zone::mailbox.reset();reset_population();
+            Msg("[CST A-Life authority] owner=%u map=%s live_revision=%llu",
+                replica.owner,map,static_cast<unsigned long long>(replica.revision));
+        }
         if(entity_replication&&cst_runtime::controller().managed()&&cst_profile_verified())
             cst_spawn_profile::catalogue.update(replica.owner,replica.revision,map,replica.records);
         else cst_spawn_profile::catalogue.clear();''')
@@ -3217,6 +3225,16 @@ edit(entity_engine,'        manager.release(o,true);owned.erase(it);tracker.mark
     '''        Msg("[CST entity lifecycle] withdrawing owned offline replica name=%s native=%u",
             it->second.name.c_str(),unsigned(it->second.id));
         manager.release(o,true);owned.erase(it);tracker.mark_withdrawn(key);return 1;''')
+# Unified A-Life Authority: live NPC and offline scheduler operations
+# must belong to the same currently verified host and loaded level.
+edit(hook,'    cst_native::Gate native_gate;',
+    '    cst_ai_authority::SessionAuthority unified_authority;\n    cst_native::Gate native_gate;')
+edit(hook,'cst_zone::mailbox.configure(role,map,role==1&&zone_reconcile,snapshot,role==1&&zone_reconcile&&native_npc&&entity_replication);',
+    '''const bool unified_offline=role==1&&native_npc&&zone_reconcile&&
+            cst_runtime::controller().managed()&&cst_profile_verified()&&
+            unified_authority.allows_offline(snapshot.owner,snapshot.census.scope,now)&&
+            snapshot.census.scope==map;
+        cst_zone::mailbox.configure(role,map,unified_offline,snapshot,unified_offline&&entity_replication);''')
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
