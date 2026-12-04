@@ -85,11 +85,19 @@ try:
         assert viewer("NETREAD WORLD")==fresh
         patch=delta("NETREAD WORLD")
         assert patch.startswith("NETDELTA "),patch[:80]
-        _,generation,base,prefix,suffix,size,middle=patch.split(" ",6)
+        _,generation,base,prefix,suffix,size,base_hash,next_hash,middle=patch.split(" ",8)
+        assert middle.endswith("#")
+        middle=middle[:-1]
         assert int(generation)==1 and int(base)==len(original)
         prefix,suffix,size=map(int,(prefix,suffix,size))
         reconstructed=original[:prefix]+middle+(original[-suffix:] if suffix else "")
         assert reconstructed==fresh and len(reconstructed)==size
+        def fingerprint(value):
+            h=14695981039346656037
+            for b in value.encode():
+                h=((h^b)*1099511628211)&((1<<64)-1)
+            return h
+        assert int(base_hash)==fingerprint(original) and int(next_hash)==fingerprint(fresh)
         assert delta("NETCAPS")=="NETCAPS 1"
         assert delta("NETREAD WORLD")==fresh
         wait(lambda:snapshot()==fresh)
