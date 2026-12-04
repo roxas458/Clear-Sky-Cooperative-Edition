@@ -74,5 +74,15 @@ int main(){
     assert(territories.territory_info()=="ERR territory_unavailable");
     territories.ingest(2,"cordon",12,34,true,{npc},t);
     assert(territories.territory_history(1,0,32)=="ERR territory_revision");
-    std::cout<<"PASS shared squads, confirmed territory affiliation, stale queries and authority changes\n";
+    // Native faction IDs must not be conflated with engine team numbers.
+    Stream factions("A",8,5);npc.native_community=4;npc.native_task=2;npc.team=1;npc.site="base";
+    twin=npc;twin.key="npc:stalker:two";twin.name="two";twin.native_community=5;twin.native_task=1;
+    factions.ingest(1,"marsh",12,34,true,{npc,twin},t);
+    assert(factions.faction_page(1,1,0,32)=="FACTIONPAGE 1 1 1 complete 0 0 2 2 | marsh base 4 1 0 0 1 | marsh base 5 1 0 1 0");
+    twin.native_community=-1;twin.native_task=0;
+    factions.ingest(1,"marsh",12,34,true,{npc,twin},t);
+    assert(factions.faction_page(1,2,0,32)=="FACTIONPAGE 1 1 2 sampled 1 0 1 1 | marsh base 4 1 0 0 1");
+    assert(factions.faction_page(1,1,0,32)=="ERR faction_revision");
+    factions.suspend();assert(factions.faction_page(1,2,0,32)=="ERR faction_unavailable");
+    std::cout<<"PASS shared squads, native faction and task observations, stale queries and authority changes\n";
 }
