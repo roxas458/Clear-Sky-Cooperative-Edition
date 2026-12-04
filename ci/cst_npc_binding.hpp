@@ -51,7 +51,7 @@ inline std::string base_key(const Entity& e){
 // An ordinary engine object name must not alias another section or kind
 // in the same scope. The name shown to the player is deliberately excluded.
 inline std::string native_name_key(const Entity& e){
-    if(!e.detail.present||e.detail.story||e.detail.name=="-")return {};
+    if(!e.detail.present||e.detail.name=="-")return {};
     return e.level+"|"+e.detail.name;
 }
 struct Binding {
@@ -60,6 +60,22 @@ struct Binding {
     float x=0,y=0,z=0,health=0;
     std::string display_name={};
     cst_detail::Profile profile={};
+    bool locomotion=false;
+    unsigned stance=0,gait=0;
+};
+// Locomotion observations are diagnostics and a conservative idle guard.
+// They do not execute an animation, script, or NPC behavior graph.
+inline bool resting(const Entity& e){
+    return e.alive&&std::isfinite(e.detail.speed)&&e.detail.speed<.1f&&
+        (!e.detail.locomotion||e.detail.gait==1);
+}
+struct BehaviorReport {
+    unsigned compared=0,stance_diff=0,gait_diff=0,rest_diff=0,unknown=0;
+    std::string text()const{
+        return " | NPC locomotion "+std::to_string(compared)+" compared / "+
+            std::to_string(unknown)+" unknown | stance diff "+std::to_string(stance_diff)+
+            " gait diff "+std::to_string(gait_diff)+" rest diff "+std::to_string(rest_diff);
+    }
 };
 struct Result {
     std::vector<cst_native::Match> confirmed;
@@ -73,8 +89,10 @@ class Confirmations {
     Clock::time_point sampled{};
     std::map<std::string,Binding> prior;
     unsigned guest_only_=0,model_mismatch_=0,profile_mismatch_=0;
+    BehaviorReport behavior_;
 public:
-    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();guest_only_=model_mismatch_=profile_mismatch_=0;}
+    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();guest_only_=model_mismatch_=profile_mismatch_=0;behavior_={};}
+    const BehaviorReport& behavior()const{return behavior_;}
     unsigned guest_only()const{return guest_only_;}
     unsigned model_mismatch()const{return model_mismatch_;}
     unsigned profile_mismatch()const{return profile_mismatch_;}
@@ -127,6 +145,7 @@ public:
             const auto key=cst_native::identity_key(e,false);
             if(!key.empty()&&guests.unique(key)==&e&&!hosts.rows.count(key))++guest_only_;
         }
+        behavior_={};
         std::map<std::string,Binding> next;
         for(const auto& item:remote){
             const auto& a=item.second;
@@ -141,7 +160,9 @@ public:
                 ++result.unmatched;continue;
             }
             if(!state_eligible(*b,a)){++result.excluded;continue;}
-            const Binding binding{item.first,b->id,a.alive,a.alive&&a.detail.speed<.1f,a.x,a.y,a.z,a.detail.health,a.detail.display_name,a.detail.profile};
+            const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
+                a.detail.health,a.detail.display_name,a.detail.profile,
+                a.detail.locomotion,a.detail.stance,a.detail.gait};
             next.emplace(key,binding);
             const auto old=prior.find(key);
             if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive&&
@@ -156,7 +177,19 @@ public:
                     result.profile_confirmed.insert(binding.host_id);
                 if(binding.host_alive&&std::abs(p.health-binding.health)<=.025f)
                     result.health_confirmed.insert(binding.host_id);
-                if(p.stationary&&binding.stationary&&cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z))
+                if(a.kind=="npc"&&a.alive){
+                    if(a.detail.locomotion&&b->detail.locomotion&&
+                       a.detail.stance&&b->detail.stance&&a.detail.gait&&b->detail.gait){
+                        ++behavior_.compared;
+                        if(a.detail.stance!=b->detail.stance)++behavior_.stance_diff;
+                        if(a.detail.gait!=b->detail.gait)++behavior_.gait_diff;
+                        if(resting(a)!=resting(*b))++behavior_.rest_diff;
+                    }else ++behavior_.unknown;
+                }
+                const bool stable_pose=p.locomotion==binding.locomotion&&
+                    (!binding.locomotion||(p.stance==binding.stance&&p.gait==binding.gait));
+                if(p.stationary&&binding.stationary&&stable_pose&&
+                   cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z))
                     result.stationary.insert(binding.host_id);
             }else ++result.pending;
         }
