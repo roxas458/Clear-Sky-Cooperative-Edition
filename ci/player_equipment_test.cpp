@@ -20,5 +20,15 @@ int main(){
     assert(mesh_key("actors/unknown\n").empty());
     assert(mesh_key("actors/").empty());
     assert(mesh_key("").empty());
-    std::cout<<"PASS bounded appearance slots, normalization and fallback\n";
+    Catalog catalog;
+    assert(catalog.add(models[0])&&catalog.add(models[1]));
+    assert(!catalog.add("C:/invalid"));
+    const std::string extra="actors\\stalker_extra\\test_model";
+    assert(catalog.add(extra+".ogf"));
+    assert(valid_wire(extra)&&catalog.resolve(extra,models[0])==extra+".ogf");
+    assert(!valid_wire(extra+".ogf")&&!valid_wire("actors/test"));
+    assert(!valid_wire("actors\\\\test"));
+    assert(catalog.resolve("actors\\unknown",models[0])==models[0]);
+    assert(catalog.resolve("-",models[0])==models[0]);
+    std::cout<<"PASS appearance catalogue, wire keys, slots and fallback\n";
 }
