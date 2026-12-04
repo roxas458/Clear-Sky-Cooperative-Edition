@@ -1624,6 +1624,58 @@ edit(bridge,'''            if(!personal_scan.empty()&&(!net_negotiated||
             }
             if(!personal_scan.empty()&&(!net_negotiated||
                     inventory_pacer.due(personal_scan,Clock::now()))){''')
+# Native Architecture Refinement source milestone. Maintain the existing
+# distribution version until source generation and packaging can be checked.
+edit(hook,'    std::map<unsigned,std::chrono::steady_clock::time_point> native_retry;',
+    '''    cst_native_player::RetryBook native_retry;
+    const CLevel* native_scope_level=nullptr;
+    const xrServer* native_scope_server=nullptr;''')
+edit(hook,'native_players.clear();retire_native_players();native_retry.clear();',
+    '''native_players.clear();retire_native_players();native_retry.clear();
+        cst_native_player::recognition.clear();
+        native_scope_level=nullptr;native_scope_server=nullptr;''')
+edit(hook,'''        auto& next=native_retry[p.id];
+        if(now<next)return false;
+        next=now+std::chrono::seconds(1);''',
+    '        if(!native_retry.allow(key,now))return false;')
+edit(hook,'''        if(native_mode){
+            for(int i=0;i<count;++i)desired.push_back({peers[i].id,peers[i].binding,peers[i].incarnation});''',
+    '''        if(native_mode){
+            if(native_scope_level!=&level||native_scope_server!=level.Server){
+                reset_native_players();
+                native_scope_level=&level;native_scope_server=level.Server;
+            }
+            for(int i=0;i<count;++i)desired.push_back({peers[i].id,peers[i].binding,peers[i].incarnation});''')
+edit(hook,'''            for(auto it=native_retry.begin();it!=native_retry.end();){
+                const bool present=std::any_of(desired.begin(),desired.end(),[&](const auto& p){return p.connection==it->first;});
+                if(!present)it=native_retry.erase(it);else ++it;
+            }''',
+    '            if(!count)desired.clear();\n            native_retry.prune(desired);')
+# Apply the existing local movement constraint to native bodies even when
+# a fallback visual could not be allocated. No change to native physics.
+edit(hook,'        bool obstacle=false;Fvector obstacle_feet;float earliest=1.f;',
+    '''        bool obstacle=false;Fvector obstacle_feet;float earliest=1.f;
+        if(g_pGameLevel){
+            for(const auto& item:native_players.entries()){
+                const auto& entry=item.second;const auto& handle=entry.handle;
+                if(handle.id==cst_native_player::no_object)continue;
+                auto* native=cst_native_factory::find(Level(),static_cast<u16>(handle.id),handle.instance,handle.ticket);
+                Fvector feet;unsigned motion;float t=1.f;
+                if(!native||!native->matches_peer(entry.peer)||!native->body_pose(feet,motion))continue;
+                if(cst_presence::clip(presence_vec(from),presence_vec(to),presence_vec(feet),h,motion,.62f,t)&&t<earliest){
+                    earliest=t;obstacle=true;obstacle_feet=feet;
+                }
+            }
+        }''')
+edit(hook,'''            Fvector feet;feet.set(p.x,p.y,p.z);unsigned motion=p.motion;
+            if(item.second->native_render){
+                auto* native=native_body_for(p);
+                if(native)native->body_pose(feet,motion);
+            }''',
+    '''            // A native body is already considered above. Never count
+            // the suppressed visual's stale pose as another participant.
+            if(item.second->native_render||native_body_for(p))continue;
+            Fvector feet;feet.set(p.x,p.y,p.z);unsigned motion=p.motion;''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
