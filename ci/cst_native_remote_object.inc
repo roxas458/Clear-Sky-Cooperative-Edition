@@ -1,4 +1,5 @@
 // Included in the Windows xrGame frame integration after engine headers.
+#include "cst_player_equipment.hpp"
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
 // Resolve the attachment only from the receiving game's local LTX data.
@@ -95,8 +96,9 @@ public:
         reservation_level_=&level;reservation_server_=level.Server;
         reservation_id_=id;reservation_ticket_=ticket;
     }
-    bool owns_reservation(const CLevel& level)const{
-        return reservation_ticket_&&reservation_level_==&level&&level.Server==reservation_server_&&
+    u64 reservation_ticket()const{return reservation_ticket_;}
+    bool owns_reservation(const CLevel& level,u64 expected)const{
+        return expected&&reservation_ticket_==expected&&reservation_level_==&level&&level.Server==reservation_server_&&
             reservation_server_->CstOwnsPeerId(reservation_id_,reservation_ticket_);
     }
     bool net_Relevant() override {return false;}
@@ -248,16 +250,16 @@ CstRemotePlayerObject* create(CLevel& level,const char* name,
     object->own_reservation(level,id,ticket);
     return object;
 }
-inline CstRemotePlayerObject* find(CLevel& level,u16 id,std::uintptr_t instance){
+inline CstRemotePlayerObject* find(CLevel& level,u16 id,std::uintptr_t instance,u64 ticket){
     if(id==u16(-1)||!instance||!level.Server)return nullptr;
     auto* found=level.Objects.net_Find(id);
     if(!found||reinterpret_cast<std::uintptr_t>(found)!=instance||
        found==level.CurrentControlEntity()||level.Server->ID_to_entity(id))return nullptr;
     auto* object=dynamic_cast<CstRemotePlayerObject*>(found);
-    return object&&object->owns_reservation(level)?object:nullptr;
+    return object&&object->owns_reservation(level,ticket)?object:nullptr;
 }
-inline bool retire(CLevel& level,u16 id,std::uintptr_t instance){
-    auto* object=find(level,id,instance);
+inline bool retire(CLevel& level,u16 id,std::uintptr_t instance,u64 ticket){
+    auto* object=find(level,id,instance,ticket);
     if(!object)return false;
     object->setVisible(false);
     if(!object->getDestroy())object->setDestroy(true);
