@@ -1,0 +1,33 @@
+// Included from UITalkWnd.cpp, using the same native translation service.
+// Main game/UI thread only. No dialog graph, script, or sound is executed.
+#include "cst_dialogue.hpp"
+namespace {
+cst_dialogue::Capture cst_talk_capture;
+}
+void cst_talk_begin(unsigned npc){
+    cst_talk_capture.close();
+    if(ClearSkyMode&&g_pGameLevel&&Actor()&&Actor()->IsTalking())
+        cst_talk_capture.begin(Level().name().c_str(),npc);
+}
+void cst_talk_line(unsigned speaker,const char* dialog,const char* text){
+    if(dialog&&text)cst_talk_capture.line(speaker,dialog,text);
+}
+void cst_talk_choice(const char* dialog,const char* choice){
+    if(dialog&&choice)cst_talk_capture.choose(dialog,choice);
+}
+void cst_talk_close(){cst_talk_capture.close();}
+cst_dialogue::Sample cst_talk_sample(){
+    if(!g_pGameLevel||!Actor()||!Actor()->IsTalking()||
+        (cst_talk_capture.sample().active&&cst_talk_capture.sample().map!=Level().name().c_str()))
+        cst_talk_close();
+    return cst_talk_capture.sample();
+}
+void cst_talk_display(const cst_dialogue::Sample& s){
+    if(!s.active)return;
+    if(s.speaker&&s.phrase!="-"){
+        const auto text=StringTable().translate(s.phrase.c_str());
+        Msg("[CST dialogue] %s: %s",s.speaker==1?"Host":"NPC",text.c_str());
+    }
+    if(s.choice!="-")
+        Msg("[CST dialogue] Host selected %s / %s",s.choice_dialog.c_str(),s.choice.c_str());
+}
