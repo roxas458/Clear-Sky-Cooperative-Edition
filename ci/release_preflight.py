@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.74.1",
-        "src/server.cpp": "Clear Sky Together 0.74.1",
-        "src/cst_gui.cpp": "0.74.1",
-        "src/cst_launcher.cpp": "0.74.1",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.1] frame hook active:",
-        "ci-runtime/CST_0.74.1_README.txt": "0.74.1",
+        "CMakeLists.txt": "VERSION 0.74.2",
+        "src/server.cpp": "Clear Sky Together 0.74.2",
+        "src/cst_gui.cpp": "0.74.2",
+        "src/cst_launcher.cpp": "0.74.2",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.2] frame hook active:",
+        "ci-runtime/CST_0.74.2_README.txt": "0.74.2",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -44,6 +44,14 @@ if "--generated" in sys.argv:
     assert "npc_bindings.update(" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing NPC binding gate"
     assert "cst_npc_binding::state_eligible(here,host)" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing world convergence policy"
     assert "cst_ai_authority::revoke()" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing AI grant revocation"
+    movement_hook = (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8")
+    follow = (root / "upstream/src/xrGame/cst_npc_follow.inc").read_text(encoding="utf-8")
+    assert 'if(native_npc&&host.kind=="npc")continue;' in movement_hook
+    assert "cst_npc_binding::managed_route(here,host)" in movement_hook
+    assert "npc->cst_host_idle(true,true)" in movement_hook
+    assert "human_routes=%u parked=%u deferred=%u" in movement_hook
+    assert "cst_ai_authority::route_lease_ms" in follow
+    assert "destination_changed(level_dest_vertex_id(),vertex)" in follow
     assert 'op=="COMBATINFO"' in server and 'op=="COMBATRECENT"' in server and "cst_combat_journal.observe(" in server, "Missing host state journal"
     assert "cst_entity_update(manager,registry,request,census,rows)" in (root / "upstream/src/xrGame/cst_zone_engine.hpp").read_text(encoding="utf-8"), "Missing native entity integration"
     assert 'op=="ACTORLIFE"' in server and "world.actor_registry.hide(id)" in server, "Missing actor lifecycle"
@@ -54,7 +62,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.74.1"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.74.2"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
