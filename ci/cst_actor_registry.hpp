@@ -7,6 +7,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include "cst_native_inventory.hpp"
 namespace cst_actor_registry {
 using Clock=std::chrono::steady_clock;
 constexpr unsigned limit=4, invalid_native_id=65535;
@@ -39,6 +40,7 @@ inline Life life_of(const Actor& a,Clock::time_point now){
 class Registry {
     std::map<unsigned,Actor> actors;
     uint64_t next=1;
+    cst_native_inventory::Store inventory_;
 public:
     bool observe(unsigned connection,unsigned participant,unsigned native,uint64_t incarnation,
         const std::string& map,unsigned alive,Clock::time_point now=Clock::now()){
@@ -59,15 +61,33 @@ public:
             it->second.participant==participant&&it->second.alive==alive;
         if(!same&&next>max_incarnation)return false;
         const auto binding=same?it->second.binding:next++;
+        if(!same)inventory_.remove(connection);
         actors[connection]={connection,participant,native,incarnation,binding,map,alive,now,true};
         return true;
     }
     // Unloading keeps the last identity to reject out-of-order observations.
     // Disconnect forgets it; a different connection gets a fresh binding.
     void hide(unsigned connection){
+        inventory_.remove(connection);
         auto it=actors.find(connection);if(it!=actors.end())it->second.loaded=false;
     }
-    void remove(unsigned connection){actors.erase(connection);}
+    void remove(unsigned connection){inventory_.remove(connection);actors.erase(connection);}
+    std::string inventory_submit(unsigned connection,std::istream& in,Clock::time_point now=Clock::now()){
+        const auto* actor=current(connection,now);
+        cst_native_inventory::Snapshot s;
+        if(!actor||!actor->alive||!cst_native_inventory::read(in,s)||
+           s.native!=actor->native||s.incarnation!=actor->incarnation||s.map!=actor->map)
+            return "ERR native_inventory_identity";
+        if(!inventory_.put(connection,actor->binding,s,now))return "ERR native_inventory_invalid";
+        return "OK NATIVEINV";
+    }
+    std::string inventory_view(unsigned requester,unsigned target,Clock::time_point now=Clock::now())const{
+        const auto* self=current(requester,now);
+        const auto* peer=current(target,now);
+        if(!self||!peer||!self->alive||!peer->alive||self->map!=peer->map)
+            return "ERR native_inventory_unavailable";
+        return inventory_.view(target,peer->binding,now);
+    }
     const Actor* current(unsigned connection,Clock::time_point now=Clock::now())const{
         auto i=actors.find(connection);
         return i==actors.end()||!i->second.loaded||now-i->second.at>std::chrono::seconds(3)?nullptr:&i->second;
