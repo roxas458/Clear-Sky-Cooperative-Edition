@@ -67,10 +67,16 @@ bool CUIMMShniaga::CstPanelOpen(){
         item->SetTextOffset(12.f,0.f);item->SetEllipsis(true);
         m_cst_panel->AttachChild(item);item->Show(false);
     }
+    // Prioritize the active cooperative page over unrelated menu widgets.
+    // Do not steal an existing modal editor's keyboard capture.
+    if(auto* parent=GetParent();parent&&!parent->GetKeyboardCapturer())
+        parent->SetKeyboardCapture(this,true);
     return true;
 }
 void CUIMMShniaga::CstPanelClose(){
     if(!m_cst_panel)return;
+    if(auto* parent=GetParent();parent&&parent->GetKeyboardCapturer()==this)
+        parent->SetKeyboardCapture(this,false);
     for(auto* item:m_cst_buttons){
         if(item->GetParent()==m_cst_panel)m_cst_panel->DetachChild(item);
         item->SetTextAlignment(CGameFont::alCenter);item->SetTextOffset(0,0);
