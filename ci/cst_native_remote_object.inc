@@ -16,16 +16,16 @@ inline bool configured(const std::string& section){
 }
 inline std::string observe(const CActor& actor){
     if(!actor.g_Alive())return "-";
-    std::string chosen="-";
+    std::set<std::string> chosen;
     for(const auto* attachment:actor.attached_objects()){
         if(!attachment||!attachment->enabled())continue;
         const auto& item=attachment->object();
         if(item.H_Parent()!=&actor||item.getDestroy())continue;
         const auto section=item.cNameSect();
         if(!section.c_str()||!configured(section.c_str()))continue;
-        if(chosen=="-"||section.c_str()<chosen)chosen=section.c_str();
+        chosen.insert(section.c_str());
     }
-    return chosen;
+    return cst_equipment::attachment_list(cst_equipment::Attachments(chosen.begin(),chosen.end()));
 }
 }
 class CstRemotePlayerObject final : public CGameObject {
@@ -43,48 +43,55 @@ class CstRemotePlayerObject final : public CGameObject {
     unsigned body_stance_=~0u;
     unsigned body_motion_=0;
     cst_equipment::ActorState actor_state_{};
-    IRenderVisual* attachment_visual_=nullptr;
-    std::string attachment_section_="-";
-    u16 attachment_bone_=u16(-1);
-    Fmatrix attachment_offset_{},attachment_transform_{};
-    bool attachment_ready_=false;
-    void clear_attachment(){
-        attachment_ready_=false;attachment_bone_=u16(-1);
-        if(attachment_visual_)GEnv.Render->model_Delete(attachment_visual_);
-        attachment_visual_=nullptr;attachment_section_="-";
+    struct AttachmentVisual {
+        IRenderVisual* visual=nullptr;
+        u16 bone=u16(-1);
+        Fmatrix offset{},transform{};
+        bool ready=false;
+    };
+    std::map<std::string,AttachmentVisual> attachments_;
+    static void release_attachment(AttachmentVisual& item){
+        if(item.visual)GEnv.Render->model_Delete(item.visual);
+        item.visual=nullptr;item.ready=false;item.bone=u16(-1);
     }
-    void update_attachment(const char* presentation){
-        cst_equipment::Presentation state;
-        if(!presentation||!cst_equipment::parse_presentation(presentation,state)){
-            clear_attachment();return;
-        }
-        if(state.attachment!=attachment_section_){
-            clear_attachment();attachment_section_=state.attachment;
-            if(cst_attachment::configured(attachment_section_)){
-                const auto* section=attachment_section_.c_str();
-                const auto* mesh=pSettings->r_string(section,"visual");
-                const auto* bone=pSettings->r_string(section,"attach_bone_name");
-                auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
-                if(skeleton&&bone&&*bone&&mesh&&*mesh){
-                    attachment_bone_=skeleton->LL_BoneID(bone);
-                    const auto angle=pSettings->r_fvector3(section,"attach_angle_offset");
-                    const auto offset=pSettings->r_fvector3(section,"attach_position_offset");
-                    if(attachment_bone_!=u16(-1)&&std::isfinite(angle.x)&&std::isfinite(angle.y)&&
-                       std::isfinite(angle.z)&&std::isfinite(offset.x)&&std::isfinite(offset.y)&&
-                       std::isfinite(offset.z)&&FS.exist("$game_meshes$",mesh)){
-                        attachment_offset_.setHPB(angle.x,angle.y,angle.z);
-                        attachment_offset_.c=offset;
-                        attachment_visual_=GEnv.Render->model_Create(mesh);
-                    }
-                }
-            }
-        }
-        attachment_ready_=false;
+    void clear_attachment(){
+        for(auto& row:attachments_)release_attachment(row.second);
+        attachments_.clear();
+    }
+    void update_attachment(const cst_equipment::Attachments& desired){
         auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
-        if(!attachment_visual_||!skeleton||attachment_bone_==u16(-1))return;
-        attachment_transform_.mul_43(skeleton->LL_GetTransform(attachment_bone_),attachment_offset_);
-        attachment_transform_.mulA_43(XFORM());
-        attachment_ready_=true;
+        if(!skeleton){clear_attachment();return;}
+        std::set<std::string> wanted(desired.begin(),desired.end());
+        for(auto it=attachments_.begin();it!=attachments_.end();){
+            if(!wanted.count(it->first)){release_attachment(it->second);it=attachments_.erase(it);}
+            else ++it;
+        }
+        for(const auto& name:desired){
+            if(attachments_.count(name))continue;
+            // Keep a failed entry until the equipment changes, avoiding
+            // repeated allocation attempts every frame.
+            auto& item=attachments_[name];
+            if(!cst_attachment::configured(name))continue;
+            const auto* section=name.c_str();
+            const auto* mesh=pSettings->r_string(section,"visual");
+            const auto* bone=pSettings->r_string(section,"attach_bone_name");
+            if(!mesh||!*mesh||!bone||!*bone)continue;
+            item.bone=skeleton->LL_BoneID(bone);
+            const auto angle=pSettings->r_fvector3(section,"attach_angle_offset");
+            const auto offset=pSettings->r_fvector3(section,"attach_position_offset");
+            if(item.bone==u16(-1)||!std::isfinite(angle.x)||!std::isfinite(angle.y)||
+               !std::isfinite(angle.z)||!std::isfinite(offset.x)||!std::isfinite(offset.y)||
+               !std::isfinite(offset.z)||!FS.exist("$game_meshes$",mesh))continue;
+            item.offset.setHPB(angle.x,angle.y,angle.z);
+            item.offset.c=offset;
+            item.visual=GEnv.Render->model_Create(mesh);
+        }
+        for(auto& row:attachments_){
+            auto& item=row.second;item.ready=false;
+            if(!item.visual||item.bone==u16(-1))continue;
+            item.transform.mul_43(skeleton->LL_GetTransform(item.bone),item.offset);
+            item.transform.mulA_43(XFORM());item.ready=true;
+        }
     }
     CLevel* reservation_level_=nullptr;
     xrServer* reservation_server_=nullptr;
@@ -159,8 +166,10 @@ public:
     void renderable_Render(u32 context,IRenderable* root) override {
         if(Visual()&&getVisible()&&!getDestroy()){
             GEnv.Render->add_Visual(context,root,Visual(),XFORM());
-            if(attachment_ready_&&attachment_visual_)
-                GEnv.Render->add_Visual(context,root,attachment_visual_,attachment_transform_);
+            for(const auto& row:attachments_){
+                const auto& item=row.second;
+                if(item.ready&&item.visual)GEnv.Render->add_Visual(context,root,item.visual,item.transform);
+            }
         }
     }
     bool prepare(u16 id,const char* name,const std::string& model,const cst_native_player::Peer& peer){
@@ -274,7 +283,7 @@ public:
         actor_state_=observed.actor;
         peer_name_=p.name;peer_faction_=p.faction;
         if(p.alive)interaction_fresh_.observe();else interaction_fresh_.clear();
-        update_attachment(p.appearance);
+        if(p.alive)update_attachment(observed.attachments);else clear_attachment();
         // A prepared object is not yet a registered world participant.
         // Publication occurs only after successful object-list adoption.
         if(adopted_){
