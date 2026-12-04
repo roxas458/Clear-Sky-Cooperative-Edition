@@ -66,6 +66,7 @@ inline bool same_state(const Row& a,const Row& b){
 struct Event { std::string type,key; uint64_t revision=0; };
 struct History {
     unsigned owner=0;uint64_t revision=0,guid0=0,guid1=0;
+    uint64_t high_water=0;
     unsigned vertices=0;
     std::string scope;
     std::map<std::string,Row> last;
@@ -75,14 +76,27 @@ struct History {
     void push(const char* type,const std::string& key,uint64_t rev){
         events.push_back({type,key,rev});if(events.size()>64)events.pop_front();
     }
+    // Server revisions are global within a connection generation. An
+    // incomplete scan invalidates the baseline, not the revision barrier.
+    void invalidate(uint64_t seen){
+        const auto watermark=std::max(high_water,seen);
+        clear();high_water=watermark;
+    }
     bool observe(const Snapshot& snapshot){
-        if(!snapshot.owner||!snapshot.revision||!snapshot.census.complete||!cst_zone::valid(snapshot.census)){clear();return false;}
+        if(!snapshot.revision||snapshot.revision<=high_water)return false;
+        if(!snapshot.owner||!snapshot.census.complete||!cst_zone::valid(snapshot.census)){
+            invalidate(snapshot.revision);return false;
+        }
         const auto& c=snapshot.census;
+        Index index(c.rows);
+        if(!index.duplicate.empty()||index.rows.size()!=c.rows.size()){
+            invalidate(snapshot.revision);return false;
+        }
         const bool same=owner==snapshot.owner&&scope==c.scope&&guid0==c.guid0&&guid1==c.guid1&&vertices==c.vertices;
         if(same&&snapshot.revision<=revision)return false;
         const bool contiguous=same&&snapshot.revision-revision==1;
-        if(!contiguous)clear();
-        Index index(c.rows);
+        if(!contiguous)invalidate(snapshot.revision);
+        high_water=snapshot.revision;
         std::map<std::string,Row> next;
         confirmed.clear();
         for(const auto& entry:index.rows){
@@ -126,6 +140,10 @@ inline Report compare(const Census& local,const Census& remote,const History& hi
     if(!cst_zone::valid(local)||!cst_zone::valid(remote)||!cst_zone::compatible(local,remote))return result;
     Index a(local.rows),b(remote.rows);
     result.ambiguous=static_cast<unsigned>(a.duplicate.size()+b.duplicate.size());
+    // Uncertain identity anywhere makes the complete comparison unsuitable
+    // for native lifecycle changes, while matched diagnostics remain useful.
+    result.complete=result.complete&&!result.ambiguous&&
+        a.rows.size()==local.rows.size()&&b.rows.size()==remote.rows.size();
     for(const auto& pair:b.rows){
         const auto& h=*pair.second;auto l=a.find(pair.first);
         if(h.kind=="squad")++result.groups;
