@@ -58,17 +58,36 @@ inline bool display_name_decode(const std::string& hex,std::string& value){
 }
 inline bool valid(const Detail& d) {''')
     edit(detail,'return !d.present||(d.story', 'return display_name_ok(d.display_name)&&(d.display_name.empty()||(d.present&&d.extended))&&(!d.present||(d.story')
-    edit(detail,'d.speed<=100)));','d.speed<=100))));')
-    edit(detail,'        d.extended=true;\n    }\n    if(!valid(d)', '''        d.extended=true;
+    edit(detail,'d.gait<=3)));','d.gait<=3))));')
+    edit(detail,'''        d.extended=true;
         in>>std::ws;
         if(!in.eof()){
-            std::string field,hex;
-            if(!(in>>field>>hex)||field!="N"||!display_name_decode(hex,d.display_name))return false;
+            std::string tag;
+            if(!(in>>tag>>d.stance>>d.gait)||tag!="A")return false;
+            d.locomotion=true;
+        }
+    }
+    if(!valid(d)''', '''        d.extended=true;
+        in>>std::ws;
+        std::string field;
+        if(!in.eof()){
+            if(!(in>>field))return false;
+            if(field=="A"){
+                if(!(in>>d.stance>>d.gait))return false;
+                d.locomotion=true;
+                in>>std::ws;
+                if(!in.eof()){if(!(in>>field))return false;}else field.clear();
+            }
+        }
+        if(!field.empty()){
+            std::string hex;
+            if(field!="N"||!(in>>hex)||!display_name_decode(hex,d.display_name))return false;
         }
     }
     if(!valid(d)''')
-    edit(detail,"<<d.flags<<' '<<d.speed;","<<d.flags<<' '<<d.speed;\n    if(d.present&&d.extended&&!d.display_name.empty())out<<\" N \"<<display_name_hex(d.display_name);")
-    edit(detail,'a.speed==b.speed;','a.speed==b.speed&&a.display_name==b.display_name;')
+    edit(detail,'if(d.present&&d.locomotion)out<<" A "<<d.stance<<\' \'<<d.gait;',
+        'if(d.present&&d.locomotion)out<<" A "<<d.stance<<\' \'<<d.gait;\n    if(d.present&&d.extended&&!d.display_name.empty())out<<" N "<<display_name_hex(d.display_name);')
+    edit(detail,'a.gait==b.gait;','a.gait==b.gait&&a.display_name==b.display_name;')
 # Apply only to the client inventory owner's own string, never mutate shared
 # specific-character XML data or the object's native identity.
 edit(root/"InventoryOwner.h",'    virtual LPCSTR Name() const;',
@@ -115,12 +134,11 @@ struct Detail {''')
 }
 inline bool valid(const Detail& d) {''')
     edit(detail,'return display_name_ok(d.display_name)&&','return profile_ok(d.profile)&&(!d.profile.present||(d.present&&d.extended))&&display_name_ok(d.display_name)&&')
-    edit(detail,'''        if(!in.eof()){
-            std::string field,hex;
-            if(!(in>>field>>hex)||field!="N"||!display_name_decode(hex,d.display_name))return false;
-        }''','''        if(!in.eof()){
-            std::string field,hex;
-            if(!(in>>field))return false;
+    edit(detail,'''        if(!field.empty()){
+            std::string hex;
+            if(field!="N"||!(in>>hex)||!display_name_decode(hex,d.display_name))return false;
+        }''','''        if(!field.empty()){
+            std::string hex;
             if(field=="N"){
                 if(!(in>>hex)||!display_name_decode(hex,d.display_name))return false;
                 in>>std::ws;
