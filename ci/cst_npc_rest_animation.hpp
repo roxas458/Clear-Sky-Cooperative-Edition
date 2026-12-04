@@ -19,11 +19,15 @@ inline bool has_part(const std::string& name,const std::string& token){
     }
     return false;
 }
-inline Activity activity(const std::string& name){
-    if(!name_valid(name))return Activity::None;
+inline bool blocked_motion(const std::string& name){
     const auto part=[&](const char* token){return has_part(name,token);};
     for(const char* forbidden:{"attack","reload","fire","shoot","death","dead","walk","run","jump","damage","turn","aim","draw","holster","strap","unstrap","hit","critical","panic","throw","grenade","weapon"})
-        if(part(forbidden))return Activity::None;
+        if(part(forbidden))return true;
+    return false;
+}
+inline Activity activity(const std::string& name){
+    if(!name_valid(name)||blocked_motion(name))return Activity::None;
+    const auto part=[&](const char* token){return has_part(name,token);};
     if(part("guitar")||part("harmonica")||part("accordion")||part("music"))return Activity::Music;
     if(part("eat")||part("eating")||part("drink")||part("drinking")||part("food")||part("meal"))return Activity::Meal;
     if(part("talk")||part("talking")||part("chat")||part("conversation")||part("listen"))return Activity::Conversation;
@@ -38,6 +42,7 @@ inline bool activity_transition(const std::string& name){
     return false;
 }
 inline bool allowed(const std::string& name){
+    if(blocked_motion(name))return false;
     if(name.empty()||name.size()>64)return false;
     for(char c:name)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'))return false;
     const auto part=[&](const std::string& token){
@@ -59,6 +64,7 @@ inline bool stationary(float speed){return std::isfinite(speed)&&speed>=0&&speed
 // Optional one-shot transition names; require an explicitly resting family
 // and a transition marker. A local motion definition must also be stop-at-end.
 inline bool transition_allowed(const std::string& name){
+    if(blocked_motion(name))return false;
     if(name.empty()||name.size()>64)return false;
     for(char c:name)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'))return false;
     const auto part=[&](const std::string& token){

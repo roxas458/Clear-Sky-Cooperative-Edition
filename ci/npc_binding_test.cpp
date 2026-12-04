@@ -272,6 +272,8 @@ int main(){
     assert(cst_rest_animation::activity("repair_idle_0")==Activity::Chores);
     assert(cst_rest_animation::activity("guitar_attack_0")==Activity::None);
     assert(cst_rest_animation::activity("../guitar")==Activity::None);
+    assert(!cst_rest_animation::clip_allowed("guitar_aim_idle"));
+    assert(!cst_rest_animation::clip_allowed("sit_draw_begin"));
     assert(cst_rest_animation::clip_allowed("guitar_begin_0"));
     assert(cst_rest_animation::transition_allowed("guitar_begin_0"));
     assert(!cst_rest_animation::transition_allowed("guitar_idle_0"));
