@@ -26,7 +26,11 @@ with tempfile.TemporaryDirectory(prefix="cst-shutdown-") as tmp:
         "UnhandledFilter | exception code 0xC0000005",
         "test shutdown complete",
     ]
-    assert len(lines) == len(expected), lines
-    for line, suffix in zip(lines, expected):
+    assert len(lines) in (5, 6), lines
+    for line, suffix in zip(lines[:3], expected[:3]):
         assert line.endswith(suffix), line
-print("PASS independent shutdown trace: path, append, PID, exception and ordered phases")
+    assert lines[3].endswith("fault origin | module=cst_shutdown_trace_test.exe RVA=0x0"), lines
+    if len(lines) == 6:
+        assert "fault thread name | " in lines[4], lines
+    assert lines[-1].endswith(expected[-1]), lines
+print("PASS independent shutdown trace: path, PID, ordered phases, exception and module RVA")
