@@ -483,5 +483,20 @@ int main(){
     assert(!definition_allowed("sit_begin_0",true,false,false,true));
     assert(definition_allowed("sit_begin_0",true,false,false,false));
     assert(!definition_allowed("norm_walk_fwd_0",false,false,false,true));
+    // Build 80: original finite seated idles and numeric posture transitions.
+    for(const char* name:{"sit_0_idle_3","sit_2_idle_1","sit_1_idle_2","sit_0_lazy_idle_0"}){
+        assert(definition_allowed(name,true,false,false,false));
+        assert(definition_allowed(name,false,false,false,false));
+        assert(!definition_allowed(name,true,true,false,false));
+        assert(!definition_allowed(name,true,false,true,false));
+    }
+    for(const char* name:{"idle_0_to_sit_1","idle_0_to_sit_0","sit_idle_1_to_sit_idle_2"}){
+        assert(cst_rest_animation::transition_allowed(name));
+        assert(definition_allowed(name,true,false,false,false));
+        assert(!definition_allowed(name,false,false,false,false));
+        assert(!cst_rest_animation::confirmed(name,name,800,100));
+    }
+    for(const char* name:{"item_1_idle_0","idle_3_idle_3","sit_0_attack_idle_0","sit_0_to_walk_0","sit_0_idle_3_extra","sit_0_to_sit_invalid"})
+        assert(!definition_allowed(name,true,false,false,false));
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }

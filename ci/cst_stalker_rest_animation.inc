@@ -62,7 +62,7 @@ std::string CStalkerAnimationManager::cst_rest_sample(unsigned& phase) const{
         }
         phase=cst_rest_animation::sample_phase(blend->timeCurrent,blend->timeTotal,
             (def->flags&esmStopAtEnd)!=0);
-        if(cst_rest_animation::transition_allowed(value)&&phase==cst_rest_animation::unknown_phase)return {};
+        if((def->flags&esmStopAtEnd)&&phase==cst_rest_animation::unknown_phase)return {};
         if(cst_rest_animation::specific_rest(value))
             log_sample("observed",name,unsigned(def->flags));
         return value;
@@ -85,9 +85,10 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
     if(!cst_rest_animation::clip_allowed(name)||!cst_rest_animation::phase_valid(phase))return reject("invalid_clip");
     const auto motion=m_skeleton_animated->ID_Cycle_Safe(name.c_str());
     if(!motion)return reject("missing_local_motion");
-    if(!cst_rest_definition(name,m_skeleton_animated->LL_GetMotionDef(motion)))return reject("definition_rejected");
+    const auto* def=m_skeleton_animated->LL_GetMotionDef(motion);
+    if(!cst_rest_definition(name,def))return reject("definition_rejected");
     if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return reject("moving");
-    if(cst_rest_animation::transition_allowed(name)&&phase==cst_rest_animation::unknown_phase)return false;
+    if((def->flags&esmStopAtEnd)&&phase==cst_rest_animation::unknown_phase)return reject("unknown_finite_phase");
     if(m_cst_rest_name!=name)
         Msg("[CST NPC activity] native id=%u clip=%s phase=%u",object().ID(),name.c_str(),phase);
     m_cst_rest_name=name;

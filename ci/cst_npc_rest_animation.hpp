@@ -62,6 +62,40 @@ inline bool allowed(const std::string& name){
            part("campfire")||part("idle")||activity(name)!=Activity::None;
 }
 inline bool stationary(float speed){return std::isfinite(speed)&&speed>=0&&speed<.1f;}
+// Native Clear Sky names observed in Build 80. Only numeric sit/idle
+// posture variants are accepted, not arbitrary actions with an idle suffix.
+inline bool posture_variant(const std::string& name,bool allow_idle){
+    if(!name_valid(name))return false;
+    size_t p=0;
+    const auto take=[&](const char* token){
+        const std::string prefix(token);
+        if(name.compare(p,prefix.size(),prefix)!=0)return false;
+        p+=prefix.size();return true;
+    };
+    const auto digits=[&](){
+        const auto start=p;
+        while(p<name.size()&&name[p]>='0'&&name[p]<='9')++p;
+        return p>start;
+    };
+    if(!take("sit_")&&!(allow_idle&&take("idle_")))return false;
+    if(take("idle_"))return digits()&&p==name.size();
+    if(!digits()||!take("_"))return false;
+    take("lazy_");
+    return take("idle_")&&digits()&&p==name.size();
+}
+inline bool posture_endpoint(const std::string& name){
+    if(posture_variant(name,true))return true;
+    size_t p=name.rfind("sit_",0)==0?4:name.rfind("idle_",0)==0?5:0;
+    if(!p||p>=name.size())return false;
+    for(;p<name.size();++p)if(name[p]<'0'||name[p]>'9')return false;
+    return true;
+}
+inline bool posture_transition(const std::string& name){
+    if(!name_valid(name)||blocked_motion(name)||!has_part(name,"sit"))return false;
+    const auto pos=name.find("_to_");
+    return pos!=std::string::npos&&posture_endpoint(name.substr(0,pos))&&
+        posture_endpoint(name.substr(pos+4));
+}
 // Optional one-shot transition names; require an explicitly resting family
 // and a transition marker. A local motion definition must also be stop-at-end.
 inline bool transition_allowed(const std::string& name){
@@ -79,7 +113,7 @@ inline bool transition_allowed(const std::string& name){
     };
     if(part("attack")||part("reload")||part("fire")||part("death")||part("dead")||
        part("walk")||part("run")||part("jump")||part("damage")||part("turn"))return false;
-    return activity_transition(name)||((part("sit")||part("sitting")||part("sleep")||part("sleeping")||part("rest")||part("campfire"))&&
+    return posture_transition(name)||activity_transition(name)||((part("sit")||part("sitting")||part("sleep")||part("sleeping")||part("rest")||part("campfire"))&&
            (part("begin")||part("end")||part("start")||part("stop")||part("enter")||part("exit")));
 }
 inline bool clip_allowed(const std::string& name){return allowed(name)||transition_allowed(name);}
@@ -92,13 +126,14 @@ inline bool specific_rest(const std::string& clip){
         has_part(clip,"rest")||has_part(clip,"campfire")||
         activity(clip)!=Activity::None;
 }
-// NoMix is a blending choice, not root motion. A specifically identified
-// stationary loop can play without blending. Never grant FX/root movers
-// or broaden the allowlist to arbitrary named actions.
+// StopAtEnd is also used by finite seated idle variants in Clear Sky.
+// Do not infer looping behavior from the name. Both peers still validate
+// their local motion definition, and FX/root movers remain prohibited.
 inline bool definition_allowed(const std::string& clip,bool once,bool fx,bool root,bool no_mix){
     if(fx||root)return false;
     if(no_mix&&(once||!specific_rest(clip)))return false;
-    return once?transition_allowed(clip):(allowed(clip)&&!transition_allowed(clip));
+    if(once)return transition_allowed(clip)||posture_variant(clip,false);
+    return allowed(clip)&&!transition_allowed(clip);
 }
 inline constexpr unsigned unknown_phase=1000;
 inline bool phase_valid(unsigned phase){return phase<=unknown_phase;}
