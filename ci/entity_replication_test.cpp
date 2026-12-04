@@ -64,5 +64,17 @@ int main(){
     local.rows.clear();local.total=0;
     ++h.revision;assert(t.update(local,h,{}).create.empty());
     ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
-    std::cout<<"PASS bounded offline entity planning, isolated ambiguity, local absence and reappearance\n";
+    // Large populations must make progress beyond the first eight objects,
+    // but no burst may bypass the rolling limit.
+    cst_entity::CreationBudget budget;
+    const auto at=Clock::now();
+    for(unsigned i=0;i<8;++i)assert(budget.record(at+std::chrono::seconds(i)));
+    assert(!budget.available(at+std::chrono::seconds(29)));
+    assert(!budget.record(at+std::chrono::seconds(29)));
+    assert(budget.record(at+std::chrono::seconds(30)));
+    assert(!budget.available(at+std::chrono::seconds(30)));
+    assert(budget.record(at+std::chrono::seconds(31)));
+    assert(!budget.available(at+std::chrono::seconds(30)));
+    assert(budget.available(at+std::chrono::seconds(60)));
+    std::cout<<"PASS bounded offline entity planning, local absence and rolling creation budget\n";
 }
