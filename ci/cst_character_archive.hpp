@@ -2,6 +2,8 @@
 #include "cst_native_inventory.hpp"
 #include "cst_player_equipment.hpp"
 #include "cst_campaign_catalog.hpp"
+#include "cst_checkpoint.hpp"
+#include <stdexcept>
 #include <cmath>
 #include <iomanip>
 #include <locale>
@@ -14,12 +16,15 @@ struct Record {
     float x=0,y=0,z=0;
     std::string presentation;
     cst_native_inventory::Snapshot inventory;
+    uint64_t checkpoint_size=0,checkpoint_sum=0;
 };
+inline bool fingerprint_present(const Record& r){return r.checkpoint_size>12&&r.checkpoint_size<=cst_checkpoint::limit;}
 inline bool valid(const Record& r){
     cst_equipment::Presentation p;
     return cst_catalog::campaign_ok(r.campaign)&&cst_catalog::name_ok(r.name)&&
         r.name==cst_catalog::canonical(r.name)&&r.participant&&
         r.participant<=cst_catalog::max_registered&&r.checkpoint&&
+        (fingerprint_present(r)||(!r.checkpoint_size&&!r.checkpoint_sum))&&
         std::isfinite(r.x)&&std::isfinite(r.y)&&std::isfinite(r.z)&&
         std::abs(r.x)<=100000.f&&std::abs(r.y)<=100000.f&&std::abs(r.z)<=100000.f&&
         cst_equipment::parse_presentation(r.presentation,p)&&p.actor.present&&
@@ -29,8 +34,10 @@ inline bool valid(const Record& r){
 inline std::string encode(const Record& r){
     if(!valid(r))return {};
     std::ostringstream s;s.imbue(std::locale::classic());
-    s<<std::setprecision(9)<<"CHARACTER1 "<<r.campaign<<' '<<r.name<<' '<<r.participant
-        <<' '<<r.checkpoint<<' '<<r.x<<' '<<r.y<<' '<<r.z<<' '<<r.presentation<<' ';
+    s<<std::setprecision(9)<<(fingerprint_present(r)?"CHARACTER2 ":"CHARACTER1 ")
+        <<r.campaign<<' '<<r.name<<' '<<r.participant<<' '<<r.checkpoint;
+    if(fingerprint_present(r))s<<' '<<r.checkpoint_size<<' '<<r.checkpoint_sum;
+    s<<' '<<r.x<<' '<<r.y<<' '<<r.z<<' '<<r.presentation<<' ';
     cst_native_inventory::write(s,r.inventory);
     return s.str();
 }
@@ -38,8 +45,12 @@ inline bool decode(const std::string& bytes,Record& out){
     if(bytes.empty()||bytes.size()>8192)return false;
     std::istringstream s(bytes);s.imbue(std::locale::classic());
     Record r;std::string tag;
-    if(!(s>>tag>>r.campaign>>r.name>>r.participant>>r.checkpoint>>r.x>>r.y>>r.z>>r.presentation)||
-       tag!="CHARACTER1"||!cst_native_inventory::read(s,r.inventory)||!valid(r))return false;
+    if(!(s>>tag>>r.campaign>>r.name)||(tag!="CHARACTER1"&&tag!="CHARACTER2")||
+       !cst_native_inventory::number(s,r.participant,cst_catalog::max_registered)||
+       !cst_native_inventory::number(s,r.checkpoint,UINT64_MAX))return false;
+    if(tag=="CHARACTER2"&&(!cst_native_inventory::number(s,r.checkpoint_size,cst_checkpoint::limit)||
+       !cst_native_inventory::number(s,r.checkpoint_sum,UINT64_MAX)||!fingerprint_present(r)))return false;
+    if(!(s>>r.x>>r.y>>r.z>>r.presentation)||!cst_native_inventory::read(s,r.inventory)||!valid(r))return false;
     out=std::move(r);return true;
 }
 inline std::string filename(unsigned participant){
@@ -68,23 +79,38 @@ public:
         out=r;return true;
     }
     std::string capture(Disk& disk,const cst_catalog::Record& campaign,Record r){
-        if(disk.fault||r.campaign!=campaign.campaign||!valid(r))return "ERR character_archive_invalid";
+        if(disk.fault||r.campaign!=campaign.campaign||!valid(r)||!fingerprint_present(r))return "ERR character_archive_invalid";
         const auto member=campaign.players.find(r.name);
         if(member==campaign.players.end()||member->second!=r.participant)return "ERR character_archive_identity";
         Record previous;
         if(load(disk,campaign,r.participant,previous)){
             // One observation per checkpoint; never overwrite it with an
             // older checkpoint or a newly loaded character in the same one.
-            if(previous.checkpoint>=r.checkpoint)return "OK CHARACTER unchanged";
+            if(previous.checkpoint>r.checkpoint)return "ERR character_archive_future";
+            if(previous.checkpoint==r.checkpoint){
+                if(!fingerprint_present(previous))return "ERR character_archive_unverified";
+                if(previous.checkpoint_size!=r.checkpoint_size||previous.checkpoint_sum!=r.checkpoint_sum)
+                    return "ERR character_archive_checkpoint_mismatch";
+                return "OK CHARACTER unchanged";
+            }
         }
         const auto bytes=encode(r);
         if(bytes.empty()||!disk.save(filename(r.participant).c_str(),bytes))return "ERR persistence_failed";
         cached_[r.participant]=std::move(r);return "OK CHARACTER saved";
     }
-    std::string view(Disk& disk,const cst_catalog::Record& campaign,unsigned participant,uint64_t checkpoint){
+    std::string view(Disk& disk,const cst_catalog::Record& campaign,unsigned participant,
+        uint64_t checkpoint,uint64_t size,uint64_t sum){
         Record r;
         if(!load(disk,campaign,participant,r))return "ERR character_archive_empty";
-        return std::string("CHARACTERREAD 1 ")+(r.checkpoint==checkpoint?"CURRENT ":"HISTORICAL ")+encode(r);
+        const char* status="UNVERIFIED";
+        if(fingerprint_present(r)&&checkpoint&&size>12&&size<=cst_checkpoint::limit){
+            if(r.checkpoint>checkpoint)status="FUTURE";
+            else if(r.checkpoint<checkpoint)status="HISTORICAL";
+            else if(r.checkpoint_size!=size||r.checkpoint_sum!=sum)status="MISMATCH";
+            else status="BOUND";
+        }
+        // BOUND is checkpoint association, not proof of a byte-exact actor save.
+        return std::string("CHARACTERREAD 2 ")+status+" "+encode(r);
     }
 };
 }
