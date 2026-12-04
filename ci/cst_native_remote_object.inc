@@ -6,12 +6,16 @@ class CstRemotePlayerObject final : public CGameObject {
     bool initialized_=false;
     unsigned previous_motion_=~0u;
     Fbox fallback_box_{};
+    CCF_Shape* body_query_=nullptr;
+    unsigned body_stance_=~0u;
+    unsigned body_motion_=0;
     CLevel* reservation_level_=nullptr;
     xrServer* reservation_server_=nullptr;
     u16 reservation_id_=u16(-1);
     u64 reservation_ticket_=0;
 public:
     ~CstRemotePlayerObject() override {
+        xr_delete(body_query_);
         // CObjectList::Destroy unregisters before deleting the instance.
         if(reservation_ticket_&&g_pGameLevel==reservation_level_&&
            reservation_level_->Server==reservation_server_&&
@@ -62,9 +66,48 @@ public:
             GEnv.Render->model_Delete(visual);return false;
         }
         initialized_=true;
-        fallback_box_.min.set(-.35f,0.f,-.35f);
-        fallback_box_.max.set(.35f,1.8f,.35f);
+        fallback_box_.vMin.set(-.35f,0.f,-.35f);
+        fallback_box_.vMax.set(.35f,1.8f,.35f);
         return true;
+    }
+    // A native collision form used only for peer body queries. Never expose
+    // this client-only object to ordinary server-owned collision events.
+    void update_body(unsigned motion){
+        const unsigned stance=motion==4?1u:0u;
+        if(!body_query_||stance!=body_stance_){
+            xr_delete(body_query_);
+            body_query_=xr_new<CCF_Shape>(this);
+            const float height=stance?1.15f:1.75f;
+            constexpr float radius=.30f;
+            const unsigned count=stance?3u:5u;
+            for(unsigned i=0;i<count;++i){
+                Fsphere sphere;
+                sphere.set(Fvector().set(0.f,radius+(height-2.f*radius)*float(i)/float(count-1),0.f),radius);
+                body_query_->add_sphere(sphere);
+            }
+            body_query_->ComputeBounds();
+            body_stance_=stance;
+        }
+        body_motion_=motion;
+    }
+    bool body_pose(Fvector& feet,unsigned& motion)const{
+        if(!initialized_||!body_query_||!getVisible()||getDestroy())return false;
+        feet=Position();motion=body_motion_;return true;
+    }
+    bool body_pick(const Fvector& eye,const Fvector& direction,float limit,float& hit){
+        Fvector feet;unsigned motion;
+        if(!body_pose(feet,motion)||!std::isfinite(limit)||limit<=0.f)return false;
+        collide::ray_defs ray(eye,direction,limit,CDB::OPT_ONLYNEAREST,collide::rqtShape);
+        collide::rq_results results;
+        if(!body_query_->_RayQuery(ray,results))return false;
+        bool found=false;float nearest=limit;
+        for(const auto& row:results.r_results()){
+            if(row.O==static_cast<IGameObject*>(this)&&std::isfinite(row.range)&&row.range>=0.f&&row.range<nearest){
+                nearest=row.range;found=true;
+            }
+        }
+        if(found)hit=nearest;
+        return found;
     }
     template<class Pose>
     bool apply_pose(const Pose& p){
@@ -92,6 +135,7 @@ public:
             bones->CalculateBones_Invalidate();bones->CalculateBones();
         }
         XFORM().rotateY(p.yaw);Position().set(p.x,p.y,p.z);
+        update_body(p.motion);
         Center(spatial.sphere.P);spatial.sphere.R=Radius();
         setVisible(true);
         if(!spatial_registered_){SpatialBase::spatial_register();spatial_registered_=true;}
@@ -99,6 +143,7 @@ public:
         return true;
     }
     void net_Destroy() override {
+        xr_delete(body_query_);body_stance_=~0u;
         if(spatial_registered_){SpatialBase::spatial_unregister();spatial_registered_=false;}
         if(initialized_){CstDestroyRemoteIdentity();initialized_=false;}
     }
