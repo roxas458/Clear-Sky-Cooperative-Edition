@@ -90,8 +90,24 @@ class CstRemotePlayerObject final : public CGameObject {
     xrServer* reservation_server_=nullptr;
     u16 reservation_id_=u16(-1);
     u64 reservation_ticket_=0;
+    void remove_recognition(){
+        cst_native_player::recognition.remove(reservation_id_,reservation_ticket_);
+    }
+    void publish_recognition(){
+        if(!adopted_||!reservation_level_||!reservation_ticket_||!interaction_fresh_.current()){
+            remove_recognition();return;
+        }
+        cst_native_player::Presence row;
+        row.peer=peer_identity_.peer();
+        row.handle={ID(),reinterpret_cast<std::uintptr_t>(static_cast<IGameObject*>(this)),reservation_ticket_};
+        row.scope=reinterpret_cast<std::uintptr_t>(reservation_level_);
+        row.transform=motion_filter_.current();
+        row.name=peer_name_;row.faction=peer_faction_;
+        cst_native_player::recognition.publish(std::move(row));
+    }
 public:
     ~CstRemotePlayerObject() override {
+        remove_recognition();
         clear_attachment();
         xr_delete(body_query_);
         // CObjectList::Destroy unregisters before deleting the instance.
@@ -114,6 +130,7 @@ public:
         Center(spatial.sphere.P);spatial.sphere.R=Radius();
         setVisible(true);
         SpatialBase::spatial_register();spatial_registered_=true;
+        publish_recognition();
         return true;
     }
     bool owns_reservation(const CLevel& level,u64 expected)const{
@@ -264,10 +281,12 @@ public:
             Center(spatial.sphere.P);spatial.sphere.R=Radius();
             setVisible(true);
             if(spatial_registered_)SpatialBase::spatial_move();
+            publish_recognition();
         }
         return true;
     }
     void net_Destroy() override {
+        remove_recognition();
         clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();motion_filter_.clear();
         interaction_fresh_.clear();peer_name_.clear();peer_faction_.clear();
         xr_delete(body_query_);body_stance_=~0u;
