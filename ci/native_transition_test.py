@@ -87,7 +87,7 @@ for decision in ("release", "cancel", "transfer", "corrupt", "new", "conflict"):
                 (saves / "keep.sav").write_bytes(b"existing")
             args = [str(bin_dir / "cst_launcher.exe"), "host", "127.0.0.1",
                     "--isolated-lan", "--name", "Host"]
-            process = subprocess.Popen(args, cwd=root, env=env,
+            process = subprocess.Popen(args, cwd=root, env=env, stderr=subprocess.PIPE,
                                        creationflags=subprocess.CREATE_NO_WINDOW)
             if decision in ("corrupt", "conflict"):
                 assert process.wait(timeout=10) != 0
@@ -111,6 +111,8 @@ for decision in ("release", "cancel", "transfer", "corrupt", "new", "conflict"):
             release = decision in ("release", "transfer", "new")
             assert k32.SetEvent(handles[1 if release else 2])
             assert process.wait(timeout=10) == (0 if release else 1)
+            if not release:
+                assert b"Native transition failed: wait result 0" in process.stderr.read(), "Cancellation must be distinguished from timeout"
             assert (root / "coop.marker").exists() == release
             assert not (root / "solo.marker").exists()
             assert (root / "fsgame.ltx").read_bytes() == original
