@@ -69,6 +69,15 @@ inline const char* presence(const SiteTeams& teams){
     if(teams.count(255))return "unknown_team";
     return teams.size()==1?"single_team":"multiple_teams";
 }
+// Native faction affiliation is a distinct observation from engine team.
+// Stable membership is based on registry observation IDs, not headcounts.
+using FactionKey=std::tuple<std::string,std::string,int>;
+using FactionSites=std::map<FactionKey,std::set<uint64_t>>;
+struct FactionEvent {
+    uint64_t seq=0,revision=0;
+    FactionKey site;
+    unsigned before=0,after=0,joined=0,left=0;
+};
 class Stream {
     std::string prefix,scope;
     unsigned limit,ttl,owner=0;
@@ -84,6 +93,53 @@ class Stream {
     std::deque<SiteEvent> site_events;
     uint64_t site_next=1,site_sample_revision=0;
     bool site_ready=false,site_baseline=false;
+    FactionSites faction_pending,faction_stable;
+    std::deque<FactionEvent> faction_events;
+    uint64_t faction_next=1,faction_sample_revision=0;
+    bool faction_ready=false,faction_baseline=false;
+    void reset_faction_sample(){
+        faction_pending.clear();faction_sample_revision=0;faction_ready=false;
+    }
+    void observe_factions(){
+        if(prefix!="A"||!complete||overflow||duplicates){reset_faction_sample();return;}
+        std::map<std::string,unsigned> names;
+        for(const auto& item:entries)if(item.second.visible)++names[item.second.row.name];
+        for(const auto& name:names)if(name.first=="unknown"||name.second!=1){
+            reset_faction_sample();return;
+        }
+        FactionSites current;
+        for(const auto& item:entries){
+            const auto& e=item.second;const auto& a=e.row;
+            if(!e.visible||a.kind!="npc"||!a.alive)continue;
+            // No known faction or terrain means no confirmed full roster.
+            if(a.native_community<0||a.site=="unknown"){reset_faction_sample();return;}
+            if(a.site=="-")continue;
+            current[{a.map,a.site,a.native_community}].insert(e.id);
+        }
+        const bool confirmed=faction_sample_revision&&
+            revision-faction_sample_revision==1&&current==faction_pending;
+        faction_pending=current;faction_sample_revision=revision;faction_ready=confirmed;
+        if(!confirmed)return;
+        if(faction_baseline){
+            std::set<FactionKey> keys;
+            for(const auto& row:faction_stable)keys.insert(row.first);
+            for(const auto& row:current)keys.insert(row.first);
+            for(const auto& key:keys){
+                const auto old=faction_stable.find(key),now=current.find(key);
+                const std::set<uint64_t> empty;
+                const auto& a=old==faction_stable.end()?empty:old->second;
+                const auto& b=now==current.end()?empty:now->second;
+                if(a==b)continue;
+                unsigned joined=0,left=0;
+                for(auto id:b)if(!a.count(id))++joined;
+                for(auto id:a)if(!b.count(id))++left;
+                faction_events.push_back({faction_next++,revision,key,
+                    static_cast<unsigned>(a.size()),static_cast<unsigned>(b.size()),joined,left});
+                if(faction_events.size()>event_limit)faction_events.pop_front();
+            }
+        }
+        faction_stable=std::move(current);faction_baseline=true;
+    }
     void reset_site_sample(){site_pending.clear();site_sample_revision=0;site_ready=false;}
     Sites sampled_sites(bool& trustworthy)const{
         Sites current;trustworthy=!duplicates;
@@ -143,13 +199,15 @@ public:
         owner=0;scope.clear();guid0=guid1=0;at={};complete=false;overflow=false;suspended=false;
         duplicates=0;entries.clear();events.clear();npc_events.clear();npc_next=1;
         reset_site_sample();site_stable.clear();site_events.clear();site_next=1;site_baseline=false;
+        reset_faction_sample();faction_stable.clear();faction_events.clear();
+        faction_next=1;faction_baseline=false;
     }
     // A map unload suspends A-Life queries immediately. The next fresh
     // census on a DIFFERENT map may reuse observed identity in the same graph.
     // Same-map reload, host change and timeout start a new generation.
     void suspend(){
         if(prefix!="A"){clear();return;}
-        if(owner&&!suspended){suspended=true;++revision;reset_site_sample();}
+        if(owner&&!suspended){suspended=true;++revision;reset_site_sample();reset_faction_sample();}
     }
     bool available()const{return owner&&!suspended;}
     void expire(unsigned host,Clock::time_point now=Clock::now()){
@@ -232,7 +290,7 @@ public:
             entries.emplace(item.first,std::move(e));
             if(!baseline)push("observed",id);
         }
-        observe_sites();
+        observe_sites();observe_factions();
     }
     // Read-only, epoch/revision checked lifecycle view. Includes retained
     // unobserved entries so incomplete scans cannot be mistaken for death.
@@ -451,6 +509,7 @@ public:
             if(!v.visible||a.kind!="npc")continue;
             if(a.name=="unknown"||names[a.name]!=1){reliable=false;continue;}
             if(a.native_community<0){++unknown;continue;}
+            if(a.site=="unknown")reliable=false;
             auto& c=factions[{a.map,a.site,a.native_community}];
             if(a.alive){
                 ++c.alive;
@@ -470,6 +529,43 @@ public:
         return "FACTIONPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
             (reliable&&!unknown?"complete":"sampled")+" "+std::to_string(unknown)+" "+
             std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(factions.size())+rows.str();
+    }
+    // These are observations of affiliation, never actual control of a base.
+    std::string faction_info()const{
+        if(prefix!="A"||!available())return "ERR faction_unavailable";
+        return "FACTIONINFO 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            std::to_string(owner)+" "+scope+" "+(faction_ready?"confirmed":"uncertain")+" "+
+            std::to_string(faction_ready?faction_stable.size():0)+" "+std::to_string(faction_next-1);
+    }
+    std::string faction_stable_page(uint64_t e,uint64_t r,unsigned offset,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR faction_unavailable";
+        if(e!=epoch||r!=revision)return "ERR faction_revision";
+        if(!faction_ready)return "ERR faction_uncertain";
+        if(!count||count>32||offset>faction_stable.size())return "ERR faction_page";
+        std::ostringstream rows;unsigned i=0,n=0;
+        for(const auto& row:faction_stable){
+            if(i++<offset)continue;if(n>=count)break;
+            rows<<" | "<<std::get<0>(row.first)<<' '<<std::get<1>(row.first)<<' '<<
+                std::get<2>(row.first)<<' '<<row.second.size();
+            ++n;
+        }
+        return "FACTIONSTABLE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(faction_stable.size())+rows.str();
+    }
+    std::string faction_history(uint64_t e,uint64_t after,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR faction_unavailable";
+        if(e!=epoch||after>=faction_next)return "ERR faction_revision";
+        if(!count||count>32)return "ERR faction_page";
+        if(!faction_events.empty()&&after<faction_events.front().seq-1)return "ERR faction_history_gap";
+        std::ostringstream rows;unsigned n=0;uint64_t cursor=after;
+        for(const auto& v:faction_events)if(v.seq>after&&n<count){
+            ++n;cursor=v.seq;
+            rows<<" | "<<v.seq<<' '<<v.revision<<' '<<std::get<0>(v.site)<<' '<<
+                std::get<1>(v.site)<<' '<<std::get<2>(v.site)<<' '<<
+                v.before<<' '<<v.after<<' '<<v.joined<<' '<<v.left;
+        }
+        return "FACTIONEVENTS 1 "+std::to_string(epoch)+" "+std::to_string(cursor)+" "+
+            std::to_string(faction_next-1)+" "+std::to_string(n)+rows.str();
     }
     std::string territory_info()const{
         if(prefix!="A"||!available())return "ERR territory_unavailable";
