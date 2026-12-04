@@ -82,7 +82,8 @@ public:
             const unsigned count=stance?3u:5u;
             for(unsigned i=0;i<count;++i){
                 Fsphere sphere;
-                sphere.set(Fvector().set(0.f,radius+(height-2.f*radius)*float(i)/float(count-1),0.f),radius);
+                Fvector center;center.set(0.f,radius+(height-2.f*radius)*float(i)/float(count-1),0.f);
+                sphere.set(center,radius);
                 body_query_->add_sphere(sphere);
             }
             body_query_->ComputeBounds();
