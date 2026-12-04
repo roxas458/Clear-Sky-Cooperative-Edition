@@ -16,6 +16,25 @@ required=["src/server.cpp","src/bridge.cpp","src/bridge.h","src/remote_players.h
           "src/cst_unified_alife.hpp","tests/shared_alife_test.cpp","tests/shared_squads_test.cpp","src/cst_environment_sync.hpp","upstream/src/xrGame/cst_environment_sync.hpp","tests/environment_sync_test.cpp","src/cst_object_reservation.hpp","tests/object_reservation_test.cpp","src/cst_world_archive.hpp","tests/world_archive_test.cpp","ci/world_archive_wire_test.py","ci/object_reservation_wire_test.py","ci/shared_squads_wire_test.py","ci/shared_alife_wire_test.py","tests/npc_lifecycle_test.cpp","src/cst_world_authority.hpp","src/cst_campaign_progress.hpp","src/cst_campaign_revision.hpp","src/cst_character_profiles.hpp","src/cst_replication_lab.hpp","ci/beta_audit.py","src/cst_beta_menu.inc","src/cst_native_model.hpp","src/cst_native_probe.inc","src/cst_pre_session.hpp","src/cst_pre_helper.inc","upstream/src/xrGame/ui/cst_pre_menu.inc","tests/pre_session_test.cpp","engine/cst_npc_binding.hpp","upstream/src/xrGame/cst_npc_binding.hpp","tests/npc_binding_test.cpp","engine/cst_entity_replication.hpp","upstream/src/xrGame/cst_entity_replication.hpp","upstream/src/xrGame/cst_entity_engine.inc","tests/entity_replication_test.cpp","engine/cst_ai_authority.hpp","upstream/src/xrGame/cst_ai_authority.hpp","tests/ai_authority_test.cpp","src/cst_combat_journal.hpp","src/cst_combat_view.hpp","upstream/src/xrGame/cst_combat_view.hpp","tests/combat_journal_test.cpp","ci/combat_journal_wire_test.py","ci/actor_lifecycle_wire_test.py","src/cst_lobby.hpp","upstream/src/xrGame/cst_lobby.hpp","tests/lobby_test.cpp","ci/cst_lobby_api.inc","tests/cst_native_model_test.cpp","upstream/src/xrGame/ui/cst_native_page.inc","upstream/src/xrGame/ui/cst_native_storage.inc","ci/verify_beta_zip.py","tests/replication_lab_test.cpp","tests/character_profiles_test.cpp","tests/campaign_revision_test.cpp","src/cst_shared_saves.hpp",
           "upstream/src/xrGame/cst_engine_hook.hpp","upstream/src/xrGame/Actor_Network.cpp",
           "upstream/src/xrGame/ui/UIMMShniaga.cpp","CMakeLists.txt"]
+required.extend([
+    "src/cst_campaign_recovery.hpp", "src/cst_character_archive.hpp",
+    "src/cst_native_inventory.hpp", "src/cst_player_equipment.hpp",
+    "src/cst_quest_execution.hpp", "src/cst_quest_progress.hpp", "src/cst_netopt.hpp",
+    "src/cst_persistent_world.hpp", "src/cst_story.hpp", "src/cst_zone_census.hpp",
+    "engine/cst_native_player_lifetime.hpp", "engine/cst_population.hpp",
+    "upstream/src/xrGame/cst_native_player_lifetime.hpp",
+    "upstream/src/xrGame/cst_native_remote_object.inc",
+    "upstream/src/xrGame/cst_native_inventory.hpp",
+    "upstream/src/xrGame/cst_player_equipment.hpp",
+    "upstream/src/xrGame/cst_population.hpp",
+    "upstream/src/xrGame/cst_quest_execution.hpp",
+    "upstream/src/xrGame/cst_quest_progress.hpp",
+    "tests/native_player_lifetime_test.cpp", "tests/player_equipment_test.cpp",
+    "tests/door_confirmations_test.cpp", "tests/cst_quest_journal_test.cpp",
+    "tests/actor_registry_test.cpp", "tests/netopt_test.cpp",
+])
+if len(required) != len(set(required)):
+    raise RuntimeError("Duplicate generated-source manifest entry")
 for name in required:
     p=root/name
     if not p.is_file() or not p.stat().st_size:raise RuntimeError("Missing generated source: "+name)
