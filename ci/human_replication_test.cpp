@@ -95,5 +95,20 @@ int main(){
     assert(!human_movable(n,destination,local,h.census));
     h.census.complete=true;h.census.scope="garbage";
     assert(!human_movable(n,destination,local,h.census));
-    std::cout<<"PASS human roster metadata, lifecycle, authority and bounded route guards\n";
+    // R3 carries native community and smart-terrain task state without a
+    // full appearance profile. R4 carries both, preserving old R/R2 rows.
+    auto native=n;native.appearance={};native.site="base";native.native_community=4;native.native_task=2;
+    Census native_roster=local;native_roster.rows={native};native_roster.total=1;
+    assert(valid(native_roster));
+    std::ostringstream native_wire;write(native_wire,native_roster);
+    std::istringstream native_input(native_wire.str());Census native_decoded;
+    assert(read(native_input,native_decoded)&&native_decoded.rows[0].native_community==4&&native_decoded.rows[0].native_task==2);
+    native=n;native.native_community=n.appearance.profile.community;
+    native_roster.rows={native};assert(valid(native_roster));
+    std::ostringstream both;write(both,native_roster);
+    std::istringstream both_input(both.str());
+    assert(read(both_input,native_decoded)&&native_decoded.rows[0].appearance.present&&native_decoded.rows[0].native_community==native.native_community);
+    native.native_task=2;assert(!valid(native));
+    native.native_task=0;native.native_community=65536;assert(!valid(native));
+    std::cout<<"PASS human roster metadata, lifecycle, native faction wire and bounded route guards\n";
 }
