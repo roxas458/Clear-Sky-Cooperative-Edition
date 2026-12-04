@@ -177,6 +177,43 @@ edit(hook,'            // Confirmations distinguish host life transitions and re
             // Confirmations distinguish host life transitions and reject gaps.''')
 edit(hook,'+" model mismatch "+std::to_string(npc_bindings.model_mismatch())',
     '+" profile mismatch "+std::to_string(npc_bindings.profile_mismatch())+" model mismatch "+std::to_string(npc_bindings.model_mismatch())')
+# Host profiles can be applied to an existing offline NPC before the native
+# spawn packet, only in the opt-in guest entity-replication mode.
+for folder in (Path("engine"),root):
+    copyfile("ci/cst_spawn_profile.hpp",folder/"cst_spawn_profile.hpp")
+copyfile("ci/cst_spawn_profile_native.inc",root.parent/"xrServerEntities/cst_spawn_profile_native.inc")
+copyfile("ci/cst_spawn_profile_switch.inc",root/"cst_spawn_profile_switch.inc")
+edit(hook,'#include "cst_npc_binding.hpp"','#include "cst_npc_binding.hpp"\n#include "cst_spawn_profile.hpp"')
+edit(hook,'cst_ai_authority::revoke();npc_bindings.clear();',
+    'cst_spawn_profile::catalogue.clear();cst_ai_authority::revoke();npc_bindings.clear();',3)
+edit(hook,'        if(!native_gate.accept(replica.owner,replica.revision,map))return;',
+    '''        if(!native_gate.accept(replica.owner,replica.revision,map))return;
+        if(entity_replication&&cst_runtime::controller().managed()&&cst_profile_verified())
+            cst_spawn_profile::catalogue.update(replica.owner,replica.revision,map,replica.records);
+        else cst_spawn_profile::catalogue.clear();''')
+edit(root.parent/"xrServerEntities/xrServer_Objects_ALife_Monsters.h",'class CALifeMonsterBrain;',
+    'namespace cst_detail {struct Detail;}\nclass CALifeMonsterBrain;')
+edit(root.parent/"xrServerEntities/xrServer_Objects_ALife_Monsters.h",'    void SetRank(CHARACTER_RANK_VALUE val);',
+    '    void SetRank(CHARACTER_RANK_VALUE val);\n    bool cst_apply_spawn_profile(const cst_detail::Detail& d);')
+with (root.parent/"xrServerEntities/xrServer_Objects_ALife_Monsters.cpp").open("a",encoding="utf-8") as f:
+    f.write('\n#ifdef XRGAME_EXPORTS\n#include "cst_spawn_profile_native.inc"\n#endif\n')
+switcher=root/"alife_switch_manager.cpp"
+edit(switcher,'#include "alife_object_registry.h"',
+    '#include "alife_object_registry.h"\n#include "xrServer_Objects_ALife_Monsters.h"\n#include "cst_spawn_profile.hpp"\n#include "cst_spawn_profile_switch.inc"')
+edit(switcher,'    object->m_bOnline = true;\n\n    NET_Packet tNetPacket;',
+    '''    // This is the original native offline-to-online transition, before
+    // the engine creates a client-side model or animation state.
+    const auto& g=ai().game_graph();
+    if(g.valid_vertex_id(object->m_tGraphID)){
+        const auto scope=g.header().level(g.vertex(object->m_tGraphID)->level_id()).name();
+        if(scope.c_str())cst_before_native_online(object,objects(),scope.c_str());
+    }
+    object->m_bOnline = true;
+
+    NET_Packet tNetPacket;''')
+copyfile("ci/spawn_profile_test.cpp","tests/spawn_profile_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_spawn_profile_test tests/spawn_profile_test.cpp)\nadd_test(NAME spawn_profile_catalogue COMMAND cst_spawn_profile_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
