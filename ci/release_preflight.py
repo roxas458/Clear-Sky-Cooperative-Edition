@@ -263,6 +263,9 @@ if "--generated" in sys.argv:
     assert "plan->animation" in movement_hook and "plan->props" in movement_hook and "plan->audio" in movement_hook
     assert "authority=host_state_machine states=%u changes=%u activated=%u retired=%u rebound=%u rest_braked=%u rest_granted=%u rest_rejected=%u rest_waiting=%u" in movement_hook
     assert "current_instance(*plan,local,remote)" in movement_hook
+    binding_header = (root / "upstream/src/xrGame/cst_npc_binding.hpp").read_text(encoding="utf-8")
+    assert "rev-revision>3||now-sampled>std::chrono::milliseconds(1500)" in binding_header
+    assert "!it->second.host_instance||!it->second.local_instance||!it->second.host_alive" in binding_header
     monster_native = (root / "upstream/src/xrGame/CustomMonster.cpp").read_text(encoding="utf-8")
     assert "cst_instance_=cst_ai_authority::next_instance();" in monster_native
     assert "cst_instance_=0;" in monster_native

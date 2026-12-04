@@ -202,9 +202,27 @@ public:
         if(!h||!rev||!cst_adapter::token(scope)){clear();return result;}
         if(h!=owner||scope!=map||now<sampled||now-sampled>std::chrono::seconds(3))clear();
         if(owner&&rev<=revision)return result;
-        // A missing revision could have contained an unload or ambiguity.
-        // Require two consecutive observations before applying a state.
-        if(owner&&rev-revision!=1){prior.clear();prior_visual.clear();}
+        // The live bridge coalesces snapshots. Build 79's guest log shows
+        // 90 gaps of two revisions and one gap of three; every gap dropped
+        // all confirmations. Keep evidence only for instance-tagged humans
+        // across a short gap, and revalidate exact identity/profile/instance
+        // against the new snapshot below. Legacy/mutant bindings still need
+        // contiguous revisions. Observed absence, ambiguity or instance
+        // reuse continues to retire authority immediately.
+        if(owner&&rev-revision!=1){
+            if(rev-revision>3||now-sampled>std::chrono::milliseconds(1500)){
+                prior.clear();prior_visual.clear();
+            }else{
+                const auto retain=[](auto& entries){
+                    for(auto it=entries.begin();it!=entries.end();){
+                        if(!it->second.host_instance||!it->second.local_instance||!it->second.host_alive)
+                            it=entries.erase(it);
+                        else ++it;
+                    }
+                };
+                retain(prior);retain(prior_visual);
+            }
+        }
         // Count ambiguity across all groups, including dead and excluded NPCs.
         // Never bind two local objects to one host ID or use proximity as identity.
         cst_native::IdentityIndex hosts,guests;
