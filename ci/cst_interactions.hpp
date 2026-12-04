@@ -60,6 +60,53 @@ struct Snapshot {
     std::string map="-";
     std::vector<Object> objects;
 };
+// Confirm stable host door poses across distinct, consecutive snapshots.
+ // This is an observation gate, not permission to run scripts or operate locks.
+class DoorConfirmations {
+    unsigned owner_=0;
+    uint64_t revision_=0;
+    std::string scope_;
+    Clock::time_point at_{};
+    std::map<unsigned,Object> previous_,confirmed_;
+    static bool eligible(const Object& o){
+        return valid(o)&&o.kind=="door"&&!o.story&&!o.state&&o.name!="-"&&o.section!="-";
+    }
+    static bool agrees(const Object& a,const Object& b){
+        return a.id==b.id&&same_identity(a,b)&&
+            std::abs(a.duration-b.duration)<=.01f&&std::abs(a.phase-b.phase)<=.01f;
+    }
+public:
+    void clear(){owner_=0;revision_=0;scope_.clear();at_={};previous_.clear();confirmed_.clear();}
+    bool observe(const Snapshot& snapshot,const std::string& scope,Clock::time_point now){
+        if(!snapshot.host||!snapshot.revision||snapshot.map!=scope||!token(scope)||scope=="-"||
+           snapshot.objects.size()>limit){clear();return false;}
+        if(owner_!=snapshot.host||scope_!=scope||now<at_||now-at_>std::chrono::seconds(3))clear();
+        // Repeated reads must not refresh authorization or permit another correction.
+        if(owner_&&snapshot.revision<=revision_)return false;
+        if(!owner_||snapshot.revision-revision_!=1)previous_.clear();
+        std::map<unsigned,Object> next;
+        confirmed_.clear();
+        for(const auto& row:snapshot.objects){
+            if(!eligible(row))continue;
+            unsigned matches=0,ids=0;
+            for(const auto& other:snapshot.objects){
+                if(row.id==other.id)++ids;
+                if(same_identity(row,other))++matches;
+            }
+            if(matches!=1||ids!=1)continue;
+            const auto prior=previous_.find(row.id);
+            if(prior!=previous_.end()&&agrees(prior->second,row))confirmed_.emplace(row.id,row);
+            next.emplace(row.id,row);
+        }
+        previous_=std::move(next);owner_=snapshot.host;revision_=snapshot.revision;
+        scope_=scope;at_=now;return true;
+    }
+    bool allows(const Object& local,const Object& host)const{
+        const auto it=confirmed_.find(host.id);
+        return it!=confirmed_.end()&&eligible(local)&&eligible(host)&&
+            agrees(it->second,host)&&may_apply(local,host);
+    }
+};
 inline bool read_rows(std::istream& in,unsigned n,std::vector<Object>& rows){
     if(n>limit)return false;
     std::map<unsigned,bool> ids;
