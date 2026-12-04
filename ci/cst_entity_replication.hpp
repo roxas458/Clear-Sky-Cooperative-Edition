@@ -41,17 +41,25 @@ public:
         if(owner&&host.revision<=revision)return out;
         const bool consecutive=owner&&host.revision-revision==1;
         if(!consecutive){previous.clear();absent.clear();}
-        std::map<std::string,cst_zone::Row> rows;
-        std::set<std::string> names,local_keys;
-        // Ambiguity anywhere makes a complete sample unsuitable for mutation.
-        for(const auto& r:remote.rows)
-            if(!rows.emplace(cst_zone::key(r),r).second||!names.insert(r.name).second){clear();return out;}
-        names.clear();
-        for(const auto& r:local.rows)
-            if(!local_keys.insert(cst_zone::key(r)).second||!names.insert(r.name).second){clear();return out;}
+        std::map<std::string,cst_zone::Row> rows,local_rows;
+        std::map<std::string,unsigned> remote_keys,remote_names,local_keys,local_names;
+        // Isolate ambiguity to the affected identities and names. A duplicate
+        // unrelated squad or NPC must not block every independent replica.
+        for(const auto& r:remote.rows){
+            const auto key=cst_zone::key(r);
+            ++remote_keys[key];++remote_names[r.name];rows.emplace(key,r);
+        }
+        for(const auto& r:local.rows){
+            const auto key=cst_zone::key(r);
+            ++local_keys[key];++local_names[r.name];local_rows.emplace(key,r);
+        }
+        for(auto it=rows.begin();it!=rows.end();){
+            if(remote_keys.at(it->first)!=1||remote_names.at(it->second.name)!=1)it=rows.erase(it);
+            else ++it;
+        }
         for(const auto& item:rows){
             const auto& key=item.first;const auto& r=item.second;
-            if(!candidate(r,local.scope)||local_keys.count(key)||names.count(r.name)||owned.count(key)||issued.count(key))continue;
+            if(!candidate(r,local.scope)||local_keys.count(key)||local_names.count(r.name)||owned.count(key)||issued.count(key))continue;
             const auto prior=previous.find(key);
             if(prior!=previous.end()&&candidate(prior->second,local.scope)&&same(prior->second,r))
                 out.create.emplace(key,r);
@@ -60,12 +68,22 @@ public:
         // locally created replicas after three consecutive complete misses.
         // Never withdraw an original object or one explicitly present dead.
         for(const auto& key:owned){
-            if(rows.count(key)){absent.erase(key);continue;}
-            if(++absent[key]>=3)out.withdraw.insert(key);
+            // Even an ambiguous host presence or a conflicting host name
+            // is NOT absence. Verify the locally owned identity is unique.
+            const auto found=local_rows.find(key);
+            if(remote_keys.count(key)||found==local_rows.end()||local_keys.at(key)!=1||
+               local_names.at(found->second.name)!=1||remote_names.count(found->second.name)){
+                absent.erase(key);continue;
+            }
+            auto& misses=absent[key];if(misses<3)++misses;
+            if(misses>=3)out.withdraw.insert(key);
         }
         previous=std::move(rows);owner=host.owner;revision=host.revision;scope=remote.scope;
         g0=remote.guid0;g1=remote.guid1;return out;
     }
     void mark_created(const std::string& key){issued.insert(key);}
+    // Only the engine's successful withdrawal path may re-arm this key.
+    // The existing per-generation creation cap still applies.
+    void mark_withdrawn(const std::string& key){issued.erase(key);absent.erase(key);previous.erase(key);}
 };
 }
