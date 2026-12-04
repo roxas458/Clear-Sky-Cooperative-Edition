@@ -138,6 +138,15 @@ if "--generated" in sys.argv:
     assert "runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop)" in level
     assert "cst_runtime::controller().blocked())return;" in runtime_hook
     assert "cst_runtime::controller().note_shutdown(unloaded);" in runtime_hook
+    assert "if(!cst_hud_frame_live||!g_pGameLevel||!cst_runtime::world_ready())" in runtime_hook
+    assert "cst_hud_frame_live=(gate==0);" in runtime_hook
+    assert 'cst_shutdown::write("CST HUD disabled before shutdown");' in runtime_hook
+    hud_render = runtime_hook.split("void render_labels(){",1)[1]
+    assert hud_render.index("if(!cst_hud_frame_live") < hud_render.index('font.reset(new CGameFont("hud_font_medium"))')
+    follow_source=(root / "upstream/src/xrGame/cst_npc_follow.inc").read_text(encoding="utf-8")
+    assert "m_cst_local_vertex=u32(-1); // no stale destination to restore" in follow_source
+    assert '[CST NPC route reject]' in follow_source
+    assert "restrictions().accessible(vertex)" in follow_source
     assert runtime_hook.index("if(stop) stop();") < runtime_hook.index("FreeLibrary(module)")
     assert "CstAction::ConfirmDeactivate" in page and "cst_runtime_deactivate()" in page
     panel = (root / "upstream/src/xrGame/ui/cst_native_panel.inc").read_text(encoding="utf-8")

@@ -3018,6 +3018,62 @@ for doc in (new,p):
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.74.8 Native Seamless Transition, phase 1: guarded same-process private locator transitions, three profiles, cache refresh and rollback regression. The production lobby still uses the validated 0.74.7 process handoff. See NATIVE_SEAMLESS_TRANSITION_0748.md.\n")
+# Build 81: Level destruction cleared the old HUD font, but a late
+# render callback allocated another one before application teardown.
+# Only a fresh ready level frame may enable the HUD after shutdown.
+edit(hook,'    void render_labels(){',
+    '''    bool cst_hud_frame_live=false;
+    void render_labels(){
+        if(!cst_hud_frame_live||!g_pGameLevel||!cst_runtime::world_ready()){
+            font.reset();
+            return;
+        }''')
+edit(hook,'    void shutdown() {',
+    '''    void shutdown() {
+        cst_hud_frame_live=false;
+        font.reset();
+        cst_shutdown::write("CST HUD disabled before shutdown");''')
+# The trace header is present in the engine and safe before renderer teardown.
+# Use the generated include as an anchor instead of relying on a PCH.
+edit(hook,'#include "cst_npc_binding.hpp"',
+    '#include "xrCore/cst_shutdown_trace.hpp"\n#include "cst_npc_binding.hpp"')
+edit(hook,'cst_runtime::world_ready()=(gate==0);',
+    '''cst_runtime::world_ready()=(gate==0);
+        cst_hud_frame_live=(gate==0);
+        if(!cst_hud_frame_live)font.reset();''')
+# A valid host graph goal must not require a valid *old* local goal.
+# The existing expire path validates the saved local vertex before restoring.
+follow=root/"cst_npc_follow.inc"
+edit(follow,'''    if (!ai().level_graph().valid_vertex_id(m_cst_local_vertex) ||
+        !restrictions().accessible(m_cst_local_vertex))
+        return false;''',
+    '''    if (!ai().level_graph().valid_vertex_id(m_cst_local_vertex) ||
+        !restrictions().accessible(m_cst_local_vertex))
+        m_cst_local_vertex=u32(-1); // no stale destination to restore''')
+# Keep all local movement/script/graph guards and report the exact
+# reason that an otherwise confirmed host goal was deferred.
+edit(follow,'''    if (!enabled() || m_path_type != MovementManager::ePathTypeLevelPath ||
+        wait_for_distributed_computation() || !object().cst_can_follow() ||
+        !ai().level_graph().valid_vertex_id(vertex) || !restrictions().accessible(vertex))
+        return false;''',
+    '''    const char* reason=nullptr;
+    if(!enabled())reason="disabled";
+    else if(m_path_type!=MovementManager::ePathTypeLevelPath)reason="path_type";
+    else if(wait_for_distributed_computation())reason="distributed_pending";
+    else if(!object().cst_can_follow())reason="native_guard";
+    else if(!ai().get_level_graph()||!ai().level_graph().valid_vertex_id(vertex))reason="invalid_vertex";
+    else if(!restrictions().accessible(vertex))reason="inaccessible";
+    if(reason){
+        // Bounded across all NPCs, not one unbounded line per snapshot.
+        static u32 last_report=0;
+        const u32 now=Device.dwTimeGlobal;
+        if(!last_report||now-last_report>=1000){
+            last_report=now;
+            Msg("[CST NPC route reject] native=%u vertex=%u reason=%s",
+                unsigned(object().ID()),unsigned(vertex),reason);
+        }
+        return false;
+    }''')
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
