@@ -951,6 +951,54 @@ edit(hook,'if(!present)it=player_bindings.erase(it);else ++it;',
     'if(!present){player_models.erase(it->first);it=player_bindings.erase(it);}else ++it;')
 edit(hook,'} else { reset_native_players(); proxies.clear(); player_failed.clear(); player_bindings.clear(); }',
     '} else { reset_native_players(); player_models.clear(); proxies.clear(); player_failed.clear(); player_bindings.clear(); }')
+# Extend the existing bounded native graph route to the confirmed standalone
+# human subset. Full snapshots and unique native identities are mandatory.
+for folder in (Path("src"),Path("engine"),root):
+    census=folder/"cst_zone_census.hpp"
+    edit(census,'struct Tracker {','''inline bool human_movable(const Row& local,const Row& remote,const Census& here,const Census& host){
+    return here.complete&&host.complete&&valid(here)&&valid(host)&&compatible(here,host)&&
+        valid(local)&&valid(remote)&&human_appearance(local)&&human_appearance(remote)&&
+        key(local)==key(remote)&&local.name==remote.name&&local.team==remote.team&&local.team!=255&&
+        local.graph!=remote.graph&&local.graph<here.vertices&&remote.graph<host.vertices&&
+        local.level!=here.scope&&remote.level!=here.scope&&local.level!=host.scope&&remote.level!=host.scope&&
+        cst_detail::equal(local.appearance,remote.appearance);
+}
+struct Tracker {''')
+for folder in (Path("engine"),root):
+    authority=folder/"cst_alife_authority.hpp"
+    edit(authority,'a.alive==b.alive&&a.squad==b.squad&&a.site==b.site&&a.members==b.members;',
+        '''a.alive==b.alive&&a.squad==b.squad&&a.site==b.site&&a.members==b.members&&
+        (a.kind!="npc"||cst_detail::equal(a.appearance,b.appearance));''')
+edit(zone,'''        std::map<std::string,cst_zone::Row> locals;
+        for(const auto& row:rows)if(row.free_movement)locals.emplace(cst_zone::key(row),row);''',
+    '''        cst_authority::Index route_local(census.rows),route_host(request.remote.census.rows);
+        std::map<std::string,cst_zone::Row> locals;
+        for(const auto& row:rows)if(row.free_movement||cst_zone::human_appearance(row))
+            locals.emplace(cst_zone::key(row),row);''')
+edit(zone,'''            if(!confirmed.count(key))continue;
+            auto local=locals.find(key);auto candidate=candidates.find(key);
+            if(local==locals.end()||candidate==candidates.end()||candidate->second.size()!=1||
+                !cst_zone::movable(local->second,remote,census,request.remote.census))continue;
+            auto* object=candidate->second.front();
+            if(!cst_zone_free(object)||!graph.valid_vertex_id(remote.graph)||
+                object->m_tGraphID!=local->second.graph||!graph.accessible(remote.graph))continue;''',
+    '''            const bool human=remote.kind=="npc";
+            if(!observed||!report.complete||!history.confirmed.count(key)||
+               (!human&&!confirmed.count(key))||!route_local.find(key)||!route_host.find(key))continue;
+            auto local=locals.find(key);auto candidate=candidates.find(key);
+            if(local==locals.end()||candidate==candidates.end()||candidate->second.size()!=1)continue;
+            const auto& l=local->second;
+            if(human?!cst_zone::human_movable(l,remote,census,request.remote.census):
+                !cst_zone::movable(l,remote,census,request.remote.census))continue;
+            auto* object=candidate->second.front();
+            if(!object||!graph.valid_vertex_id(remote.graph)||!graph.valid_vertex_id(object->m_tGraphID)||
+                object->m_tGraphID!=l.graph||!graph.accessible(remote.graph)||
+                cst_zone_name(object)!=l.name||l.section!=object->s_name.c_str()||object->s_team!=l.team)continue;
+            if(human){
+                auto live=l;live.appearance={};
+                cst_capture_human(object,live);
+                if(!cst_zone::human_movable(live,remote,census,request.remote.census))continue;
+            }else if(!cst_zone_free(object))continue;''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
