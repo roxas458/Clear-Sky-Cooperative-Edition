@@ -115,6 +115,8 @@ int main(){
     ++snap.revision;assert(!history.update(different,snap,now).stable_displaced);
     ++snap.revision;assert(history.update(different,snap,now).stable_displaced==1);
     assert(!history.update(h,snap,now).stable_displaced);
+    assert(!history.update(different,snap,now).stable_displaced);
+    ++snap.revision;assert(!history.update(different,snap,now).stable_displaced);
     ++snap.revision;different.complete=false;
     assert(!history.update(different,snap,now).ready);
     different.complete=true;++snap.revision;

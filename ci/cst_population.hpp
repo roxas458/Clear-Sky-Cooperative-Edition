@@ -2,6 +2,10 @@
 #include "cst_zone_census.hpp"
 #include <array>
 #include <tuple>
+#include <map>
+#include <set>
+#include <algorithm>
+#include <utility>
 namespace cst_population {
 struct Counts {
     unsigned host=0,guest=0,matched=0,missing=0,extra=0,ambiguous=0;
@@ -234,8 +238,13 @@ class History {
         }
         history=std::move(next);return stable;
     }
-    static unsigned count(const Evidence& history){
-        unsigned n=0;for(const auto& entry:history)if(entry.second==3)++n;return n;
+    static unsigned retain(Evidence& history,const std::set<std::string>& keys){
+        unsigned n=0;
+        for(auto it=history.begin();it!=history.end();){
+            if(!keys.count(it->first))it=history.erase(it);
+            else{if(it->second==3)++n;++it;}
+        }
+        return n;
     }
 public:
     void clear(){owner_=vertices_=0;revision_=g0_=g1_=0;scope_.clear();at_={};missing_.clear();extra_.clear();displaced_.clear();}
@@ -249,12 +258,11 @@ public:
         if(owner_&&host.revision<revision_)return out;
         if(owner_&&host.revision==revision_){
             // Repeated reads neither renew evidence nor report vanished keys.
-            const auto stable_now=[](const Evidence& e,const std::set<std::string>& keys){
-                unsigned n=0;for(const auto& k:keys){auto it=e.find(k);if(it!=e.end()&&it->second==3)++n;}return n;
-            };
-            out.stable_missing=stable_now(missing_,out.missing_humans);
-            out.stable_extra=stable_now(extra_,out.extra_humans);
-            out.stable_displaced=stable_now(displaced_,out.displaced_humans);
+            // A changed local registry can invalidate evidence even without
+            // a new host revision. It cannot establish a new confirmation.
+            out.stable_missing=retain(missing_,out.missing_humans);
+            out.stable_extra=retain(extra_,out.extra_humans);
+            out.stable_displaced=retain(displaced_,out.displaced_humans);
             return out;
         }
         if(owner_&&host.revision-revision_!=1){missing_.clear();extra_.clear();displaced_.clear();}

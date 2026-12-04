@@ -32,7 +32,8 @@ struct Grant {
     Entity entity={};
 };
 // Pure values only. Cache is scoped to the current guest session, map and
-// two consecutive host snapshots. Same-revision reads never renew its lease.
+// two distinct host snapshots, with bounded coalescing for tagged instances.
+// Same-revision reads never renew its lease.
 class Catalogue {
     mutable std::mutex mutex_;
     unsigned owner_=0;
