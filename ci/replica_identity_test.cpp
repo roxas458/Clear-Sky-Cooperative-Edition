@@ -32,6 +32,14 @@ int main(){
     assert(cst::parse(base+" 7 1 -",poses,true,true));
     players.update(poses,1,1.12);
     assert(players.visible("marsh",1.12)[0].appearance=="-");
+    const auto attached=mesh+"@torch";
+    assert(cst::parse(base+" 7 1 "+attached,poses,true,true)&&poses[0].appearance==attached);
+    players.update(poses,1,1.13);
+    assert(players.visible("marsh",1.13)[0].appearance==attached);
+    assert(!cst::parse(base+" 7 1 "+mesh+"@../bad",poses,true,true));
+    assert(cst::parse(base+" 7 1 "+mesh,poses,true,true));
+    players.update(poses,1,1.14);
+    assert(players.visible("marsh",1.14)[0].appearance==mesh);
     players.update({},1,1.2);
     assert(players.visible("marsh",1.2).empty());
     std::cout<<"PASS replica identity parser and interpolation boundaries\n";
