@@ -53,6 +53,13 @@ int main(){
     assert(ipv4("127.0.0.1")&&ipv4("192.168.1.10"));
     for(auto s:{"0.0.0.0","255.255.255.255","1.2.3.4.","01.2.3.4","256.1.1.1","1.2.3","1..2.3"})assert(!ipv4(s));
     assert(campaign_ok("story_01")&&!campaign_ok("_story")&&!campaign_ok("Story")&&!campaign_ok("../bad"));
+    assert(suggest_campaign([](const std::string&){return true;})=="story_01");
+    assert(suggest_campaign([](const std::string& id){return id!="story_01"&&id!="story_02";})=="story_03");
+    assert(suggest_campaign([](const std::string& id){return id=="story_100";})=="story_100");
+    assert(suggest_campaign([](const std::string&){return false;}).empty());
+    assert(move_selection(-1,7,true)==0&&move_selection(6,7,true)==0);
+    assert(move_selection(0,7,false)==6&&move_selection(2,7,false)==1);
+    assert(move_selection(0,0,true)==-1);
     Editor e;std::string v="127.0.0.1";e.begin(v);
     assert(!e.insert(v,"bad address",Action::Address)&&v=="127.0.0.1");
     assert(e.insert(v,"192.168.1.2",Action::Address)&&v=="192.168.1.2");
@@ -60,5 +67,10 @@ int main(){
     e.begin(v);e.remove(v);assert(v.empty());
     v="old";e.begin(v);assert(e.insert(v,"Story_02",Action::Campaign)&&v=="story_02");
     e.begin(v);assert(!e.insert(v,std::string(33,'x'),Action::Campaign)&&v=="story_02");
-    std::cout<<"PASS native menu routing, paging, address validation and field editing\n";
+    e.begin(v);assert(e.insert(v,"coop_friends-2",Action::Campaign)&&campaign_ok(v));
+    e.begin(v);e.left();assert(e.cursor==0&&!e.all);
+    e.begin(v);e.right(v);assert(e.cursor==v.size()&&!e.all);
+    e.begin(v);assert(!e.insert(v,"../unsafe",Action::Campaign)&&v=="coop_friends-2");
+    e.begin(v);assert(e.insert(v,"My_Campaign",Action::Campaign)&&v=="my_campaign");
+    std::cout<<"PASS native menu routing, free campaign names, navigation and field editing\n";
 }
