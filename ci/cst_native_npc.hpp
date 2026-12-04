@@ -48,7 +48,8 @@ struct Gate {
     bool seen=false;
     void clear(){owner=0;revision=0;map.clear();seen=false;}
     bool accept(unsigned h,uint64_t r,const std::string& m){
-        if(!h||!cst_adapter::token(m)){clear();return false;}
+        if(!h||!cst_adapter::token(m)||m=="-"){clear();return false;}
+        if(!r)return false;
         if(seen&&h==owner&&m==map&&r<=revision)return false;
         owner=h;map=m;revision=r;seen=true;return true;
     }
