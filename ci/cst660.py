@@ -1222,6 +1222,29 @@ edit(hook,'''                if(proxy){
                     proxy->native_render=native_present;
                     proxy->move(peer);
                 }''')
+# Report actual movement flags and native physical environment from each
+# owning CActor. Remote replicas retain the sender's surface height.
+edit(hook,'#include "ActorCondition.h"','#include "ActorCondition.h"\n#include "CharacterPhysicsSupport.h"')
+edit(hook,'    void configure_appearance(CActor& actor){',
+    '''    static cst_equipment::Grounding observe_grounding(CActor& actor){
+        using G=cst_equipment::Grounding;
+        if(!actor.g_Alive())return G::unknown;
+        const auto state=actor.MovingState();
+        auto* physics=actor.character_physics_support();
+        auto* movement=physics?physics->movement():nullptr;
+        if(!movement)return G::unknown;
+        const auto environment=movement->Environment();
+        if((state&mcClimb)||environment==CPHMovementControl::peAtWall)return G::climb;
+        if(state&(mcLanding|mcLanding2))return G::landing;
+        if(state&mcJump)return G::jump;
+        if(state&mcFall)return G::fall;
+        if(environment==CPHMovementControl::peInAir)return G::air;
+        if(environment==CPHMovementControl::peOnGround)return G::ground;
+        return G::unknown;
+    }
+    void configure_appearance(CActor& actor){''')
+edit(hook,'actor->get_money()}).c_str()',
+    'actor->get_money(),observe_grounding(*actor)}).c_str()')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
