@@ -91,6 +91,28 @@ struct Cache {
         return true;
     }
 };
+// Acknowledge only idempotent native inventory observations. Never apply
+// this policy to transfers, checkpoints, quest actions, or movement.
+class InventoryPacer {
+public:
+    using Clock=std::chrono::steady_clock;
+private:
+    std::string acknowledged_;
+    Clock::time_point at_{};
+public:
+    void clear(){acknowledged_.clear();at_={};}
+    bool due(const std::string& command,Clock::time_point now)const{
+        return command.rfind("NATIVEINVPUT ",0)==0&&
+            (acknowledged_.empty()||command!=acknowledged_||now<at_||
+             now-at_>=std::chrono::seconds(2));
+    }
+    void acknowledge(const std::string& command,const std::string& reply,Clock::time_point now){
+        if(command.rfind("NATIVEINVPUT ",0)!=0||reply!="OK NATIVEINV"||command.size()>16384){
+            clear();return;
+        }
+        acknowledged_=command;at_=now;
+    }
+};
 // Select the oldest due bulk job. At most one of three bulk jobs executes
 // in a player-pose pass; older due work is never displaced by a newer job.
 template<class Time>
