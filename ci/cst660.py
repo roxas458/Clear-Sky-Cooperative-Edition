@@ -445,7 +445,9 @@ copyfile("ci/cst_peer_markers.hpp",root/"cst_peer_markers.hpp")
 copyfile("ci/cst_party.hpp","engine/cst_party.hpp")
 copyfile("ci/cst_peer_markers.hpp","engine/cst_peer_markers.hpp")
 edit(hook,'#include "cst_party.hpp"','#include "cst_party.hpp"\n#include "cst_peer_markers.hpp"')
-edit(hook,'void reset_party_view(){party_view={};','void reset_party_view(){cst_peer_markers::cache.clear();party_view={};')
+# Preserve the native panel cancellation introduced by cst240.py.
+edit(hook,'void reset_party_view(){native_panel.cancel();party_view={};party_lines.clear();next_party={};}',
+    'void reset_party_view(){native_panel.cancel();cst_peer_markers::cache.clear();party_view={};party_lines.clear();next_party={};}')
 edit(hook,'!cst_party::parse(buf,party_view)){party_view={};return;}',
     '!cst_party::parse(buf,party_view)){cst_peer_markers::cache.clear();party_view={};return;}\n        cst_peer_markers::cache.publish(party_view,now);')
 location=root/"map_location.h"
