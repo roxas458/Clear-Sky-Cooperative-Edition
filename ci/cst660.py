@@ -1906,7 +1906,8 @@ authority, not full scripted, combat or A-Life ownership. Playtest needed.
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
 p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.2",1)+
-    "\n0.74.2: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n",encoding="utf-8")
+    "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
+    "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
 Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
