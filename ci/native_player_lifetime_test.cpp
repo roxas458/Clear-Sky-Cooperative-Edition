@@ -1,6 +1,7 @@
 #include "../engine/cst_native_player_lifetime.hpp"
 #include <cassert>
 #include <iostream>
+#include <limits>
 using namespace cst_native_player;
 int main(){
     Registry r;
@@ -56,5 +57,25 @@ int main(){
     identity.clear();assert(!identity.matches(a));
     assert(identity.bind(next)&&identity.matches(next)&&!identity.matches(a));
     assert(r.desired_count()==0);
-    std::cout<<"PASS native player lifetime, entity identity, map, reconnect and ID reuse\n";
+    MotionFilter motion;
+    const auto t=MotionFilter::Clock::now();
+    assert(motion.update({0,0,0,3.13f},t));
+    assert(motion.update({1,.4f,0,-3.13f},t+std::chrono::milliseconds(16)));
+    const auto mid=motion.current();
+    assert(mid.x>0&&mid.x<1&&mid.y>mid.x*.4f&&mid.y<.4f);
+    assert(std::abs(mid.yaw)>3.f); // shortest turn across +/- pi
+    assert(!motion.update({2,0,0,0},t));
+    assert(!motion.update({std::numeric_limits<float>::quiet_NaN(),0,0,0},t));
+    assert(motion.current().x==mid.x);
+    assert(motion.update({10,2,0,0},t+std::chrono::milliseconds(32)));
+    assert(motion.current().x==10&&motion.current().y==2);
+    assert(motion.update({10,3,0,0},t+std::chrono::milliseconds(48)));
+    assert(motion.current().y==3); // vertical correction is immediate
+    assert(motion.update({11,3,0,0},t+std::chrono::seconds(1)));
+    assert(motion.current().x==11);
+    assert(motion.update({12,3,0,0},t+std::chrono::milliseconds(1016)));
+    assert(motion.current().x>11&&motion.current().x<12);
+    motion.clear();
+    assert(motion.update({-5,-2,7,0},t)&&motion.current().x==-5);
+    std::cout<<"PASS native player lifecycle, identity, smooth movement and discontinuity guards\n";
 }
