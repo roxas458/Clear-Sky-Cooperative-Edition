@@ -105,6 +105,55 @@ int main(){
     snapshot.members[1].journal.complete=true;gate.publish(snapshot,"marsh",now);
     assert(!gate.permits("marsh","intro",0,2,1,now));
     gate.enable(false);assert(gate.permits("marsh","intro",0,2,1,now));
+    // A cached read must not count as a second observation; only a new
+    // network reply may confirm an existing child objective.
+    cst_quest_execution::Gate execution(true);
+    Snapshot proof;proof.host=1;proof.total=2;proof.revision=20;
+    Journal observed_host;observed_host.map="marsh";observed_host.complete=true;
+    observed_host.flags_observed=observed_host.flags_complete=true;
+    observed_host.flags={"base_open","intro_done"};
+    observed_host.tasks["intro"]={0,1,"12"};
+    proof.members[1]={observed_host,false,now};
+    const std::vector<std::string> required={"base_open","intro_done"};
+    auto confirmed=[&](Clock::time_point when=Clock::time_point{}){
+        return execution.completed("marsh","intro",0,2,1,required,
+            when==Clock::time_point{}?now:when);
+    };
+    execution.publish(proof,"marsh",now,1);
+    assert(!confirmed());
+    execution.publish(proof,"marsh",now,1);
+    assert(!confirmed()); // same cached sample
+    execution.publish(proof,"marsh",now,2);
+    assert(confirmed()); // independent reply, unchanged journal revision
+    assert(!execution.completed("marsh","intro",0,2,0,required,now));
+    assert(!execution.completed("marsh","intro",1,2,1,required,now));
+    assert(!execution.completed("marsh","intro",0,3,1,required,now));
+    assert(!execution.completed("cordon","intro",0,2,1,required,now));
+    assert(!execution.completed("marsh","intro",0,2,1,{"missing_flag"},now));
+    assert(!execution.completed("marsh","intro",0,2,1,{},now));
+    assert(!confirmed(now+std::chrono::seconds(2)));
+    proof.members[1].journal.flags.erase("intro_done");++proof.revision;
+    execution.publish(proof,"marsh",now,3);assert(!confirmed());
+    proof.members[1].journal=observed_host;++proof.revision;
+    execution.publish(proof,"marsh",now,4);assert(!confirmed());
+    execution.publish(proof,"marsh",now,5);assert(confirmed());
+    proof.members[1].journal.tasks["intro"].goals="02";++proof.revision;
+    execution.publish(proof,"marsh",now,6);assert(!confirmed());
+    proof.members[1].journal=observed_host;++proof.revision;
+    execution.publish(proof,"marsh",now,7);assert(!confirmed());
+    execution.publish(proof,"marsh",now,8);assert(confirmed());
+    proof.members[1].journal.flags_complete=false;++proof.revision;
+    execution.publish(proof,"marsh",now,9);assert(!confirmed());
+    proof.members[1].journal=observed_host;++proof.revision;
+    execution.publish(proof,"marsh",now,10);assert(!confirmed());
+    execution.publish(proof,"marsh",now,11);assert(confirmed());
+    proof.members[2]=proof.members.at(1);proof.members.erase(1);proof.host=2;
+    execution.publish(proof,"marsh",now,12);assert(!confirmed());
+    execution.publish(proof,"marsh",now,13);assert(confirmed());
+    execution.enable(false);assert(!confirmed());
+    execution.enable(true);execution.publish(proof,"marsh",now,14);assert(!confirmed());
+    execution.publish(proof,"marsh",now,15);assert(confirmed());
+    execution.clear();assert(!confirmed());
     // A replacement host must establish a new baseline. Old guest
     // observations cannot produce synthetic script or task transitions.
     store.host_changed();
