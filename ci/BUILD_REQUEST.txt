@@ -4,3 +4,6 @@ Source baseline: 7dc88586e065529b964556ae67fd84c6813baff6
 
 Manual retry after build #50: fix native actor registration in live_join_wire_test.py.
 Fixture commit: f768e3775081c38dfbaf6dc2efc58a4df618646f
+
+Retry after #51: verify replay rejection after disconnect and a new valid reservation.
+Fixture commit: 49d8875dd1671e6dd20f905d59d44d54509ed68a
