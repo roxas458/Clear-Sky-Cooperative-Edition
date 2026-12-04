@@ -11,6 +11,7 @@ bool dynamic_fx=false; // visual WFX is opt-in until campaign scripts are tested
 uint64_t dynamic_seen_fx=0;
 unsigned dynamic_fx_host=0;
 void reset_dynamic_view(){
+    reset_ground_previews();
     dynamic_view={};dynamic_report={};dynamic_hud.clear();next_dynamic={};
     dynamic_seen_fx=0;dynamic_fx_host=0;effect_gate.clear();
 }
@@ -49,6 +50,7 @@ bool dynamic_row(CLevel& level,IGameObject* object,cst_dynamic::Row& row){
     row.count=1;row.phase=item->GetCondition();
     return cst_dynamic::valid(row);
 }
+#include "cst_ground_preview.inc"
 cst_dynamic::World capture_dynamic(CLevel& level,const char* map){
     cst_dynamic::World result;result.map=map;result.complete=true;
     if(g_pGamePersistent){
@@ -166,9 +168,12 @@ void dynamic_frame(CLevel& level,CActor& actor,const char* map,std::chrono::stea
     cst_dynamic::Snapshot snapshot;
     if(dynamic_read(buffer.data(),static_cast<unsigned>(buffer.size()))<=0||
        !cst_dynamic::parse(buffer.data(),snapshot)||!snapshot.host||snapshot.world.map!=map){
+        reset_ground_previews();
         dynamic_view={};dynamic_report={};effect_gate.clear();dynamic_hud=" | Dynamic: waiting";return;
     }
     dynamic_report=cst_dynamic::compare(local,snapshot.world);
+    if(role==1)ground_preview_frame(level,actor,map,local,snapshot,now);
+    else reset_ground_previews();
     if(role==1&&snapshot.revision!=dynamic_view.revision){
         if(effect_gate.accept(snapshot))dynamic_apply_fx(snapshot,local);
         const auto corrected=dynamic_apply_doors(level,actor,local,snapshot);
@@ -183,6 +188,7 @@ void dynamic_frame(CLevel& level,CActor& actor,const char* map,std::chrono::stea
         " differ "+std::to_string(zones.different)+" uncertain "+std::to_string(zones.ambiguous+zones.unmatched);
     dynamic_hud+=" | items "+std::to_string(r.ground)+" artefacts "+std::to_string(r.artefacts)+
         " boxes "+std::to_string(r.boxes)+" unknown contents "+std::to_string(r.unknown_boxes);
+    dynamic_hud+=" | ground previews "+std::to_string(ground_previews.size());
     if(snapshot.world.effect!="-")dynamic_hud+=" | Weather FX: "+snapshot.world.effect;
     dynamic_view=std::move(snapshot);
 }
