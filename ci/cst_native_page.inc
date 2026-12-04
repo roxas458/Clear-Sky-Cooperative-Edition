@@ -323,7 +323,9 @@ bool CUIMMShniaga::CstKey(int dik,EUIMessages action){
 }
 void CUIMMShniaga::CstPoll(){
     CstPollProbe();
+    if(m_cst_shutdown_requested)return;
     CstRoomPoll();
+    if(m_cst_shutdown_requested)return;
     if(!m_cst_check||WaitForSingleObject(m_cst_check,0)!=WAIT_OBJECT_0)return;
     DWORD code=1;GetExitCodeProcess(m_cst_check,&code);CloseHandle(m_cst_check);m_cst_check=nullptr;
     if(m_cst_abandoned||m_page!=epi_cst){m_cst_start=false;CstLabels();return;}
