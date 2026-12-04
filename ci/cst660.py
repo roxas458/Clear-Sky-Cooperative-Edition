@@ -1699,6 +1699,52 @@ edit("src/server.cpp",'    if(op=="NATIVEINVREAD"){',
             std::to_string(c.active_changed)+" "+std::to_string(c.outfit_changed);
     }
     if(op=="NATIVEINVREAD"){''')
+# Campaign Integration source milestone: capture one fresh host journal
+# alongside a successfully committed checkpoint. Observational metadata is
+# deliberately separate from native save publication and never replays flags.
+copyfile("ci/cst_campaign_recovery.hpp","src/cst_campaign_recovery.hpp")
+edit("src/server.cpp",'#include "cst_quest_progress.hpp"',
+    '#include "cst_quest_progress.hpp"\n#include "cst_campaign_recovery.hpp"')
+edit("src/server.cpp",'    cst_character_archive::Archive<cst_persist::Disk> characters;',
+    '''    cst_character_archive::Archive<cst_persist::Disk> characters;
+    cst_campaign_recovery::Archive<cst_persist::Disk> campaign_recovery;
+    std::string campaign_capture_status="NOT_ATTEMPTED";''')
+edit("src/server.cpp",'    if(op=="CHECKPOINT") return world.checkpoint.process(id,world.host,in);',
+    '''    if(op=="CHECKPOINT"){
+        const auto reply=world.checkpoint.process(id,world.host,in);
+        if(reply=="OK COMMIT"&&world.campaign.enabled()&&world.disk.enabled&&
+           id==world.host&&world.players.count(id)){
+            const auto now=cst_story::Clock::now();
+            world.story.sweep(now);
+            const auto member=world.story.members.find(id);
+            world.campaign_capture_status="WAITING";
+            if(member!=world.story.members.end()){
+                try{
+                    const auto result=world.campaign_recovery.capture(world.disk,world.campaign.meta(),
+                        world.checkpoint.revision,world.checkpoint.published.size(),
+                        world.checkpoint.published_checksum(),member->second,world.players.at(id).level,now);
+                    world.campaign_capture_status=result=="OK STORYARCHIVE saved"?"SAVED":
+                        result=="OK STORYARCHIVE unchanged"?"UNCHANGED":
+                        result=="ERR story_archive_wait"?"WAITING":"ERROR";
+                }catch(...){world.campaign_capture_status="ERROR";}
+            }
+        }
+        // Never report a failed native save when only optional metadata failed.
+        return reply;
+    }
+    if(op=="CAMPAIGNRECOVERY"&&end(in)){
+        if(!world.campaign.enabled()||!world.disk.enabled||!world.campaign.player(id)||
+           !world.players.count(id))return "ERR no_campaign";
+        const auto now=cst_story::Clock::now();world.story.sweep(now);
+        const auto member=world.story.members.find(id);
+        try{
+            return world.campaign_recovery.status(world.disk,world.campaign.meta(),
+                world.checkpoint.revision,world.checkpoint.published.size(),
+                world.checkpoint.published_checksum(),
+                member==world.story.members.end()?nullptr:&member->second,
+                world.players.at(id).level,now)+" "+world.campaign_capture_status;
+        }catch(...){return "ERR story_archive_corrupt";}
+    }''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
