@@ -1064,6 +1064,16 @@ for folder in (Path("src"),root):
     }
     if(!valid(j))return false;
     output=std::move(j);return true;''')
+    edit(story,'v.kind!="selection"&&v.kind!="removed")',
+        'v.kind!="selection"&&v.kind!="removed"&&v.kind!="flag_on"&&v.kind!="flag_off")')
+    # Only complete consecutive observations in the same loaded map
+    # produce changes. New joins, missing scans and partial sets are baselines.
+    edit(story,'                if(old.active!=j.active)event("-", "active",old.active,j.active);'.replace('"-", "active"','"-","active"'),
+        '''                if(old.active!=j.active)event("-","active",old.active,j.active);
+                if(old.map==j.map&&old.flags_observed&&j.flags_observed&&old.flags_complete&&j.flags_complete){
+                    for(const auto& flag:j.flags)if(!old.flags.count(flag))event(flag,"flag_on","0","1");
+                    for(const auto& flag:old.flags)if(!j.flags.count(flag))event(flag,"flag_off","1","0");
+                }''')
     edit(story,'inline bool full_aligned(const Journal& host,const Journal& guest){',
         '''struct FlagReport {
     bool available=false,complete=false;
@@ -1088,6 +1098,8 @@ inline bool full_aligned(const Journal& host,const Journal& guest){
         if(!flags.complete||flags.host_only||flags.guest_only)return false;
     }''')
 edit(hook,'#include "cst_story.hpp"','#include "cst_story.hpp"\n#include "alife_registry_wrappers.h"')
+edit(hook,'e.kind=="removed"||e.kind=="active")',
+    'e.kind=="removed"||e.kind=="active"||e.kind=="flag_on"||e.kind=="flag_off")')
 edit(hook,'        story_local=j;const auto scan=cst_story::scan(j);',
     '''        // Read a native ALife info registry only for the current actor.
         // objects_ptr does not create missing entries in the ALife registry.
