@@ -94,6 +94,7 @@ class Room {
     unsigned live_host=0;
     uint64_t live_revision=0;
     std::string live_name;
+    Clock::time_point live_deadline{};
     void advance(){if(++state.revision==0)state.revision=1;}
     void reset_ready(){state.released=false;released_at={};committed.clear();for(auto& m:state.members){m.ready=false;m.entered=false;}advance();}
     void remove_locked(unsigned id){
@@ -109,17 +110,22 @@ class Room {
     }
     void expire(Clock::time_point now){
         for(auto it=tickets.begin();it!=tickets.end();){if(now>=it->second.expires)it=tickets.erase(it);else ++it;}
-        if(state.released&&now-released_at>std::chrono::seconds(60))reset_ready();
+        // A live entrant cannot retain the room forever by polling PREREAD.
+        if(live_host&&now>=live_deadline){
+            tickets.erase(canonical(live_name));
+            if(!state.members.empty())remove_locked(state.members.front().id);
+        }
+        if(!live_host&&state.released&&now-released_at>std::chrono::seconds(60))reset_ready();
         std::vector<unsigned> stale;
         for(const auto& entry:seen)if(now-entry.second>lease_duration)stale.push_back(entry.first);
         for(unsigned id:stale)remove_locked(id);
-        if(state.members.empty()&&tickets.empty()){live_host=0;live_revision=0;live_name.clear();}
+        if(state.members.empty()&&tickets.empty()){live_host=0;live_revision=0;live_name.clear();live_deadline={};}
     }
     View view(unsigned id)const{auto v=state;v.self=id;return v;}
 public:
     void configure(std::string host,unsigned slots){
         std::lock_guard<std::mutex> l(mutex);owner=std::move(host);state={};
-        state.slots=name_ok(owner)&&slots&&slots<=max_slots?slots:0;next=1;seen.clear();committed.clear();tickets.clear();admitted.clear();live_host=0;live_revision=0;live_name.clear();released_at={};advance();
+        state.slots=name_ok(owner)&&slots&&slots<=max_slots?slots:0;next=1;seen.clear();committed.clear();tickets.clear();admitted.clear();live_host=0;live_revision=0;live_name.clear();live_deadline={};released_at={};advance();
     }
     std::string join(unsigned& id,const std::string& name,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
@@ -143,7 +149,7 @@ public:
         if(online>=state.slots)return "ERR pre_full";
         if(!state.members.empty()||!tickets.empty()||state.released)return "ERR live_busy";
         if(!next)return "ERR pre_id";
-        live_host=host;live_revision=revision;live_name=name;
+        live_host=host;live_revision=revision;live_name=name;live_deadline=now+std::chrono::seconds(60);
         id=next++;state.members.push_back({id,name,true,false});state.host=0;
         state.released=true;released_at=now;seen[id]=now;advance();
         return encode(view(id));
@@ -198,7 +204,9 @@ public:
         auto t=tickets.find(canonical(name));
         if(!state.member(id)||t==tickets.end()||t->second.member!=id||t->second.name!=name||
            t->second.token!=token||!t->second.waiting||t->second.sealed)return false;
-        t->second.sealed=true;t->second.expires=now+ticket_duration;seen[id]=now;return true;
+        t->second.sealed=true;t->second.expires=now+ticket_duration;
+        if(live_host)live_deadline=t->second.expires;
+        seen[id]=now;return true;
     }
     bool authorize_transfer(unsigned id,const std::string& name,const std::string& token,Clock::time_point now=Clock::now()){
         std::lock_guard<std::mutex> l(mutex);expire(now);
@@ -234,6 +242,7 @@ public:
             const auto t=tickets.find(canonical(it->name));
             if(t!=tickets.end()&&t->second.member==id)tickets.erase(t);
             if(it->entered)reset_ready();
+            if(live_host)live_deadline=now;
             seen[id]=now;return encode(view(id));
         }
         uint64_t expected=0;
@@ -269,6 +278,7 @@ public:
                 try{token=new_ticket();}catch(...){return "ERR handoff_unavailable";}
                 for(const auto& row:tickets)if(row.second.token==token)return "ERR handoff_unavailable";
                 tickets.emplace(key,Ticket{id,it->name,token,now+ticket_duration,live_host!=0,false});
+                if(live_host)live_deadline=now+ticket_duration;
                 seen[id]=now;return "TICKET1 "+token;
             }else return "ERR pre_arguments";
         }
