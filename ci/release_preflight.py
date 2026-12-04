@@ -231,6 +231,11 @@ if "--generated" in sys.argv:
     assert "cst_attachment::held(*actor)" in movement_hook
     assert "cst_attachment::torch_on(*actor)" in movement_hook
     assert "torch->torch_active()" in remote_visual and "ItemFromSlot(TORCH_SLOT)" in remote_visual
+    observed_attachments = remote_visual.split("inline std::string observe(const CActor& actor)",1)[1].split("class CstRemotePlayerObject",1)[0]
+    assert observed_attachments.index("ItemFromSlot(TORCH_SLOT)") < observed_attachments.index("actor.attached_objects()")
+    assert "ordered.emplace_back(section.c_str())" in observed_attachments
+    assert "attachment_list(ordered)" in observed_attachments
+    assert "[CST attachment visual]" in remote_visual
     publish = remote_visual.split("bool publish(CLevel& level)", 1)[1].split("bool owns_reservation(", 1)[0]
     assert publish.index("adopted_=true;") < publish.index("update_torch();")
     apply_pose = remote_visual.split("bool apply_pose(const Pose& p)", 1)[1].split("void net_Destroy()", 1)[0]

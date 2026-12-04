@@ -38,15 +38,28 @@ inline bool torch_on(const CActor& actor){
 inline std::string observe(const CActor& actor){
     if(!actor.g_Alive())return "-";
     std::set<std::string> chosen;
+    cst_equipment::Attachments ordered;
+    // The torch is equipped in its own slot, independently of whether
+    // the native attachment list includes it or its light is switched on.
+    if(const auto* torch=smart_cast<CTorch*>(actor.inventory().ItemFromSlot(TORCH_SLOT))){
+        if(torch->H_Parent()==&actor&&!torch->getDestroy()){
+            const auto section=torch->cNameSect();
+            if(section.c_str()&&configured(section.c_str())){
+                ordered.emplace_back(section.c_str());
+                chosen.insert(section.c_str());
+            }
+        }
+    }
     for(const auto* attachment:actor.attached_objects()){
         if(!attachment||!attachment->enabled())continue;
         const auto& item=attachment->object();
         if(item.H_Parent()!=&actor||item.getDestroy())continue;
         const auto section=item.cNameSect();
         if(!section.c_str()||!configured(section.c_str()))continue;
-        chosen.insert(section.c_str());
+        if(chosen.insert(section.c_str()).second)
+            ordered.emplace_back(section.c_str());
     }
-    return cst_equipment::attachment_list(cst_equipment::Attachments(chosen.begin(),chosen.end()));
+    return cst_equipment::attachment_list(ordered);
 }
 }
 class CstRemotePlayerObject final : public CGameObject {
@@ -194,7 +207,10 @@ class CstRemotePlayerObject final : public CGameObject {
             // Keep a failed entry until the equipment changes, avoiding
             // repeated allocation attempts every frame.
             auto& item=attachments_[name];
-            if(!cst_attachment::configured(name))continue;
+            if(!cst_attachment::configured(name)){
+                Msg("[CST attachment visual] local=%u section=%s result=config_missing",unsigned(ID()),name.c_str());
+                continue;
+            }
             const auto* section=name.c_str();
             const auto* mesh=pSettings->r_string(section,"visual");
             const auto* bone=pSettings->r_string(section,"attach_bone_name");
@@ -204,10 +220,16 @@ class CstRemotePlayerObject final : public CGameObject {
             const auto offset=pSettings->r_fvector3(section,"attach_position_offset");
             if(item.bone==u16(-1)||!std::isfinite(angle.x)||!std::isfinite(angle.y)||
                !std::isfinite(angle.z)||!std::isfinite(offset.x)||!std::isfinite(offset.y)||
-               !std::isfinite(offset.z)||!FS.exist("$game_meshes$",mesh))continue;
+               !std::isfinite(offset.z)||!FS.exist("$game_meshes$",mesh)){
+                Msg("[CST attachment visual] local=%u section=%s bone=%s mesh=%s result=invalid_attachment",
+                    unsigned(ID()),name.c_str(),bone,mesh);
+                continue;
+            }
             item.offset.setHPB(angle.x,angle.y,angle.z);
             item.offset.c=offset;
             item.visual=GEnv.Render->model_Create(mesh);
+            Msg("[CST attachment visual] local=%u section=%s bone=%s mesh=%s loaded=%u",
+                unsigned(ID()),name.c_str(),bone,mesh,item.visual?1u:0u);
         }
         for(auto& row:attachments_){
             auto& item=row.second;item.ready=false;
