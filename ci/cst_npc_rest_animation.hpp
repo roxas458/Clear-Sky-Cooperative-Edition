@@ -136,6 +136,23 @@ inline bool definition_allowed(const std::string& clip,bool once,bool fx,bool ro
     return allowed(clip)&&!transition_allowed(clip);
 }
 inline constexpr unsigned unknown_phase=1000;
+// Suppress replay of a completed finite clip while the same observed
+// occurrence is renewed. A new name or a clear phase wrap is a new occurrence.
+class FiniteReplay {
+    std::string name_;
+    unsigned phase_=unknown_phase;
+    bool complete_=false;
+public:
+    void clear(){name_.clear();phase_=unknown_phase;complete_=false;}
+    void observe(const std::string& name,unsigned phase,bool finite){
+        if(!finite||phase>=unknown_phase){clear();return;}
+        if(name_!=name||(phase_>=750&&phase_ < unknown_phase&&phase<=250))
+            complete_=false;
+        name_=name;phase_=phase;
+    }
+    void finish(){if(!name_.empty())complete_=true;}
+    bool blocked()const{return complete_;}
+};
 inline bool phase_valid(unsigned phase){return phase<=unknown_phase;}
 inline unsigned sample_phase(float current,float total,bool once){
     if(!std::isfinite(current)||!std::isfinite(total)||current<0||total<=.001f)return unknown_phase;

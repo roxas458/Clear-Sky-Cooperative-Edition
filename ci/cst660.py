@@ -2086,6 +2086,23 @@ edit(application,'    cst_shutdown::write("device shutdown begin");',
     if (g_pGamePersistent)
         g_pGamePersistent->CstDisconnectForShutdown();
     cst_shutdown::write("device shutdown begin");''')
+# Build 80: trace font instances across render teardown. No engine logger
+# is used here, since a surviving static owner may run after Core._destroy().
+font_source=engine/"GameFont.cpp"
+edit(font_source,'#include "GameFont.h"','#include "GameFont.h"\n#include "xrCore/cst_shutdown_trace.hpp"\n#include <cstdio>')
+edit(font_source,'    pFontRender->Initialize(cShader, cTexture);',
+    '''    pFontRender->Initialize(cShader, cTexture);
+    char cst_font_detail[512]{};
+    std::snprintf(cst_font_detail,sizeof(cst_font_detail),"font=%p render=%p shader=%.120s texture=%.200s",
+        static_cast<void*>(this),static_cast<void*>(pFontRender),cShader,cTexture);
+    cst_shutdown::write("font initialized",cst_font_detail);''')
+edit(font_source,'    GEnv.RenderFactory->DestroyFontRender(pFontRender);',
+    '''    char cst_font_detail[128]{};
+    std::snprintf(cst_font_detail,sizeof(cst_font_detail),"font=%p render=%p",
+        static_cast<void*>(this),static_cast<void*>(pFontRender));
+    cst_shutdown::write("font destroy begin",cst_font_detail);
+    GEnv.RenderFactory->DestroyFontRender(pFontRender);
+    cst_shutdown::write("font destroy complete",cst_font_detail);''')
 # Join task workers while the global scheduler and core facilities are
 # still valid. Explicit Shutdown is idempotent; the destructor is the
 # fallback for other owners of TaskManager.
@@ -2308,11 +2325,12 @@ manager=root/"stalker_animation_manager.h"
 manager_cpp=root/"stalker_animation_manager.cpp"
 manager_update=root/"stalker_animation_manager_update.cpp"
 copyfile("ci/cst_stalker_rest_animation.inc",root/"cst_stalker_rest_animation.inc")
-edit(manager,'#include "stalker_animation_pair.h"','#include <string>\n#include "stalker_animation_pair.h"')
+edit(manager,'#include "stalker_animation_pair.h"','#include <string>\n#include "cst_npc_rest_animation.hpp"\n#include "stalker_animation_pair.h"')
 edit(manager,'    IKinematicsAnimated* m_skeleton_animated;','    IKinematicsAnimated* m_skeleton_animated=nullptr;')
 edit(manager,'    CStalkerAnimationPair m_script;',
     '''    CStalkerAnimationPair m_script;
     CStalkerAnimationPair m_cst_rest_pair;
+    cst_rest_animation::FiniteReplay m_cst_rest_replay;
     std::string m_cst_rest_name;
     u64 m_cst_rest_epoch=0;
     u32 m_cst_rest_until=0;

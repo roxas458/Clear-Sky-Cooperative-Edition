@@ -89,6 +89,7 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
     if(!cst_rest_definition(name,def))return reject("definition_rejected");
     if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return reject("moving");
     if((def->flags&esmStopAtEnd)&&phase==cst_rest_animation::unknown_phase)return reject("unknown_finite_phase");
+    m_cst_rest_replay.observe(name,phase,(def->flags&esmStopAtEnd)!=0);
     if(m_cst_rest_name!=name)
         Msg("[CST NPC activity] native id=%u clip=%s phase=%u",object().ID(),name.c_str(),phase);
     m_cst_rest_name=name;
@@ -99,6 +100,7 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
     return true;
 }
 void CStalkerAnimationManager::cst_rest_reset(){
+    m_cst_rest_replay.clear();
     m_cst_rest_name.clear();m_cst_rest_epoch=0;m_cst_rest_until=0;
     m_cst_rest_phase=cst_rest_animation::unknown_phase;m_cst_rest_phase_pending=false;
     m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
@@ -111,6 +113,7 @@ bool CStalkerAnimationManager::cst_rest_play(){
         !m_global_selector&&!m_global_callback&&!m_global_modifier&&
         cst_rest_animation::stationary(std::abs(object().movement().speed()));
     if(ready){
+        if(m_cst_rest_replay.blocked())return false;
         const auto motion=m_skeleton_animated->ID_Cycle_Safe(m_cst_rest_name.c_str());
         const auto* def=motion?m_skeleton_animated->LL_GetMotionDef(motion):nullptr;
         if(cst_rest_definition(m_cst_rest_name,def)){
@@ -124,7 +127,12 @@ bool CStalkerAnimationManager::cst_rest_play(){
             if(!first&&!cst_live_rest_blend(*m_skeleton_animated,m_cst_rest_pair)){
                 if(def->flags&esmStopAtEnd){
                     global().reset();head().reset();torso().reset();legs().reset();
-                    cst_rest_reset();return false;
+                    m_cst_rest_replay.finish();
+                    m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
+                    m_cst_rest_playing=false;
+                    // Keep the completed occurrence until a new clip, clear
+                    // phase wrap, or expiry. Do not replay on each snapshot.
+                    return false;
                 }
                 m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
                 first=true;

@@ -255,6 +255,7 @@ if "--generated" in sys.argv:
     assert "->LL_MotionDefName_dbg(" not in animation
     assert "cst_rest_animation::correction" in animation and "m_cst_rest_phase_pending=false" in animation
     assert "cst_rest_animation::definition_allowed" in animation
+    assert "m_cst_rest_replay.finish();" in animation and "m_cst_rest_replay.blocked()" in animation
     assert "const bool mix=(def->flags&esmNoMix)==0;" in animation
     assert "[CST NPC rest sample]" in animation and "[CST NPC rest receive]" in animation
     assert "result=no_playback" in animation
@@ -391,6 +392,9 @@ if "--generated" in sys.argv:
     assert "FILE_APPEND_DATA" in shutdown_trace and "FlushFileBuffers(file)" in shutdown_trace
     assert "C++ terminate before BugTrap" in shutdown_debug and "BT_CallCppFilter();" in shutdown_debug
     assert 'cst_shutdown::write("CApplication destructor body complete");' in shutdown_app
+    font_source = (root / "upstream/src/xrEngine/GameFont.cpp").read_text(encoding="utf-8")
+    assert 'cst_shutdown::write("font initialized",cst_font_detail);' in font_source
+    assert font_source.index('cst_shutdown::write("font destroy begin"') < font_source.index("GEnv.RenderFactory->DestroyFontRender(pFontRender);") < font_source.index('cst_shutdown::write("font destroy complete"')
     assert "cst_shutdown_trace_test" in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     shutdown_core = (root / "upstream/src/xrCore/xrCore.cpp").read_text(encoding="utf-8")
     task_source = (root / "upstream/src/xrCore/Threading/TaskManager.cpp").read_text(encoding="utf-8")
