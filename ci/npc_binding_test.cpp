@@ -2,6 +2,11 @@
 #include <cassert>
 #include <iostream>
 #include <sstream>
+// Keep every check active in Debug and Release. MSVC Debug assert can
+// open a modal dialog on an unattended runner; report a failing expression
+// and source line instead of waiting for user interaction.
+#undef assert
+#define assert(expr) do { if (!(expr)) { std::cerr << "NPC binding check failed at line " << __LINE__ << ": " << #expr << std::endl; return 1; } } while (false)
 using namespace cst_npc_binding;
 int main(){
     Entity host{7,"npc","marsh","team_1",2,0,0,1};
