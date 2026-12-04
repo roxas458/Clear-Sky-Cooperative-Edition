@@ -1179,6 +1179,27 @@ edit(manager,'''                if ((state == eTaskStateFail) || (state == eTask
                        static_cast<unsigned>(objectives),static_cast<unsigned>(i)))continue;
                 if ((state == eTaskStateFail) || (state == eTaskStateCompleted))
                     SetTaskState(t, state, i);''')
+# Native per-participant condition: extend the bounded POSEACTOR4
+# presentation token without changing the existing bridge ABI. Old tokens
+# remain readable; all peers need the same updated build for the extension.
+edit(hook,'#include "cst_player_equipment.hpp"','#include "cst_player_equipment.hpp"\n#include "ActorCondition.h"\n#include "Inventory.h"')
+edit(hook,'cst_equipment::presentation(appearance,cst_attachment::observe(*actor)).c_str()',
+    '''cst_equipment::actor_presentation(appearance,cst_attachment::observe(*actor),
+                    {true,actor->g_Alive()?cst_equipment::quantize(actor->conditions().GetHealth()):0u,
+                    cst_equipment::quantize(actor->conditions().GetPower()),
+                    cst_equipment::quantize(actor->conditions().GetRadiation()),
+                    static_cast<unsigned>(std::min<std::size_t>(actor->inventory().m_all.size(),65535)),
+                    actor->get_money()}).c_str()''')
+# The existing actor registry binds each presentation to the submitting
+# connection. Reject health inconsistent with its native life state.
+edit("src/server.cpp",'        if(!end(in)) return "ERR invalid_position";\n        if(native_actor&&!world.actor_registry.observe',
+    '''        if(attachment_pose){
+            cst_equipment::Presentation state;
+            if(!cst_equipment::parse_presentation(appearance,state)||
+                (state.actor.present&&!alive&&state.actor.health))return "ERR actor_condition";
+        }
+        if(!end(in)) return "ERR invalid_position";
+        if(native_actor&&!world.actor_registry.observe''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
