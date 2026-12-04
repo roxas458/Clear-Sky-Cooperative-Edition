@@ -64,6 +64,16 @@ public:
         auto it=active_.find(p.connection);
         return it!=active_.end()&&same(it->second.peer,p);
     }
+    Handle handle(const Peer& p)const{
+        auto it=active_.find(p.connection);
+        return it!=active_.end()&&same(it->second.peer,p)?it->second.handle:Handle{};
+    }
+    bool detach(const Peer& p,Handle h){
+        if(!contains(p))return false;
+        auto& e=active_.at(p.connection);
+        if(h.id==no_object||!h.instance||e.handle.id!=h.id||e.handle.instance!=h.instance)return false;
+        retire(e);e.handle={};return true;
+    }
     // Caller must verify that the engine allocated this exact object and
     // that it belongs to the dedicated remote-player factory.
     bool attach(const Peer& p,Handle h,unsigned local_actor_id){
