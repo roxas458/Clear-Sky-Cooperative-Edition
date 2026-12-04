@@ -5,10 +5,11 @@
 using namespace cst_native;
 int main(){
     assert(rows(Page::Home).size()==6&&rows(Page::Home)[0].action==Action::BrowseServers&&rows(Page::Home)[4].action==Action::ManageLocal);
-    assert(rows(Page::Create).size()==7&&rows(Page::Join).size()==8);
+    assert(rows(Page::Create).size()==7&&rows(Page::Join).size()==7);
     assert(rows(Page::Continue)[0].action==Action::BrowseCampaigns);
-    assert(rows(Page::Join)[4].action==Action::Settings);
-    assert(rows(Page::JoinSettings).size()==2&&rows(Page::JoinSettings)[0].action==Action::NpcSync&&rows(Page::JoinSettings)[1].action==Action::Back);
+    assert(rows(Page::Join)[4].action==Action::Check);
+    for(const auto& row:rows(Page::Join))assert(row.action!=Action::Settings&&row.action!=Action::NpcSync);
+    assert(rows(Page::JoinSettings).size()==1&&rows(Page::JoinSettings)[0].action==Action::Back);
     assert(rows(Page::StopLocal).size()==2&&rows(Page::StopLocal)[0].action==Action::ConfirmStop&&rows(Page::StopLocal)[1].action==Action::Back);
     assert(rows(Page::Session).size()==4&&rows(Page::Session)[0].action==Action::RuntimeToggle&&rows(Page::Session)[1].action==Action::DeactivateNetwork&&rows(Page::Session)[2].action==Action::LeaveSession);
     assert(rows(Page::Deactivate).size()==2&&rows(Page::Deactivate)[0].action==Action::ConfirmDeactivate);
