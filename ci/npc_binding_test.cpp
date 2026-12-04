@@ -64,5 +64,25 @@ int main(){
     host.detail.health=.4f;assert(sample(3).health_confirmed.empty());
     assert(sample(4).health_confirmed.count(7)==1);
     assert(sample(6).health_confirmed.empty());
-    std::cout<<"PASS NPC state confirmation, stationary and health authority, gaps and exclusions\n";
+    // A stationary host must not hold its guest counterpart 1 m away.
+    local=host;local.id=99;local.x=host.x+1.f;
+    assert(!position_aligned(local,host));
+    local.x=host.x+.2f;assert(position_aligned(local,host));
+    // Direct correction rejects vertical differences > .6 m. The existing
+    // validated graph route is now allowed within the former 6 m gap.
+    local=host;local.id=99;local.y=host.y+1.f;
+    cst_native::Step step;
+    assert(!cst_native::step(local,host,step));
+    assert(cst_native::follow_goal(local,host));
+    local.y=host.y+4.f;assert(!cst_native::follow_goal(local,host));
+    // Unseen exact identities are counted, not considered safe to delete.
+    local=host;local.id=99;
+    auto extra=local;extra.id=100;extra.detail.name="guest_extra";
+    b.clear();b.update(1,1,"marsh",{{7,host}},{local,extra},now);
+    assert(b.guest_only()==1);
+    auto extra_duplicate=extra;extra_duplicate.id=101;
+    b.update(1,2,"marsh",{{7,host}},{local,extra,extra_duplicate},now);
+    assert(b.guest_only()==0);
+    b.clear();assert(b.guest_only()==0);
+    std::cout<<"PASS NPC state confirmation, position convergence, coverage, gaps and exclusions\n";
 }
