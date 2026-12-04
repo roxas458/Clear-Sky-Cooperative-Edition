@@ -15,7 +15,7 @@ menu=root/"ui/UIMMShniaga.cpp"
 header=root/"ui/UIMMShniaga.h"
 # Reuse the A catalogue rather than allocating a second identity space.
 edit(server,'    if(op=="ALIFESHARED"||op=="ALIFEPAGE"){',
-    '''    if(op=="TERRITORYINFO"||op=="TERRITORYPAGE"||op=="TERRITORYEVENTS"||op=="TERRITORYSAMPLE"){
+    '''    if(op=="TERRITORYINFO"||op=="TERRITORYPAGE"||op=="TERRITORYEVENTS"||op=="TERRITORYSAMPLE"||op=="FACTIONPAGE"){
         auto& registry=world.zone.registry;
         registry.expire(world.host);
         if(op=="TERRITORYINFO")return end(in)?registry.territory_info():"ERR territory_arguments";
@@ -28,6 +28,7 @@ edit(server,'    if(op=="ALIFESHARED"||op=="ALIFEPAGE"){',
         }
         if(!(in>>d)||!end(in)||!cst_authority::number(b,revision)||!cst_authority::number(c,offset)||
            !cst_authority::number(d,count)||offset>cst_zone::row_limit||!count||count>32)return "ERR territory_page";
+        if(op=="FACTIONPAGE")return registry.faction_page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
         if(op=="TERRITORYSAMPLE")return registry.territory_sample(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
         return registry.territory_page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
     }
