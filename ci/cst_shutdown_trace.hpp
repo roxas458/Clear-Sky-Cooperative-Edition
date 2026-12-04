@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
+#include <cstdint>
 #include <cwchar>
 #include <exception>
 namespace cst_shutdown {
@@ -56,11 +57,43 @@ inline void structured_exception(unsigned long code) noexcept {
     _snprintf_s(text,sizeof(text),_TRUNCATE,"exception code 0x%08lX",code);
     write("UnhandledFilter",text);
 }
+inline void exception_origin(const void* address) noexcept {
+    const DWORD error=GetLastError();
+    MEMORY_BASIC_INFORMATION region{};
+    char module[1024]{},detail[1400]{};
+    if(address&&VirtualQuery(address,&region,sizeof(region))&&region.AllocationBase&&
+        region.Type==MEM_IMAGE) {
+        const DWORD n=GetModuleFileNameA(static_cast<HMODULE>(region.AllocationBase),
+            module,static_cast<DWORD>(sizeof(module)));
+        if(n&&n<sizeof(module)){
+            const char* leaf=std::strrchr(module,'\\');
+            const auto offset=reinterpret_cast<std::uintptr_t>(address)-
+                reinterpret_cast<std::uintptr_t>(region.AllocationBase);
+            _snprintf_s(detail,sizeof(detail),_TRUNCATE,"module=%s RVA=0x%llX",
+                leaf?leaf+1:module,static_cast<unsigned long long>(offset));
+        }
+    }
+    write("fault origin",detail[0]?detail:"module unavailable");
+    using GetDescription=HRESULT (WINAPI*)(HANDLE,PWSTR*);
+    const auto kernel=GetModuleHandleW(L"kernel32.dll");
+    const auto get_description=kernel?reinterpret_cast<GetDescription>(
+        GetProcAddress(kernel,"GetThreadDescription")):nullptr;
+    PWSTR name=nullptr;
+    if(get_description&&SUCCEEDED(get_description(GetCurrentThread(),&name))&&name){
+        char utf8[512]{};
+        if(WideCharToMultiByte(CP_UTF8,0,name,-1,utf8,static_cast<int>(sizeof(utf8)),nullptr,nullptr)
+            &&utf8[0])
+            write("fault thread name",utf8);
+    }
+    if(name)LocalFree(name);
+    SetLastError(error);
+}
 }
 #else
 namespace cst_shutdown {
 inline void write(const char*,const char* = nullptr) noexcept {}
 inline void exception(const char*) noexcept {}
 inline void structured_exception(unsigned long) noexcept {}
+inline void exception_origin(const void*) noexcept {}
 }
 #endif
