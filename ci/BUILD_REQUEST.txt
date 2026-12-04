@@ -19,3 +19,5 @@ Retry after Build #55: NPC appearance overlay now preserves existing A locomotio
 Retry after Build #56: preserve native panel cancellation when clearing peer marker cache. Verified 16 subsequent literal upstream edit anchors in seven files against pinned OpenXRay; full source generation and compile/test pending. Source 57f384f8530038e52f83b02d69310d1416ff02bf.
 
 Retry after Build #57: preserve Dynamic World reset and exclusive door authority; nine related textual edit anchors verified; improve strict anchor failure context. Source e65d13a7b6cd0b6b5ac661b2bad5d3ce053b8f50. Full Windows compilation and tests pending.
+
+Retry after Build #58: remove redundant ActorCondition/Inventory include anchors and preserve native inventory/equipment header integration; four related include edits replayed with no duplicates. Source 2009774ac5cfc0aeaec9c95c76986f7fb6847e6d. Full 0.74.0 Windows compile and tests pending.
