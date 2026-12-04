@@ -60,8 +60,10 @@ struct View {
             current.emplace(entry.first,r);
             const auto& baseline=fresh?previous:shown;
             const auto old=baseline.find(entry.first);
-            if(old!=baseline.end()&&old->second.id==r.id)
-                ready.emplace_back(entry.first,r);
+            if(old!=baseline.end()&&old->second.id==r.id){
+                // A cached revision cannot authorize a new position.
+                ready.emplace_back(entry.first,fresh?r:old->second);
+            }
         }
         std::sort(ready.begin(),ready.end(),[&](const auto& a,const auto& b){
             const auto da=distance(a.second,x,y,z),db=distance(b.second,x,y,z);
