@@ -52,12 +52,21 @@ inline Look observe_look(float x,float y,float z){
 inline bool valid_look(const Look& look){
     return !look.present||(look.yaw<3600&&look.pitch<=1800);
 }
+// Additional native condition observations, never commands to apply effects.
+struct Effects {
+    bool present=false;
+    unsigned psy=0,satiety=0,max_power=0;
+};
+inline bool valid_effects(const Effects& e){
+    return !e.present||(e.psy<=1000&&e.satiety<=1000&&e.max_power<=1000);
+}
 struct ActorState {
     bool present=false;
     unsigned health=0,power=0,radiation=0,items=0;
     uint32_t money=0;
     Grounding grounding=Grounding::unknown;
     Look look;
+    Effects effects;
 };
 inline unsigned quantize(float value){
     if(!std::isfinite(value)||value<=0.f)return 0;
@@ -74,14 +83,27 @@ inline bool number(const std::string& value,uint64_t limit,uint64_t& out){
     out=n;return true;
 }
 inline bool valid_state(const ActorState& s){
-    return s.present&&s.health<=1000&&s.power<=1000&&s.radiation<=1000&&s.items<=65535&&static_cast<unsigned>(s.grounding)<=6&&valid_look(s.look);
+    return s.present&&s.health<=1000&&s.power<=1000&&s.radiation<=1000&&s.items<=65535&&static_cast<unsigned>(s.grounding)<=6&&valid_look(s.look)&&valid_effects(s.effects);
 }
 inline bool decode_state(const std::string& encoded,ActorState& output){
-    const auto look_pos=encoded.find('!');
-    const auto wire=encoded.substr(0,look_pos);
+    const auto effect_pos=encoded.find('^');
+    const auto base=encoded.substr(0,effect_pos);
+    Effects effects;
+    if(effect_pos!=std::string::npos){
+        const auto suffix=encoded.substr(effect_pos+1);
+        uint64_t v[3]={};size_t pos=0;
+        for(unsigned i=0;i<3;++i){
+            const auto end=suffix.find(':',pos);
+            if((i==2)!=(end==std::string::npos)||!number(suffix.substr(pos,end-pos),1000,v[i]))return false;
+            if(end!=std::string::npos)pos=end+1;
+        }
+        effects={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2])};
+    }
+    const auto look_pos=base.find('!');
+    const auto wire=base.substr(0,look_pos);
     Look look;
     if(look_pos!=std::string::npos){
-        const auto suffix=encoded.substr(look_pos+1);
+        const auto suffix=base.substr(look_pos+1);
         const auto colon=suffix.find(':');uint64_t yaw=0,pitch=0;
         if(colon==std::string::npos||!number(suffix.substr(0,colon),3599,yaw)||
            !number(suffix.substr(colon+1),1800,pitch))return false;
@@ -98,7 +120,7 @@ inline bool decode_state(const std::string& encoded,ActorState& output){
         pos=end+1;
     }
     if(fields<5)return false;
-    output={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2]),unsigned(v[3]),uint32_t(v[4]),static_cast<Grounding>(v[5]),look};
+    output={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2]),unsigned(v[3]),uint32_t(v[4]),static_cast<Grounding>(v[5]),look,effects};
     return true;
 }
 struct Presentation {
@@ -135,20 +157,21 @@ inline std::string actor_presentation(const std::string& mesh,const std::string&
         std::to_string(s.radiation)+":"+std::to_string(s.items)+":"+std::to_string(s.money)+
         (s.grounding==Grounding::unknown?std::string{}:":"+std::to_string(static_cast<unsigned>(s.grounding)));
     const auto look=s.look.present?"!"+std::to_string(s.look.yaw)+":"+std::to_string(s.look.pitch):std::string{};
-    // Never discard a valid appearance or attachment solely for camera
-    // metadata. A long presentation may omit this optional observation.
-    if(visual.size()+suffix.size()<=160){
-        if(visual.size()+suffix.size()+look.size()<=160)return visual+suffix+look;
-        return visual+suffix;
-    }
-    // Keep an intact observation within the fixed-size bridge ABI. Prefer
-    // the configured model, then fall back to the existing outfit slot.
+    const auto effects=s.effects.present?"^"+std::to_string(s.effects.psy)+":"+
+        std::to_string(s.effects.satiety)+":"+std::to_string(s.effects.max_power):std::string{};
+    // Preserve the model/attachment before optional metadata. Report
+    // omitted observations as unknown, not zero.
+    auto finish=[&](const std::string& base){
+        auto out=base+suffix;
+        if(out.size()+look.size()+effects.size()<=160)return out+look+effects;
+        if(out.size()+effects.size()<=160&&!effects.empty())return out+effects;
+        if(out.size()+look.size()<=160)return out+look;
+        return out;
+    };
+    if(visual.size()+suffix.size()<=160)return finish(visual);
     const auto base=presentation(mesh,"-");
-    if(base.size()+suffix.size()<=160){
-        if(base.size()+suffix.size()+look.size()<=160)return base+suffix+look;
-        return base+suffix;
-    }
-    return "-"+suffix+look;
+    if(base.size()+suffix.size()<=160)return finish(base);
+    return finish("-");
 }
 class Catalog {
     std::map<std::string,std::string> meshes_;
