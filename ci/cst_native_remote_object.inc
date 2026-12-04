@@ -1,5 +1,6 @@
 // Included in the Windows xrGame frame integration after engine headers.
 #include "cst_player_equipment.hpp"
+#include "cst_native_player_lifetime.hpp"
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
 // Resolve the attachment only from the receiving game's local LTX data.
@@ -30,6 +31,8 @@ inline std::string observe(const CActor& actor){
 class CstRemotePlayerObject final : public CGameObject {
     bool spatial_registered_=false;
     bool initialized_=false;
+    bool adopted_=false;
+    cst_native_player::Identity peer_identity_;
     unsigned previous_motion_=~0u;
     Fbox fallback_box_{};
     CCF_Shape* body_query_=nullptr;
@@ -98,6 +101,17 @@ public:
         reservation_id_=id;reservation_ticket_=ticket;
     }
     u64 reservation_ticket()const{return reservation_ticket_;}
+    bool matches_peer(const cst_native_player::Peer& peer)const{return peer_identity_.matches(peer);}
+    bool publish(CLevel& level){
+        if(!initialized_||adopted_||getDestroy()||
+           level.Objects.net_Find(ID())!=static_cast<IGameObject*>(this)||
+           !owns_reservation(level,reservation_ticket_))return false;
+        adopted_=true;
+        Center(spatial.sphere.P);spatial.sphere.R=Radius();
+        setVisible(true);
+        SpatialBase::spatial_register();spatial_registered_=true;
+        return true;
+    }
     bool owns_reservation(const CLevel& level,u64 expected)const{
         return expected&&reservation_ticket_==expected&&reservation_level_==&level&&level.Server==reservation_server_&&
             reservation_server_->CstOwnsPeerId(reservation_id_,reservation_ticket_);
@@ -128,9 +142,9 @@ public:
                 GEnv.Render->add_Visual(context,root,attachment_visual_,attachment_transform_);
         }
     }
-    bool prepare(u16 id,const char* name,const std::string& model){
+    bool prepare(u16 id,const char* name,const std::string& model,const cst_native_player::Peer& peer){
         if(initialized_||id==u16(-1)||!name||!*name||
-           model.empty()||!FS.exist("$game_meshes$",model.c_str()))return false;
+           model.empty()||!FS.exist("$game_meshes$",model.c_str())||!peer_identity_.bind(peer))return false;
         // The local configured player mesh is the only permitted asset source.
         auto* visual=GEnv.Render->model_Create(model.c_str());
         if(!visual)return false;
@@ -168,7 +182,7 @@ public:
     }
     const cst_equipment::ActorState& observed_actor_state()const{return actor_state_;}
     bool body_pose(Fvector& feet,unsigned& motion)const{
-        if(!initialized_||!body_query_||!getVisible()||getDestroy())return false;
+        if(!initialized_||!adopted_||!body_query_||!getVisible()||getDestroy())return false;
         feet=Position();motion=body_motion_;return true;
     }
     bool body_pick(const Fvector& eye,const Fvector& direction,float limit,float& hit){
@@ -188,7 +202,7 @@ public:
     }
     template<class Pose>
     bool apply_pose(const Pose& p){
-        if(!initialized_||getDestroy()||!Visual()||
+        if(!initialized_||getDestroy()||!Visual()||!matches_peer({p.id,p.binding,p.incarnation})||
            !std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)||!std::isfinite(p.yaw))return false;
         auto* anim=Visual()->dcast_PKinematicsAnimated();
         if(!anim)return false;
@@ -217,14 +231,17 @@ public:
         actor_state_={};
         if(cst_equipment::parse_presentation(p.appearance,observed))actor_state_=observed.actor;
         update_attachment(p.appearance);
-        Center(spatial.sphere.P);spatial.sphere.R=Radius();
-        setVisible(true);
-        if(!spatial_registered_){SpatialBase::spatial_register();spatial_registered_=true;}
-        else SpatialBase::spatial_move();
+        // A prepared object is not yet a registered world participant.
+        // Publication occurs only after successful object-list adoption.
+        if(adopted_){
+            Center(spatial.sphere.P);spatial.sphere.R=Radius();
+            setVisible(true);
+            if(spatial_registered_)SpatialBase::spatial_move();
+        }
         return true;
     }
     void net_Destroy() override {
-        clear_attachment();actor_state_={};
+        clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();
         xr_delete(body_query_);body_stance_=~0u;
         if(spatial_registered_){SpatialBase::spatial_unregister();spatial_registered_=false;}
         if(initialized_){CstDestroyRemoteIdentity();initialized_=false;}
@@ -246,13 +263,14 @@ CstRemotePlayerObject* create(CLevel& level,const char* name,
         level.Server->CstReleasePeerId(id,ticket);return nullptr;
     }
     auto* object=xr_new<CstRemotePlayerObject>();
-    if(!object->prepare(id,name,model)){
+    if(!object->prepare(id,name,model,{pose.id,pose.binding,pose.incarnation})){
         xr_delete(object);level.Server->CstReleasePeerId(id,ticket);return nullptr;
     }
     if(!object->apply_pose(pose)||!level.Objects.CstAdoptTransient(object)){
         object->rollback();xr_delete(object);level.Server->CstReleasePeerId(id,ticket);return nullptr;
     }
     object->own_reservation(level,id,ticket);
+    if(!object->publish(level)){object->setDestroy(true);return nullptr;}
     return object;
 }
 inline CstRemotePlayerObject* find(CLevel& level,u16 id,std::uintptr_t instance,u64 ticket){
