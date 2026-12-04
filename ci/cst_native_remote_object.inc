@@ -35,6 +35,7 @@ class CstRemotePlayerObject final : public CGameObject {
     CCF_Shape* body_query_=nullptr;
     unsigned body_stance_=~0u;
     unsigned body_motion_=0;
+    cst_equipment::ActorState actor_state_{};
     IRenderVisual* attachment_visual_=nullptr;
     std::string attachment_section_="-";
     u16 attachment_bone_=u16(-1);
@@ -165,6 +166,7 @@ public:
         }
         body_motion_=motion;
     }
+    const cst_equipment::ActorState& observed_actor_state()const{return actor_state_;}
     bool body_pose(Fvector& feet,unsigned& motion)const{
         if(!initialized_||!body_query_||!getVisible()||getDestroy())return false;
         feet=Position();motion=body_motion_;return true;
@@ -211,6 +213,9 @@ public:
         }
         XFORM().rotateY(p.yaw);Position().set(p.x,p.y,p.z);
         update_body(p.motion);
+        cst_equipment::Presentation observed;
+        actor_state_={};
+        if(cst_equipment::parse_presentation(p.appearance,observed))actor_state_=observed.actor;
         update_attachment(p.appearance);
         Center(spatial.sphere.P);spatial.sphere.R=Radius();
         setVisible(true);
@@ -219,7 +224,7 @@ public:
         return true;
     }
     void net_Destroy() override {
-        clear_attachment();
+        clear_attachment();actor_state_={};
         xr_delete(body_query_);body_stance_=~0u;
         if(spatial_registered_){SpatialBase::spatial_unregister();spatial_registered_=false;}
         if(initialized_){CstDestroyRemoteIdentity();initialized_=false;}
