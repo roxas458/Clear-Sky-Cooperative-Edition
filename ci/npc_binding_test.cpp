@@ -1,6 +1,7 @@
 #include "../engine/cst_npc_binding.hpp"
 #include <cassert>
 #include <iostream>
+#include <sstream>
 using namespace cst_npc_binding;
 int main(){
     Entity host{7,"npc","marsh","team_1",2,0,0,1};
@@ -84,5 +85,39 @@ int main(){
     b.update(1,2,"marsh",{{7,host}},{local,extra,extra_duplicate},now);
     assert(b.guest_only()==0);
     b.clear();assert(b.guest_only()==0);
-    std::cout<<"PASS NPC state confirmation, position convergence, coverage, gaps and exclusions\n";
+    // Name replication is distinct from native identity and requires two
+    // fresh, agreeing snapshots of an ordinary NPC with the same model.
+    host.kind="npc";host.detail.display_name="Alex Test";
+    local=host;local.id=99;local.detail.display_name="Guest Name";
+    b.clear();assert(sample(1).name_confirmed.empty());
+    assert(sample(2).name_confirmed.count(7)==1);
+    host.detail.display_name="Another Name";
+    assert(sample(3).name_confirmed.empty());
+    assert(sample(4).name_confirmed.count(7)==1);
+    local.detail.model="actors\\stalker_nebo\\stalker_nebo_2.ogf";
+    assert(sample(5).confirmed.empty()&&b.model_mismatch()==1);
+    local.detail.model=host.detail.model;
+    auto wrong_model=local;wrong_model.id=100;
+    wrong_model.detail.model="actors\\stalker_nebo\\stalker_nebo_2.ogf";
+    assert(b.update(1,6,"marsh",{{7,host}},{local,wrong_model},now).confirmed.empty());
+    assert(b.model_mismatch()==0);
+    assert(sample(7).name_confirmed.empty());
+    assert(sample(8).name_confirmed.count(7)==1);
+    // Round trip raw localized engine bytes without whitespace or separator
+    // corruption; retain support for old snapshots without the name field.
+    auto detail=host.detail;detail.display_name="NPC \xc0\xe1 | test";
+    std::ostringstream wire;cst_detail::write(wire,detail);
+    std::istringstream read(wire.str());cst_detail::Detail decoded;
+    assert(cst_detail::read(read,decoded)&&cst_detail::equal(detail,decoded));
+    detail.display_name.clear();
+    std::ostringstream legacy;cst_detail::write(legacy,detail);
+    std::istringstream old(legacy.str());assert(cst_detail::read(old,decoded)&&decoded.display_name.empty());
+    std::string name;
+    assert(!cst_detail::display_name_decode("00",name));
+    assert(!cst_detail::display_name_decode("0a",name));
+    assert(!cst_detail::display_name_decode("xyz",name));
+    assert(!cst_detail::display_name_decode(std::string(194,'a'),name));
+    std::istringstream malformed(legacy.str()+" N 00");
+    assert(!cst_detail::read(malformed,decoded));
+    std::cout<<"PASS NPC identity, name replication, model divergence, position and coverage\n";
 }
