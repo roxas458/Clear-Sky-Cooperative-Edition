@@ -15,6 +15,14 @@ def edit(path,old,new,count=1):
 
 root=Path("upstream/src/xrGame")
 hook=root/"cst_engine_hook.hpp"
+# Correct convergence gaps in the final generated policy, without changing
+# identity, native graph, lifecycle, script or player-clearance checks.
+for folder in (Path("engine"), root):
+    edit(folder/"cst_native_npc.hpp","d2>36.f && d2<=6400.f","d2>=.45f*.45f && d2<=6400.f")
+edit(hook,"confirmed.stationary.count(match.host_id)&&cst_exp::idle_lease(here,host)",
+    "confirmed.stationary.count(match.host_id)&&cst_npc_binding::position_aligned(here,host)&&cst_exp::idle_lease(here,host)")
+edit(hook,'+" unmatched "+std::to_string(npc_unmatched)+" excluded "+std::to_string(npc_excluded);',
+    '+" host unmatched "+std::to_string(npc_unmatched)+" guest-only keys "+std::to_string(npc_bindings.guest_only())+" excluded "+std::to_string(npc_excluded);')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
