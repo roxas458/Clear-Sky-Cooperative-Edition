@@ -1245,6 +1245,59 @@ edit(hook,'    void configure_appearance(CActor& actor){',
     void configure_appearance(CActor& actor){''')
 edit(hook,'actor->get_money()}).c_str()',
     'actor->get_money(),observe_grounding(*actor)}).c_str()')
+# Native interaction: select registered players even when no fallback proxy
+# could be allocated. Preserve original player name and faction for callers.
+edit(hook,'    bool player_target(const Fvector& eye,const Fvector& dir,float range,std::string& name,std::string& faction){',
+    '''    std::string native_focus_status;
+    cst_native_player::Fresh native_focus_fresh;
+    bool player_target(const Fvector& eye,const Fvector& dir,float range,std::string& name,std::string& faction){
+        native_focus_status.clear();native_focus_fresh.clear();
+        if(!std::isfinite(range)||range<=0.f)return false;
+        CstRemotePlayerObject* selected=nullptr;
+        std::string selected_name,selected_faction;
+        float nearest=range;
+        if(g_pGameLevel){
+            for(const auto& item:native_players.entries()){
+                const auto& entry=item.second;
+                const auto& h=entry.handle;
+                if(h.id==cst_native_player::no_object)continue;
+                auto* object=cst_native_factory::find(Level(),static_cast<u16>(h.id),h.instance,h.ticket);
+                std::string candidate_name,candidate_faction;
+                float hit=nearest;
+                if(!object||!object->interaction_identity(entry.peer,candidate_name,candidate_faction)||
+                   !object->body_pick(eye,dir,nearest,hit))continue;
+                nearest=hit;selected=object;
+                selected_name=std::move(candidate_name);selected_faction=std::move(candidate_faction);
+            }
+        }
+        // A genuine closer fallback peer may still be selected. Never
+        // select the raw proxy of an existing native body a second time.
+        std::string fallback_name,fallback_faction;
+        if(nearest>0.f&&proxy_player_target(eye,dir,nearest,fallback_name,fallback_faction)){
+            name=std::move(fallback_name);faction=std::move(fallback_faction);return true;
+        }
+        if(!selected)return false;
+        name=selected_name;faction=selected_faction;
+        native_focus_status="Player: "+selected_name;
+        const auto& state=selected->observed_actor_state();
+        if(state.present){
+            native_focus_status+=" | HP "+std::to_string((state.health+5)/10)+"%";
+            native_focus_status+=" | Stamina "+std::to_string((state.power+5)/10)+"%";
+        }else native_focus_status+=" | Condition unavailable";
+        native_focus_fresh.observe();
+        return true;
+    }
+    bool proxy_player_target(const Fvector& eye,const Fvector& dir,float range,std::string& name,std::string& faction){''')
+edit(hook,'''            auto* native=item.second->native_render?native_body_for(p):nullptr;
+            const bool picked=native?native->body_pick(eye,dir,nearest,hit):
+                cst_presence::aim(presence_vec(eye),presence_vec(dir),{p.x,p.y,p.z},p.motion,nearest,hit);''',
+    '''            if(item.second->native_render||native_body_for(p))continue;
+            const bool picked=cst_presence::aim(presence_vec(eye),presence_vec(dir),{p.x,p.y,p.z},p.motion,nearest,hit);''')
+edit(hook,'void reset_native_players(){\n        native_players.clear();',
+    'void reset_native_players(){\n        native_focus_status.clear();native_focus_fresh.clear();native_players.clear();')
+edit(hook,'            row(quest_notice.c_str());',
+    '''            row(quest_notice.c_str());
+            if(native_focus_fresh.current()&&!native_focus_status.empty())row(native_focus_status.c_str());''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
