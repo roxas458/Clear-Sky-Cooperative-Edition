@@ -4,6 +4,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 #include <exception>
 namespace cst_shutdown {
