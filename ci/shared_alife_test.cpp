@@ -39,5 +39,25 @@ int main(){
     assert(s.shared_info()=="ERR alife_unavailable");
     Stream d("D",2,4);d.ingest(1,"marsh",0,0,true,{npc},t);
     assert(d.shared_info()=="ERR alife_unavailable");
-    std::cout<<"PASS shared A-Life continuity, suspension, squad links, partial census and authority change\n";
+    Stream uncertain("A",8,5);
+    npc.map="marsh";npc.story=42;npc.key="npc:stalker:story:42";
+    npc.name="one";npc.site="-";npc.squad="-";
+    uncertain.ingest(1,"marsh",12,34,true,{npc},t);
+    Observation alias=squad;alias.map="marsh";alias.name="team";
+    Observation twin=alias;twin.key="squad:other:team";twin.section="other";
+    uncertain.ingest(1,"marsh",12,34,true,{alias,twin},t);
+    uncertain.ingest(1,"marsh",12,34,true,{alias,twin},t);
+    assert(uncertain.npc_page(1,3,0,64).find("A1 npc")!=std::string::npos);
+    assert(uncertain.npc_history(1,0,64).find("not_observed A1")==std::string::npos);
+    npc.name="replacement";
+    uncertain.ingest(1,"marsh",12,34,true,{npc},t);
+    assert(uncertain.npc_page(1,4,0,64).find("A4 npc")!=std::string::npos);
+    assert(uncertain.npc_history(1,0,64).find("identity_changed A1")!=std::string::npos);
+    uncertain.ingest(1,"marsh",12,34,true,{},t);
+    uncertain.ingest(1,"marsh",12,34,false,{},t);
+    uncertain.ingest(1,"marsh",12,34,true,{},t);
+    assert(uncertain.npc_page(1,7,0,64).find("A4 npc")!=std::string::npos);
+    uncertain.ingest(1,"marsh",12,34,true,{},t);
+    assert(uncertain.npc_history(1,0,64).find("not_observed A4")!=std::string::npos);
+    std::cout<<"PASS shared A-Life continuity, identity retirement and uncertainty guards\n";
 }
