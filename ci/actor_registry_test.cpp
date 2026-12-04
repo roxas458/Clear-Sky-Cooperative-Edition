@@ -150,5 +150,28 @@ int main(){
     character.inventory.complete=true;
     assert(restarted.capture(disk,campaign,character)=="OK CHARACTER saved");
     assert(disk.files.at("character_2.cst")!=saved);
-    std::cout<<"PASS actor lifecycle, inventory, equipment and durable character observations\n";
+    // Real inventory observations cannot infer ownership transfer from
+    // equal local IDs or partial scans; distinguish slot and item changes.
+    using cst_native_inventory::Snapshot;
+    Snapshot before,after;
+    std::istringstream scan_a("0 1 marsh 3 1 3 3 detector 1000 2 1 4 bread 900 1 0 5 bandage 1000 1 0 E 3 65535");
+    std::istringstream scan_b("0 1 marsh 3 1 3 3 detector 800 1 0 4 medkit 900 1 0 6 bread 1000 1 0 E 65535 65535");
+    assert(cst_native_inventory::read(scan_a,before)&&cst_native_inventory::read(scan_b,after));
+    auto changes=cst_native_inventory::compare(before,after);
+    assert(changes.known&&changes.added==1&&changes.removed==1&&changes.replaced==1&&
+        changes.relocated==1&&changes.condition_changed==1&&changes.active_changed);
+    cst_native_inventory::Store observations;
+    assert(observations.put(1,1,before,t)&&observations.put(1,1,after,t));
+    assert(observations.current(1,1,t)->changes.replaced==1);
+    assert(observations.put(1,1,after,t));
+    assert(observations.current(1,1,t)->changes.replaced==1);
+    after.complete=false;
+    assert(!cst_native_inventory::compare(before,after).known);
+    assert(observations.put(1,1,after,t)&&!observations.current(1,1,t)->changes.known);
+    assert(observations.put(1,2,before,t)&&!observations.current(1,2,t)->changes.known);
+    for(const auto* malformed:{"-4294967296 1 marsh 0 1 0","0 +1 marsh 0 1 0",
+        "0 1 marsh 0 01 0","0 1 marsh 0 1 0 E -1 65535","0 18446744073709551616 marsh 0 1 0"}){
+        std::istringstream bad(malformed);assert(!cst_native_inventory::read(bad,after));
+    }
+    std::cout<<"PASS actor lifecycle, inventory observation changes and durable character observations\n";
 }
