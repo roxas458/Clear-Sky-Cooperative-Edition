@@ -1,4 +1,4 @@
-"""CST 0.74.6: Native Shutdown Fix.
+"""CST 0.74.7: Engine Lifecycle Fix.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2053,19 +2053,134 @@ edit(entry,'''    CApplication app{ commandLine, game, s_render_modules };
     return result;''')
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nif(WIN32)\n    add_executable(cst_shutdown_trace_test tests/shutdown_trace_test.cpp)\nendif()\n")
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.6"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.6",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.6",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.6] frame hook active:")
+# 0.74.7: SDL can terminate the run loop directly, bypassing the
+# deferred KERNEL:disconnect. Finish any live level while UI, scripts,
+# network, audio, renderer and the ALife owner are still alive.
+persistent=engine/"IGame_Persistent.cpp"
+edit(engine/"IGame_Persistent.h",'    virtual void OnAppEnd();',
+    '    virtual void OnAppEnd();\n    void CstDisconnectForShutdown();')
+edit(persistent,'#include "IGame_Persistent.h"',
+    '#include "IGame_Persistent.h"\n#include "xrCore/cst_shutdown_trace.hpp"')
+edit(persistent,'void IGame_Persistent::OnAppEnd()\n{',
+    '''void IGame_Persistent::CstDisconnectForShutdown()
+{
+    if (!g_pGameLevel)
+        return;
+    cst_shutdown::write("active level shutdown begin");
+    if (pInput)
+        pInput->GrabInput(false);
+    if (Console)
+        Console->Hide();
+    g_pGameLevel->net_Stop();
+    cst_shutdown::write("active level net_Stop complete");
+    DestroyLevel(g_pGameLevel);
+    Disconnect();
+    cst_shutdown::write("active level shutdown complete");
+}
+
+void IGame_Persistent::OnAppEnd()
+{''')
+edit(application,'    cst_shutdown::write("device shutdown begin");',
+    '''    // No more frames: do not execute queued start/load events during exit.
+    // The normal disconnect event may already have destroyed this level.
+    if (g_pGamePersistent)
+        g_pGamePersistent->CstDisconnectForShutdown();
+    cst_shutdown::write("device shutdown begin");''')
+# Join task workers while the global scheduler and core facilities are
+# still valid. Explicit Shutdown is idempotent; the destructor is the
+# fallback for other owners of TaskManager.
+task_header=core/"Threading/TaskManager.hpp"
+task_source=core/"Threading/TaskManager.cpp"
+edit(task_header,'    ~TaskManager();','    ~TaskManager();\n    void Shutdown();')
+edit(task_source,'#include "TaskManager.hpp"','#include "TaskManager.hpp"\n#include "xrCore/cst_shutdown_trace.hpp"')
+edit(task_source,'''TaskManager::~TaskManager()
+{
+    ZoneScoped;
+    shouldStop.store(true, std::memory_order_release);''',
+    '''TaskManager::~TaskManager()
+{
+    Shutdown();
+}
+
+void TaskManager::Shutdown()
+{
+    ZoneScoped;
+    if (shouldStop.exchange(true, std::memory_order_acq_rel))
+        return;
+    cst_shutdown::write("task worker stop requested");''')
+edit(task_source,'''    while (!workers.empty())
+    {
+        newWorkArrived.Set();
+        Sleep(0);
+    }
+    for (auto& thread : workerThreads)''',
+    '''    for (;;)
+    {
+        {
+            std::lock_guard guard{ workersLock };
+            if (workers.empty())
+                break;
+        }
+        newWorkArrived.Set();
+        Sleep(0);
+    }
+    for (auto& thread : workerThreads)''')
+edit(task_source,'''        if (thread.joinable())
+            thread.join();
+    }
+}
+
+void TaskManager::RegisterThisThreadAsWorker()''',
+    '''        if (thread.joinable())
+            thread.join();
+    }
+    cst_shutdown::write("task workers joined");
+}
+
+void TaskManager::RegisterThisThreadAsWorker()''')
+# Preserve the previous SDL logging sink instead of calling the X-Ray
+# log callback from SDL_Quit or a late SDL worker after FS destruction.
+core_source=core/"xrCore.cpp"
+edit(core_source,'void SDLLogOutput(void* userdata, int category, SDL_LogPriority priority, const char* message);',
+    '''void SDLLogOutput(void* userdata, int category, SDL_LogPriority priority, const char* message);
+static SDL_LogOutputFunction cst_previous_sdl_log = nullptr;
+static void* cst_previous_sdl_log_data = nullptr;''')
+edit(core_source,'        SDL_LogSetOutputFunction(SDLLogOutput, nullptr);',
+    '''        SDL_LogGetOutputFunction(&cst_previous_sdl_log, &cst_previous_sdl_log_data);
+        SDL_LogSetOutputFunction(SDLLogOutput, nullptr);''')
+edit(core_source,'''        cst_shutdown::write("task scheduler destruction begin");
+        TaskScheduler = nullptr;
+        cst_shutdown::write("task scheduler destruction complete");
+''','')
+edit(core_source,'        cst_shutdown::write("filesystem destruction begin");',
+    '''        cst_shutdown::write("task scheduler destruction begin");
+        if (TaskScheduler)
+            TaskScheduler->Shutdown();
+        TaskScheduler = nullptr;
+        cst_shutdown::write("task scheduler destruction complete");
+        SDL_LogSetOutputFunction(cst_previous_sdl_log, cst_previous_sdl_log_data);
+        cst_shutdown::write("SDL log callback restored");
+        cst_shutdown::write("filesystem destruction begin");''')
+# If a distinct background worker still faults, identify its module and
+# relative instruction offset without touching the faulting memory.
+edit(debug,'        cst_shutdown::structured_exception(exPtrs->ExceptionRecord->ExceptionCode);',
+    '''    {
+        cst_shutdown::structured_exception(exPtrs->ExceptionRecord->ExceptionCode);
+        cst_shutdown::exception_origin(exPtrs->ExceptionRecord->ExceptionAddress);
+    }''')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.7"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.7",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.7",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.7] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.6")
+    edit(path,"0.65.5","0.74.7")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.6_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.6 - Native Shutdown Fix",1)+"""
+new=old.with_name("CST_0.74.7_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.7 - Engine Lifecycle Fix",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2120,16 +2235,27 @@ phases and C++/structured error details independently of the original
 engine log in cst_profiles/service_logs/cst_shutdown.<PID>.log.
 The exact cause of the reported late termination is not yet proven;
 verify ordinary exit and host/guest handoffs in game.
+
+0.74.7 Engine Lifecycle Fix: close any remaining live level through
+the native net_Stop/DestroyLevel/Disconnect path before Device.Shutdown.
+Keep the ALife graph ownership assertion intact. Explicitly stop and
+join task workers before destroying the scheduler and filesystem;
+restore SDL's previous log callback before closing the engine log.
+The independent fault trace now identifies a module-relative location
+and, when available, the faulting thread name. The precise source of
+the late access violation from Build 73 is still unconfirmed.
+See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.6",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.7",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
     "0.74.4: подтверждённое завершение существующих простых целей хоста через штатный менеджер задач гостя.\n"
     "0.74.5: проверка совместимости, единое удержание маршрута NPC, защита от устаревших подтверждений и инструкция совместного тестирования.\n"
-    "0.74.6: остановка интерфейса до штатного выхода и независимый журнал этапов завершения движка.\n",encoding="utf-8")
+    "0.74.6: остановка интерфейса до штатного выхода и независимый журнал этапов завершения движка.\n"
+    "0.74.7: штатное завершение активного уровня, остановка фоновых задач до файловой системы, расширенная диагностика.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
 Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
@@ -2146,7 +2272,8 @@ copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
 copyfile("ci/MULTIPLAYER_PLAYTEST_0670.md","ci-runtime/MULTIPLAYER_PLAYTEST_0670.md")
 copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 copyfile("ci/COOPERATIVE_STABILIZATION_0745.md","ci-runtime/COOPERATIVE_STABILIZATION_0745.md")
+copyfile("ci/ENGINE_LIFECYCLE_0747.md","ci-runtime/ENGINE_LIFECYCLE_0747.md")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.6 Native Shutdown Fix overlay applied")
+print("CST 0.74.7 Engine Lifecycle Fix overlay applied")
