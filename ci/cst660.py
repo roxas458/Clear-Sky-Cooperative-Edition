@@ -1,4 +1,4 @@
-"""CST 0.74.9: Shared NPC Behavior.
+"""CST 0.75.0: Native NPC Animation Synchronization.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2272,19 +2272,83 @@ edit(hook,'            if(host.kind=="npc"){\n                Fvector goal;goal.
                     continue;
                 }
                 Fvector goal;goal.set(host.x,host.y,host.z);''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.9"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.9",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.9",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.9] frame hook active:")
+# 0.75.0: replicate selected stationary native animation cycles by name.
+for folder in (Path("src"),Path("engine"),root):
+    detail=folder/"cst_npc_detail.hpp"
+    copyfile("ci/cst_npc_rest_animation.hpp",folder/"cst_npc_rest_animation.hpp")
+    detail.write_text('#include "cst_npc_rest_animation.hpp"\n'+detail.read_text(encoding="utf-8"),encoding="utf-8")
+    edit(detail,'    Profile profile={};','    Profile profile={};\n    std::string rest_cycle={};')
+    edit(detail,'return profile_ok(d.profile)&&',
+        'return (d.rest_cycle.empty()||(d.present&&d.extended&&cst_rest_animation::allowed(d.rest_cycle)))&&profile_ok(d.profile)&&')
+    edit(detail,'''            if(!field.empty()){
+                auto& p=d.profile;std::string icon,voice;
+                if(field!="P"||!(in>>p.template_id>>p.specific_id>>icon>>voice>>p.rank>>p.reputation>>p.community)||
+                   !display_name_decode(icon,p.icon)||!display_name_decode(voice,p.voice))return false;
+                p.present=true;
+            }''','''            if(field=="P"){
+                auto& p=d.profile;std::string icon,voice;
+                if(!(in>>p.template_id>>p.specific_id>>icon>>voice>>p.rank>>p.reputation>>p.community)||
+                   !display_name_decode(icon,p.icon)||!display_name_decode(voice,p.voice))return false;
+                p.present=true;
+                in>>std::ws;
+                if(!in.eof()){if(!(in>>field))return false;}else field.clear();
+            }
+            if(!field.empty()){
+                if(field!="R"||!(in>>d.rest_cycle)||!cst_rest_animation::allowed(d.rest_cycle))return false;
+            }''')
+    edit(detail,"<<' '<<p.rank<<' '<<p.reputation<<' '<<p.community;\n    }",
+        "<<' '<<p.rank<<' '<<p.reputation<<' '<<p.community;\n    }\n    if(d.present&&d.extended&&!d.rest_cycle.empty())out<<\" R \"<<d.rest_cycle;")
+    edit(detail,'equal_profile(a.profile,b.profile);','equal_profile(a.profile,b.profile)&&a.rest_cycle==b.rest_cycle;')
+manager=root/"stalker_animation_manager.h"
+manager_cpp=root/"stalker_animation_manager.cpp"
+manager_update=root/"stalker_animation_manager_update.cpp"
+copyfile("ci/cst_stalker_rest_animation.inc",root/"cst_stalker_rest_animation.inc")
+edit(manager,'#include "stalker_animation_pair.h"','#include <string>\n#include "stalker_animation_pair.h"')
+edit(manager,'    IKinematicsAnimated* m_skeleton_animated;','    IKinematicsAnimated* m_skeleton_animated=nullptr;')
+edit(manager,'    CStalkerAnimationPair m_script;',
+    '''    CStalkerAnimationPair m_script;
+    CStalkerAnimationPair m_cst_rest_pair;
+    std::string m_cst_rest_name;
+    u64 m_cst_rest_epoch=0;
+    u32 m_cst_rest_until=0;
+    bool m_cst_rest_playing=false;
+    bool cst_rest_play();
+    void cst_rest_reset();''')
+edit(manager,'    virtual void update();','    virtual void update();\n    std::string cst_rest_sample() const;\n    bool cst_rest_grant(const std::string& name);')
+edit(manager_cpp,'m_legs(object), m_script(object), m_object(object)',
+    'm_legs(object), m_script(object), m_cst_rest_pair(object), m_object(object)')
+edit(manager_cpp,'void CStalkerAnimationManager::reinit()\n{','void CStalkerAnimationManager::reinit()\n{\n    cst_rest_reset();')
+edit(manager_cpp,'void CStalkerAnimationManager::reload()\n{','void CStalkerAnimationManager::reload()\n{\n    cst_rest_reset();')
+edit(manager_update,'#include "stalker_movement_manager_smart_cover.h"',
+    '#include "stalker_movement_manager_smart_cover.h"\n#include "cst_stalker_rest_animation.inc"')
+edit(manager_update,'    if (play_script())\n        return;',
+    '    if (cst_rest_play())\n        return;\n\n    if (play_script())\n        return;')
+edit(hook,'#include "cst_npc_binding.hpp"',
+    '#include "cst_npc_binding.hpp"\n#include "ai/stalker/ai_stalker.h"\n#include "stalker_animation_manager.h"')
+edit(hook,'                if(owner->IsTalking())d.flags|=4;',
+    '''                if(auto* stalker=smart_cast<CAI_Stalker*>(monster)){
+                    if(!d.story&&stalker->g_Alive()&&cst_rest_animation::stationary(std::abs(stalker->movement().speed())))
+                        d.rest_cycle=stalker->animation().cst_rest_sample();
+                }
+                if(owner->IsTalking())d.flags|=4;''')
+edit(hook,'                if(settled&&npc->cst_host_idle(true)){',
+    '''                if(settled&&npc->cst_host_idle(true)){
+                    if(confirmed.rest_confirmed.count(match.host_id))
+                        if(auto* stalker=smart_cast<CAI_Stalker*>(npc))
+                            stalker->animation().cst_rest_grant(host.detail.rest_cycle);''')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.75.0"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.75.0",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.75.0",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.75.0] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.9")
+    edit(path,"0.65.5","0.75.0")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.9_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.9 - Shared NPC Behavior",1)+"""
+new=old.with_name("CST_0.75.0_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.75.0 - Native NPC Animation Synchronization",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2352,7 +2416,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.9",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.75.0",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2379,6 +2443,10 @@ copyfile("ci/COOPERATIVE_STABILIZATION_0745.md","ci-runtime/COOPERATIVE_STABILIZ
 copyfile("ci/ENGINE_LIFECYCLE_0747.md","ci-runtime/ENGINE_LIFECYCLE_0747.md")
 copyfile("ci/NATIVE_SEAMLESS_TRANSITION_0748.md","ci-runtime/NATIVE_SEAMLESS_TRANSITION_0748.md")
 copyfile("ci/SHARED_NPC_BEHAVIOR_0749.md","ci-runtime/SHARED_NPC_BEHAVIOR_0749.md")
+copyfile("ci/NATIVE_NPC_ANIMATION_0750.md","ci-runtime/NATIVE_NPC_ANIMATION_0750.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.75.0: selected looping native rest animation names, two-snapshot confirmation, matching local model and revocable visual playback. No Lua replay, root motion or general scripted action synchronization. See NATIVE_NPC_ANIMATION_0750.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.74.9: guest dialogue hold for verified ordinary NPCs, aligned idle fallback, separate short guest lease. Scripted campfire animations and full dialogue authority remain unimplemented. See SHARED_NPC_BEHAVIOR_0749.md.\n")
@@ -2388,4 +2456,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.9 Shared NPC Behavior overlay applied")
+print("CST 0.75.0 Native NPC Animation Synchronization overlay applied")

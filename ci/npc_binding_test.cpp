@@ -221,5 +221,24 @@ int main(){
     auto story_alias=local;story_alias.id=100;story_alias.detail.story=123;
     assert(b.update(1,1,"marsh",{{7,host}},{local,story_alias},now).unmatched==1);
     assert(sample(2).pending==1&&sample(3).confirmed.size()==1);
+    // Rest animation requires two identical, stationary observations.
+    b.clear();host.detail.rest_cycle="sit_idle_0";
+    assert(sample(1).rest_confirmed.empty());
+    assert(sample(2).rest_confirmed.count(7)==1);
+    host.detail.rest_cycle="sleep_idle_0";
+    assert(sample(3).rest_confirmed.empty());
+    assert(sample(4).rest_confirmed.count(7)==1);
+    host.detail.speed=.5f;
+    assert(sample(5).rest_confirmed.empty());
+    host.detail.speed=0;
+    assert(sample(6).rest_confirmed.empty());
+    assert(sample(7).rest_confirmed.count(7)==1);
+    assert(sample(9).rest_confirmed.empty());
+    assert(!cst_rest_animation::allowed("sit_attack_0"));
+    assert(!cst_rest_animation::allowed("sit_begin_0"));
+    assert(!cst_rest_animation::allowed("../sit_idle"));
+    assert(!cst_rest_animation::allowed(std::string(65,'a')));
+    assert(!cst_rest_animation::allowed("walk_fwd_0"));
+    assert(cst_rest_animation::allowed("campfire_idle_0"));
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }

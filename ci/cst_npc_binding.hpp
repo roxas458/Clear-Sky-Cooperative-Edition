@@ -67,6 +67,7 @@ struct Binding {
     cst_detail::Profile profile={};
     bool locomotion=false;
     unsigned stance=0,gait=0;
+    std::string rest_cycle;
 };
 // Locomotion observations are diagnostics and a conservative idle guard.
 // They do not execute an animation, script, or NPC behavior graph.
@@ -84,7 +85,7 @@ struct BehaviorReport {
 };
 struct Result {
     std::vector<cst_native::Match> confirmed;
-    std::set<unsigned> stationary,health_confirmed,name_confirmed,profile_confirmed;
+    std::set<unsigned> stationary,health_confirmed,name_confirmed,profile_confirmed,rest_confirmed;
     unsigned pending=0,unmatched=0,excluded=0;
 };
 class Confirmations {
@@ -167,7 +168,7 @@ public:
             if(!state_eligible(*b,a)){++result.excluded;continue;}
             const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
                 a.detail.health,a.detail.display_name,a.detail.profile,
-                a.detail.locomotion,a.detail.stance,a.detail.gait};
+                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle};
             next.emplace(key,binding);
             const auto old=prior.find(key);
             if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive&&
@@ -196,6 +197,10 @@ public:
                 if(p.stationary&&binding.stationary&&stable_pose&&
                    cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z))
                     result.stationary.insert(binding.host_id);
+                if(a.kind=="npc"&&result.stationary.count(binding.host_id)&&
+                   cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle)&&
+                   cst_rest_animation::stationary(a.detail.speed))
+                    result.rest_confirmed.insert(binding.host_id);
             }else ++result.pending;
         }
         owner=h;map=scope;revision=rev;sampled=now;prior=std::move(next);
