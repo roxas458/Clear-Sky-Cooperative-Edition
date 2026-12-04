@@ -174,5 +174,29 @@ int main(){
     // even if the native ID and mesh remain unchanged.
     host.detail.profile.specific_id=local.detail.profile.specific_id="stalker_variant_new";
     assert(sample(17).pending==1&&sample(18).name_confirmed.count(7)==1);
-    std::cout<<"PASS NPC identity, name/profile replication, faction and alias guards, position and coverage\n";
+    // Known moving gait at near-zero speed is not an idle authorization.
+    host.detail.speed=local.detail.speed=0;
+    host.detail.locomotion=local.detail.locomotion=true;
+    host.detail.stance=1;local.detail.stance=2;
+    host.detail.gait=2;local.detail.gait=1;
+    b.clear();assert(sample(1).stationary.empty());
+    assert(sample(2).stationary.empty());
+    assert(b.behavior().compared==1&&b.behavior().stance_diff==1&&
+        b.behavior().gait_diff==1&&b.behavior().rest_diff==1);
+    host.detail.gait=1;
+    assert(sample(3).stationary.empty());
+    assert(sample(4).stationary.count(7)==1);
+    host.detail.stance=2;
+    assert(sample(5).stationary.empty());
+    assert(sample(6).stationary.count(7)==1);
+    assert(b.behavior().stance_diff==0&&b.behavior().gait_diff==0);
+    local.detail.locomotion=false;
+    assert(sample(7).confirmed.size()==1&&b.behavior().unknown==1);
+    b.clear();assert(!b.behavior().unknown&&!b.behavior().compared);
+    // A protected story character sharing an engine name is an alias too.
+    local.detail.locomotion=true;
+    auto story_alias=local;story_alias.id=100;story_alias.detail.story=123;
+    assert(b.update(1,1,"marsh",{{7,host}},{local,story_alias},now).unmatched==1);
+    assert(sample(2).pending==1&&sample(3).confirmed.size()==1);
+    std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }
