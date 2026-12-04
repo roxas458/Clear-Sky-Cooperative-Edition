@@ -30,5 +30,17 @@ int main(){
     assert(!valid_wire("actors\\\\test"));
     assert(catalog.resolve("actors\\unknown",models[0])==models[0]);
     assert(catalog.resolve("-",models[0])==models[0]);
-    std::cout<<"PASS appearance catalogue, wire keys, slots and fallback\n";
+    Presentation state;
+    assert(parse_presentation(presentation(extra,"torch"),state));
+    assert(state.mesh==extra&&state.attachment=="torch");
+    assert(parse_presentation(extra,state)&&state.attachment=="-");
+    assert(parse_presentation("-@detector",state)&&state.mesh=="-"&&state.attachment=="detector");
+    assert(!valid_presentation(extra+"@../bad"));
+    assert(!valid_presentation(extra+"@bad@more"));
+    assert(!valid_presentation(extra+"@"));
+    assert(!valid_presentation(extra+"@-"));
+    assert(!valid_presentation(extra+"@"+std::string(81,'a')));
+    assert(presentation(extra,"bad/path")==extra);
+    assert(presentation(extra,"-")==extra);
+    std::cout<<"PASS appearance catalogue, wire keys, slots and attachment validation\n";
 }
