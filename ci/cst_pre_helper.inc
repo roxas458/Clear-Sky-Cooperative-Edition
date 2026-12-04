@@ -56,6 +56,16 @@ static int native_room(int argc,wchar_t** argv){
        std::wstring(argv[8])!=L"--native-npc")))return 2;
     HANDLE old=OpenProcess(SYNCHRONIZE,FALSE,static_cast<DWORD>(parent_id));if(!old)return 2;
     struct Close{HANDLE h;~Close(){if(h)CloseHandle(h);}} parent_guard{old};
+    const auto trace_dir=root/L"cst_profiles"/L"service_logs";
+    std::error_code trace_ec;fs::create_directories(trace_dir,trace_ec);
+    auto trace=[&](const char* phase){
+        // Do not log tickets, connection secrets or save contents.
+        try{
+            std::ofstream out(trace_dir/(L"cst_transition."+std::to_wstring(GetCurrentProcessId())+L".log"),std::ios::app);
+            out<<GetTickCount64()<<" "<<phase<<std::endl;
+        }catch(...){}
+    };
+    trace("room opened");
     if(m==Mode::Resume){
         scan();const auto it=campaigns.find(id);if(it==campaigns.end()){pre_output("ERR campaign_missing");return 4;}
         name=it->second.owner;count=it->second.slots;
@@ -243,32 +253,38 @@ static int native_room(int argc,wchar_t** argv){
                         if((waiting||live_join)&&(!link.exchange("PRESEAL "+ticket,reply)||reply!="OK SEAL")){
                             link.exchange("PREABORT",reply);pre_output("ERR first_start_wait");return 5;
                         }
-                        if(!pre_output(committed_view)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
-                        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+                        trace("worker prepared; final plan checked");
+                        if(!pre_output(committed_view)||!pre_output("COMMIT_OK")){trace("UI commit pipe failed");link.exchange("PREABORT",reply);return 1;}
+                        trace("commit sent; awaiting original engine exit");
+                        const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(cst_transition::parent_shutdown_ms);
                         bool closed=false;
                         while(std::chrono::steady_clock::now()<deadline){
                             const auto w=WaitForSingleObject(old,1000);
-                            if(w==WAIT_OBJECT_0){closed=true;break;}
-                            if(w!=WAIT_TIMEOUT)break;
-                            if(waiting||live_join){if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot))break;}
+                            if(w==WAIT_OBJECT_0){closed=true;trace("original engine exited");break;}
+                            if(w!=WAIT_TIMEOUT){trace("parent process wait failed");break;}
+                            if(waiting||live_join){if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot)){trace("server plan changed during shutdown");break;}}
                             else if(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
-                               view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered)break;
+                               view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered){trace("room validation failed during shutdown");break;}
                         }
                         if(!closed||(!waiting&&!live_join&&(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
                            view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered))){
-                            link.exchange("PREABORT",reply);
+                            trace(closed?"final room validation rejected":"original engine exit not confirmed");
+                            stage.abort();link.exchange("PREABORT",reply);
                             if(closed)MessageBoxW(nullptr,L"Cooperative handoff expired. Reopen the game and retry.",L"CST",MB_OK|MB_ICONERROR);
                             return 1;
                         }
                         // Parent has exited and the server still confirms our committed seat.
                         if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot)){
+                            trace("final server checkpoint validation failed");stage.abort();
                             link.exchange("PREABORT",reply);MessageBoxW(nullptr,L"Campaign checkpoint changed. Reopen the game and retry.",L"CST",MB_OK|MB_ICONERROR);return 1;
                         }
                         // Release only the worker already holding the correct profile.
                         if(!running(game)||!stage.release()){
+                            trace("worker exited or release event failed");stage.abort();
                             link.exchange("PREABORT",reply);
                             MessageBoxW(nullptr,L"Cooperative launch failed. Check service logs.",L"CST",MB_OK|MB_ICONERROR);return 1;
                         }
+                        trace("worker released; original engine exited and server validated");
                         closesocket(link.sock.value);link.sock.value=INVALID_SOCKET;
                         return 0;
                     }
