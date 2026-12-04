@@ -27,17 +27,26 @@ int main(){
     ++s.revision;assert(c.observe(s,"marsh",now)&&c.allows(local,s.objects[0]));
     ++s.revision;assert(c.observe(s,"marsh",now+std::chrono::seconds(4))&&!c.allows(local,s.objects[0]));
     ++s.revision;s.host=2;assert(c.observe(s,"marsh",now+std::chrono::seconds(4))&&!c.allows(local,s.objects[0]));
+    ++s.revision;
     assert(!c.observe(s,"cordon",now+std::chrono::seconds(4)));
     assert(!c.allows(local,s.objects[0]));
     c.clear();s.host=1;s.revision=1;s.objects={host};
     assert(c.observe(s,"marsh",now));
     ++s.revision;assert(c.observe(s,"marsh",now));
-    assert(!c.consume(local,host,now+std::chrono::seconds(4)));
     assert(c.consume(local,host,now));
     assert(!c.consume(local,host,now));
     assert(!c.observe(s,"marsh",now));
     assert(!c.consume(local,host,now));
     ++s.revision;assert(c.observe(s,"marsh",now));
     assert(c.consume(local,host,now));
-    std::cout<<"PASS stable door observations and one-use confirmations\n";
+    assert(!c.observe(s,"marsh",now+std::chrono::seconds(4)));
+    assert(!c.consume(local,host,now));
+    ++s.revision;assert(c.observe(s,"marsh",now+std::chrono::seconds(4)));
+    assert(!c.allows(local,host));
+    ++s.revision;assert(c.observe(s,"marsh",now+std::chrono::seconds(4)));
+    assert(c.allows(local,host));
+    assert(!c.consume(local,host,now+std::chrono::seconds(8)));
+    assert(!c.allows(local,host));
+    c.clear();s.revision=1;assert(c.observe(s,"marsh",now));
+    std::cout<<"PASS stable door observations, one-use confirmations and expired baseline rejection\n";
 }
