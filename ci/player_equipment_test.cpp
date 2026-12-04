@@ -88,5 +88,19 @@ int main(){
     assert(!valid_presentation("-~1:2:3:4:5^1:2"));
     assert(!valid_presentation("-~1:2:3:4:5^1:2:3:4"));
     assert(!valid_presentation("-~1:2:3:4:5^1:2:3^1:2:3"));
-    std::cout<<"PASS appearance, native conditions, grounding, look and effect observations\n";
+    const auto multi=actor_presentation(extra,"torch,detector,pda",actor);
+    assert(parse_presentation(multi,state)&&state.attachments==Attachments({"torch","detector","pda"}));
+    assert(state.attachment=="torch");
+    assert(!valid_presentation("-@torch,torch"));
+    assert(!valid_presentation("-@torch,,detector"));
+    assert(!valid_presentation("-@torch,"));
+    assert(!valid_presentation("-@torch,detector,pda,extra"));
+    assert(!valid_presentation("-@torch,../bad"));
+    assert(attachment_list({"torch","torch","-","detector","pda","extra"})=="torch,detector,pda");
+    assert(parse_presentation(presentation(extra,"torch"),state)&&state.attachments.size()==1);
+    assert(parse_presentation(extra,state)&&state.attachments.empty());
+    const auto bounded=actor_presentation(extra,std::string(45,'a')+","+std::string(45,'b')+",pda",actor);
+    assert(bounded.size()<=160&&parse_presentation(bounded,state)&&state.actor.present);
+    assert(!state.attachments.empty()&&state.attachments.front()==std::string(45,'a'));
+    std::cout<<"PASS appearance, multi-attachment visuals and native condition observations\n";
 }
