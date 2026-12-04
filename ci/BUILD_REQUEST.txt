@@ -25,3 +25,5 @@ Retry after Build #58: remove redundant ActorCondition/Inventory include anchors
 Retry after Build #59: all overlays completed; repair source audit for intentionally patched entity replication headers (three edits per copy) and native engine include (two edits). Exact literal replay verified against template files. Source ca7cf48c912902bd16c10dbe0b4f8bab7aba6a25. Full Windows compilation and tests pending.
 
 Retry after Build #60: late network header and test copies now install merged current NETCAPS2, checksum delta and inventory pacing implementation while retaining 1 MiB per server channel and v1 compatibility. Add oversized v2 baseline reset regressions. Source f67efd028252da2ee54bb4b27f304e6d251a9138. Full compilation and tests pending.
+
+Retry after cancelled Build #61: correct independent NETSAME encoder/decoder fixture, report NPC binding assertions without modal dialogs, cap each CTest case at 120 seconds. Preserve all CST 0.74.0 runtime features. Source: 2be92fc57a0631c838d60ff15943213b8c9af2d1. Full Windows compilation, tests and experimental ZIP pending; NPC failure expression not yet confirmed.
