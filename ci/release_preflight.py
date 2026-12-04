@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.74.7",
-        "src/server.cpp": "Clear Sky Together 0.74.7",
-        "src/cst_gui.cpp": "0.74.7",
-        "src/cst_launcher.cpp": "0.74.7",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.7] frame hook active:",
-        "ci-runtime/CST_0.74.7_README.txt": "0.74.7",
+        "CMakeLists.txt": "VERSION 0.74.8",
+        "src/server.cpp": "Clear Sky Together 0.74.8",
+        "src/cst_gui.cpp": "0.74.8",
+        "src/cst_launcher.cpp": "0.74.8",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.74.8] frame hook active:",
+        "ci-runtime/CST_0.74.8_README.txt": "0.74.8",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.74.7"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.74.8"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -108,7 +108,11 @@ if "--generated" in sys.argv:
     assert "static bool cst_profile_alias_lab();" in locator_h
     assert '#include "cst_locator_profile_lab.inc"' in locator_cpp
     assert "CLocatorAPI locator;" in locator_lab and "locator.rescan_path(" in locator_lab
-    assert "cst_profile::transition(io,a,b)" in locator_lab and "Result::ApplyFailed" in locator_lab
+    assert "session.run(io,a,b,ready)" in locator_lab and "Result::ApplyFailed" in locator_lab
+    assert "session.run(io,b,c,ready)" in locator_lab and "io.fail_refresh=true" in locator_lab
+    switch_header = (root / "src/cst_profile_switch.hpp").read_text(encoding="utf-8")
+    assert "class SessionTransition" in switch_header and "Result::RecoveryRequired" in switch_header
+    assert (root / "ci-runtime/NATIVE_SEAMLESS_TRANSITION_0748.md").is_file()
     for operation in ("FS.append_path(", "FS.get_path(", "FS.rescan_path(", "FS._destroy(", "remove_all("):
         assert operation not in locator_lab
     assert 'CMD1(CCC_CST_Filesystem,"cst_fs_lab");' in console

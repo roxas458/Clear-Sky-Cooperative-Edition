@@ -65,6 +65,27 @@ int main(){
     thrown.throw_restore=true;
     assert(transition(thrown,normal,host)==Result::RollbackFailed);
 
+    TransitionReadiness readiness{true,true,true,true,true,true,true,true};
+    SessionTransition session;
+    Fixture session_io{normal};
+    for(int missing=0;missing<8;++missing){
+        auto blocked=readiness;
+        bool* flags[]={&blocked.no_level,&blocked.main_thread,&blocked.both_locks,&blocked.file_jobs_idle,
+            &blocked.save_cache_ready,&blocked.settings_ready,&blocked.log_ready,&blocked.network_idle};
+        *flags[missing]=false;
+        assert(session.run(session_io,normal,host,blocked)==Result::Busy&&session_io.writes==0);
+    }
+    assert(session.run(session_io,normal,host,readiness)==Result::Switched);
+    assert(session.run(session_io,host,guest,readiness)==Result::Switched);
+    assert(session.run(session_io,guest,normal,readiness)==Result::Switched);
+    session_io.fail=2;
+    assert(session.run(session_io,normal,host,readiness)==Result::ApplyFailed&&!session.recovery_required());
+    assert(session_io.paths==normal);
+    session_io.restore_ok=false;
+    assert(session.run(session_io,normal,host,readiness)==Result::RollbackFailed&&session.recovery_required());
+    const auto failed_writes=session_io.writes;
+    assert(session.run(session_io,normal,guest,readiness)==Result::RecoveryRequired&&session_io.writes==failed_writes);
+
     const std::string root="$app_data_root$ = true| false| $fs_root$| cst_profiles\\lan_host\\\r\n";
     const std::string saves="$game_saves$ = true| false| $app_data_root$| savedgames\\\r\n";
     const std::string logs="$logs$ = true| false| $app_data_root$| logs\\\r\n";

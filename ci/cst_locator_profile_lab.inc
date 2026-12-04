@@ -13,6 +13,7 @@ using cst_profile::Alias;
 using cst_profile::Paths;
 constexpr const char* lab_aliases[]={"$cst_lab_root$","$cst_lab_saves$","$cst_lab_logs$","$cst_lab_shots$"};
 constexpr const char* index_aliases[]={"$cst_lab_index_root$","$cst_lab_index_saves$","$cst_lab_index_logs$","$cst_lab_index_shots$"};
+constexpr const char* guest_aliases[]={"$cst_lab_guest_root$","$cst_lab_guest_saves$","$cst_lab_guest_logs$","$cst_lab_guest_shots$"};
 static std::string lab_path(const std::string& path){
     auto value=labfs::path(path).make_preferred();
     return value.string();
@@ -24,11 +25,11 @@ struct CstLabTree {
         if(!owned)return;
         // Remove only names we created. Never recursively delete an unknown tree.
         std::error_code ec;
-        for(const auto* role:{"a","b"}){
+        for(const auto* role:{"a","b","c"}){
             const auto paths=cst_profile::expected((root/role).generic_string());
             for(auto i=paths.size();i>0;--i){
                 const auto dir=labfs::path(paths[i-1]);
-                for(const auto* marker:{"a.marker","b.marker","fresh.marker"})
+                for(const auto* marker:{"a.marker","b.marker","c.marker","fresh.marker"})
                     labfs::remove(dir/marker,ec);
                 labfs::remove(dir,ec);
             }
@@ -39,6 +40,7 @@ struct CstLabTree {
 struct CstLocatorAdapter {
     CLocatorAPI& locator;
     int fail=-1;
+    bool fail_refresh=false;
     // This locator is private, not FS. Only this stack owns its aliases and
     // file index, and no engine/UI/network subsystem can access them.
     bool quiescent()const{return true;}
@@ -62,6 +64,7 @@ struct CstLocatorAdapter {
         return static_cast<int>(i)!=fail;
     }
     bool refresh(){
+        if(fail_refresh)return false;
         for(const auto* alias:lab_aliases){
             const auto* path=locator.get_path(alias)->m_Path;
             locator.rescan_path(path,false);
@@ -81,12 +84,12 @@ struct CstLocatorAdapter {
         return true;
     }
     bool restore(const Paths& source){
-        const int previous=fail;fail=-1;
+        const int previous=fail;const bool previous_refresh=fail_refresh;fail=-1;fail_refresh=false;
         bool ok=true;
         for(std::size_t i=0;i<source.size();++i)
             ok=assign(static_cast<Alias>(i),source[i])&&ok;
         ok=refresh()&&ok;
-        fail=previous;return ok;
+        fail=previous;fail_refresh=previous_refresh;return ok;
     }
     bool files(const char* present,const char* absent)const{
         for(const auto* alias:lab_aliases){
@@ -119,8 +122,9 @@ bool CLocatorAPI::cst_profile_alias_lab(){
         tree.owned=true;
         const auto a=cst_profile::expected(cst_profile::folder((tree.root/"a").generic_string()));
         const auto b=cst_profile::expected(cst_profile::folder((tree.root/"b").generic_string()));
-        for(const auto* paths:{&a,&b}){
-            const char* marker=paths==&a?"a.marker":"b.marker";
+        const auto c=cst_profile::expected(cst_profile::folder((tree.root/"c").generic_string()));
+        for(const auto* paths:{&a,&b,&c}){
+            const char* marker=paths==&a?"a.marker":paths==&b?"b.marker":"c.marker";
             for(const auto& path:*paths){
                 if(!labfs::create_directories(labfs::path(path)))return false;
                 std::ofstream out(labfs::path(path)/marker,std::ios::binary);
@@ -140,22 +144,41 @@ bool CLocatorAPI::cst_profile_alias_lab(){
         for(std::size_t i=0;i<a.size();++i){
             locator.append_path(lab_aliases[i],lab_path(a[i]).c_str(),nullptr,false);
             locator.append_path(index_aliases[i],lab_path(b[i]).c_str(),nullptr,false);
+            locator.append_path(guest_aliases[i],lab_path(c[i]).c_str(),nullptr,false);
         }
         CstLocatorAdapter io{locator};
+        // Only the private locator and disposable directories are used here.
+        // These readiness claims must NEVER be copied into a live adapter.
+        cst_profile::SessionTransition session;
+        const cst_profile::TransitionReadiness ready{true,true,true,true,true,true,true,true};
         if(!cst_profile::valid(io.snapshot(),a)||!io.files("a.marker","b.marker"))return false;
         // The target has already been indexed. Change the physical files so
         // a stale index would expose b.marker instead of fresh.marker.
         for(const auto& path:b)
             labfs::rename(labfs::path(path)/"b.marker",labfs::path(path)/"fresh.marker");
-        if(cst_profile::transition(io,a,b)!=cst_profile::Result::Switched||
-            !io.files("fresh.marker","b.marker"))return false;
-        if(cst_profile::transition(io,b,a)!=cst_profile::Result::Switched||
-            !io.files("a.marker","fresh.marker"))return false;
+        for(unsigned cycle=0;cycle<3;++cycle){
+            if(session.run(io,a,b,ready)!=cst_profile::Result::Switched||
+                !io.files("fresh.marker","a.marker")||!io.files("fresh.marker","b.marker"))return false;
+            if(session.run(io,b,c,ready)!=cst_profile::Result::Switched||
+                !io.files("c.marker","fresh.marker"))return false;
+            if(session.run(io,c,a,ready)!=cst_profile::Result::Switched||
+                !io.files("a.marker","c.marker"))return false;
+        }
+        auto busy=ready;busy.file_jobs_idle=false;
+        if(session.run(io,a,b,busy)!=cst_profile::Result::Busy||
+            !cst_profile::valid(io.snapshot(),a))return false;
         for(int failure=0;failure<4;++failure){
             io.fail=failure;
-            if(cst_profile::transition(io,a,b)!=cst_profile::Result::ApplyFailed||
+            if(session.run(io,a,b,ready)!=cst_profile::Result::ApplyFailed||
                 !cst_profile::valid(io.snapshot(),a)||!io.files("a.marker","fresh.marker"))return false;
         }
+        io.fail=-1;io.fail_refresh=true;
+        if(session.run(io,a,b,ready)!=cst_profile::Result::ApplyFailed||
+            !cst_profile::valid(io.snapshot(),a)||!io.files("a.marker","fresh.marker"))return false;
+        io.fail_refresh=false;
+        if(session.recovery_required()||session.run(io,a,c,ready)!=cst_profile::Result::Switched||
+            !io.files("c.marker","a.marker")||session.run(io,c,a,ready)!=cst_profile::Result::Switched||
+            !io.files("a.marker","c.marker"))return false;
         return true;
     }catch(const std::exception& e){Msg("[CST] FS lab exception: %s",e.what());return false;}
     catch(...){return false;}

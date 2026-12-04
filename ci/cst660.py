@@ -1,4 +1,4 @@
-"""CST 0.74.7: Engine Lifecycle Fix.
+"""CST 0.74.8: Native Seamless Transition (phase 1).
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2168,19 +2168,19 @@ edit(debug,'        cst_shutdown::structured_exception(exPtrs->ExceptionRecord->
         cst_shutdown::structured_exception(exPtrs->ExceptionRecord->ExceptionCode);
         cst_shutdown::exception_origin(exPtrs->ExceptionRecord->ExceptionAddress);
     }''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.7"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.7",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.7",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.7] frame hook active:")
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.8"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.8",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.8",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.8] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.7")
+    edit(path,"0.65.5","0.74.8")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.7_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.7 - Engine Lifecycle Fix",1)+"""
+new=old.with_name("CST_0.74.8_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.8 - Native Seamless Transition (phase 1)",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2248,7 +2248,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.7",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.8",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2273,7 +2273,11 @@ copyfile("ci/MULTIPLAYER_PLAYTEST_0670.md","ci-runtime/MULTIPLAYER_PLAYTEST_0670
 copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 copyfile("ci/COOPERATIVE_STABILIZATION_0745.md","ci-runtime/COOPERATIVE_STABILIZATION_0745.md")
 copyfile("ci/ENGINE_LIFECYCLE_0747.md","ci-runtime/ENGINE_LIFECYCLE_0747.md")
+copyfile("ci/NATIVE_SEAMLESS_TRANSITION_0748.md","ci-runtime/NATIVE_SEAMLESS_TRANSITION_0748.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.74.8 Native Seamless Transition, phase 1: guarded same-process private locator transitions, three profiles, cache refresh and rollback regression. The production lobby still uses the validated 0.74.7 process handoff. See NATIVE_SEAMLESS_TRANSITION_0748.md.\n")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.7 Engine Lifecycle Fix overlay applied")
+print("CST 0.74.8 Native Seamless Transition phase 1 overlay applied")

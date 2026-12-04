@@ -85,7 +85,17 @@ inline bool isolated_ltx(const std::string& data,Role r){
     for(auto n:seen)if(n!=1)return false;
     return true;
 }
-enum class Result { Switched, AlreadyCurrent, Busy, Unsupported, Invalid, ApplyFailed, RollbackFailed };
+enum class Result { Switched, AlreadyCurrent, Busy, Unsupported, Invalid, ApplyFailed, RollbackFailed, RecoveryRequired };
+// A private remount is not equivalent to a live engine transition. Each
+// consumer must explicitly attest readiness before a session may switch.
+struct TransitionReadiness {
+    bool no_level=false, main_thread=false, both_locks=false;
+    bool file_jobs_idle=false, save_cache_ready=false, settings_ready=false;
+    bool log_ready=false, network_idle=false;
+    bool ready() const noexcept {
+        return no_level&&main_thread&&both_locks&&file_jobs_idle&&save_cache_ready&&settings_ready&&log_ready&&network_idle;
+    }
+};
 // A future adapter must own both profile locks, prove that all file consumers
 // are quiescent, and invalidate dependent caches. No production adapter is
 // permitted to enable remount until those requirements have been audited.
@@ -96,7 +106,8 @@ Result transition(Adapter& io,const Paths& from,const Paths& to){
     if(!io.quiescent())return Result::Busy;
     if(!io.owns_both())return Result::Busy;
     if(!io.supported())return Result::Unsupported;
-    if(!valid(io.snapshot(),from))return Result::Invalid;
+    try { if(!valid(io.snapshot(),from))return Result::Invalid; }
+    catch(...) { return Result::Invalid; }
     if(from==to)return Result::AlreadyCurrent;
     // The transaction backend must not publish the new profile to gameplay
     // before every alias and its caches have been verified.
@@ -108,8 +119,28 @@ Result transition(Adapter& io,const Paths& from,const Paths& to){
     try{
         for(std::size_t i=0;i<count;++i)
             if(!io.assign(static_cast<Alias>(i),to[i]))return rollback();
-        if(!io.refresh()||!valid(io.snapshot(),to))return rollback();
+        if(!io.refresh()||!valid(io.snapshot(),to)||!io.quiescent()||!io.owns_both())return rollback();
         return Result::Switched;
     }catch(...){return rollback();}
 }
+
+// Main-thread-only coordinator. A failed rollback poisons this instance;
+// no automatic retry, publication or normal gameplay is allowed afterward.
+// Production code must still supply real quiescence, locks and consumers.
+class SessionTransition {
+    bool in_progress_=false,recovery_=false;
+public:
+    bool recovery_required() const noexcept { return recovery_; }
+    template<class Adapter>
+    Result run(Adapter& io,const Paths& from,const Paths& to,const TransitionReadiness& readiness){
+        if(recovery_)return Result::RecoveryRequired;
+        if(in_progress_||!readiness.ready())return Result::Busy;
+        in_progress_=true;
+        Result result=Result::RecoveryRequired;
+        try { result=transition(io,from,to); } catch(...) { result=Result::RecoveryRequired; }
+        in_progress_=false;
+        if(result==Result::RollbackFailed||result==Result::RecoveryRequired)recovery_=true;
+        return result;
+    }
+};
 }
