@@ -125,6 +125,13 @@ int main(){
     retry.prune({next});
     assert(retry.allow(b,at));
     assert(!retry.allow(next,at));
+    assert(!retry.erase(a)); // old incarnation cannot reset new one's budget
+    assert(!retry.erase({}));
+    assert(!retry.allow(next,at));
+    assert(retry.erase(next));
+    assert(!retry.erase(next));
+    assert(retry.allow(next,at)); // current visual can be replaced immediately
+    assert(!retry.allow(b,at)); // unrelated peer retains its budget
     retry.clear();assert(retry.allow(next,at));
     assert(!retry.allow({},at));
     std::cout<<"PASS native player lifetime, recognition and identity-bound retry budget\n";
