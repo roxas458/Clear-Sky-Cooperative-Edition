@@ -73,6 +73,21 @@ int main(){
     CHECK(v2server.encode(0,"ERR expired",true)=="ERR expired");
     reply="ERR expired";CHECK(v2client.decode(0,reply,true));
     CHECK(v2server.encode(0,second,true)==second);
+    // Retain the old memory-bound regressions alongside v2 sequence checks.
+    const std::string large="WORLD "+std::string(server_entry_limit,'x');
+    CHECK(server.encode(0,large)==large&&server.entries[0].empty());
+    CHECK(server.encode(0,large)==large&&server.entries[0].empty());
+    reply=large;CHECK(client.decode(0,reply));
+    reply="NETSAME";CHECK(client.decode(0,reply)&&reply==large);
+    v2server.clear();v2client.clear();
+    reply=v2server.encode(0,first,true);CHECK(v2client.decode(0,reply,true));
+    reply=v2server.encode(0,large,true);
+    CHECK(reply==large&&v2server.entries[0].empty()&&v2server.generation[0]==0);
+    CHECK(v2client.decode(0,reply,true)&&v2client.entries[0].empty()&&v2client.generation[0]==0);
+    reply=v2server.encode(0,first,true);
+    CHECK(reply==first&&v2client.decode(0,reply,true)&&v2client.generation[0]==1);
+    reply=v2server.encode(0,second,true);
+    CHECK(reply.rfind("NETDELTA ",0)==0&&v2client.decode(0,reply,true)&&reply==second);
     InventoryPacer pacer;
     const auto now=InventoryPacer::Clock::now();
     const std::string inv="NATIVEINVPUT 0 1 marsh 0 1 0 E 65535 65535";
