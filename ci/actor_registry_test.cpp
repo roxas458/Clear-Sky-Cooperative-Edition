@@ -78,5 +78,26 @@ int main(){
     inventories.hide(1);
     assert(inventories.observe(1,1,0,1,"marsh",1,t));
     assert(inventories.inventory_view(1,1,t)=="ERR native_inventory_unavailable");
-    std::cout<<"PASS actor lifecycle and independent native inventory snapshots\n";
+    Registry states;
+    assert(states.observe(1,1,0,1,"marsh",1,t)&&states.observe(2,2,0,1,"marsh",1,t));
+    states.appearance(1,"-~800:500:20:3:100^700:600:900");
+    auto status=states.state_view(2,1,t);
+    assert(status.find("^700:600:900")!=std::string::npos);
+    assert(states.state_view(2,2,t)=="ERR native_state_unavailable");
+    assert(states.state_view(2,1,t+std::chrono::seconds(4))=="ERR native_state_unavailable");
+    assert(states.state_view(2,1,t-std::chrono::seconds(1))=="ERR native_state_unavailable");
+    assert(states.observe(1,1,0,1,"marsh",0,t));
+    assert(states.state_view(2,1,t)=="ERR native_state_unavailable");
+    states.appearance(1,"-~800:500:20:3:100");
+    assert(states.state_view(2,1,t)=="ERR native_state_unavailable");
+    states.appearance(1,"-~0:0:20:3:100");
+    assert(states.state_view(2,1,t).find("-~0:0:20:3:100")!=std::string::npos);
+    states.hide(1);
+    assert(states.state_view(2,1,t)=="ERR native_state_unavailable");
+    assert(states.observe(1,1,0,2,"cordon",1,t));
+    states.appearance(1,"-~1000:1000:0:0:100");
+    assert(states.state_view(2,1,t)=="ERR native_state_unavailable");
+    states.remove(1);
+    assert(states.state_view(1,1,t)=="ERR native_state_unavailable");
+    std::cout<<"PASS actor lifecycle, independent inventory and native state observations\n";
 }
