@@ -95,5 +95,23 @@ int main(){
     assert(r.entries().at(a.connection).handle.ticket==7);
     assert(r.update("marsh",{b})&&!r.entries().count(a.connection));
     assert(r.entries().at(b.connection).handle.id==no_object);
-    std::cout<<"PASS native player lifecycle, movement, interaction freshness and registered peer selection\n";
+    Recognition recognition;
+    Presence first;first.peer=a;first.handle={4,123,7};first.scope=100;
+    first.transform={3,0,0,0};first.name="Guest";first.faction="stalker";
+    Presence second=first;second.peer=b;second.handle={5,456,8};second.transform={1,0,0,0};
+    recognition.publish(first,at);recognition.publish(second,at);
+    auto verify=[](const Presence&){return true;};
+    auto peers=recognition.nearby(100,{0,0,0,0},4,verify,at);
+    assert(peers.size()==2&&peers[0].presence.peer.connection==b.connection&&peers[1].distance==3);
+    assert(recognition.nearby(100,{0,0,0,0},2,verify,at).size()==1);
+    assert(recognition.nearby(101,{0,0,0,0},4,verify,at).empty());
+    assert(recognition.nearby(100,{0,0,0,0},31,verify,at).empty());
+    assert(recognition.nearby(100,{0,0,0,0},4,verify,at+std::chrono::seconds(2)).empty());
+    assert(recognition.nearby(100,{0,0,0,0},4,[](const Presence& p){return p.handle.ticket==7;},at).size()==1);
+    recognition.remove(4,6);assert(recognition.nearby(100,{0,0,0,0},4,verify,at).size()==2);
+    recognition.remove(4,7);assert(recognition.nearby(100,{0,0,0,0},4,verify,at).size()==1);
+    first.scope=101;first.handle.ticket=9;recognition.publish(first,at);
+    assert(recognition.nearby(100,{0,0,0,0},4,verify,at).empty());
+    assert(recognition.nearby(101,{0,0,0,0},4,verify,at).size()==1);
+    std::cout<<"PASS native player lifetime, interaction and NPC-facing presence registry\n";
 }
