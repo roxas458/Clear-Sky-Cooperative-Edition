@@ -6,7 +6,22 @@
 #include <filesystem>
 #include <string>
 #include <cstdint>
+#include <chrono>
 namespace cst_local_service {
+// A server must first have hosted gameplay. Never expire a fresh lobby,
+// active player, accepted socket, or outstanding handoff reservation.
+struct IdleShutdown {
+    using Clock=std::chrono::steady_clock;
+    static constexpr auto grace=std::chrono::seconds(15);
+    bool played=false,waiting=false;
+    Clock::time_point since{};
+    bool poll(bool playing,bool idle,Clock::time_point now=Clock::now()){
+        if(playing)played=true;
+        if(!played||playing||!idle){waiting=false;return false;}
+        if(!waiting){waiting=true;since=now;return false;}
+        return now-since>=grace;
+    }
+};
 struct Handle {
     HANDLE value=nullptr;
     explicit Handle(HANDLE h=nullptr):value(h){}
