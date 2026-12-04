@@ -1830,4 +1830,7 @@ copyfile("ci/CAMPAIGN_STABILIZATION_0660.md","ci-runtime/CAMPAIGN_STABILIZATION_
 copyfile("ci/ALPHA_TEST_GUIDE.md","ci-runtime/ALPHA_TEST_GUIDE.md")
 copyfile("ci/MULTIPLAYER_PLAYTEST_0670.md","ci-runtime/MULTIPLAYER_PLAYTEST_0670.md")
 copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
+# Bound every generated CTest case, without skipping any regression.
+with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
+    f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
 print("CST 0.74.0 Source Validation candidate overlay applied")
