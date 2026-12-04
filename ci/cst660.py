@@ -274,7 +274,7 @@ for folder in (Path("src"),Path("engine"),root):
     census=folder/"cst_zone_census.hpp"
     edit(census,'#include <algorithm>','#include "cst_npc_detail.hpp"\n#include <algorithm>')
     edit(census,'unsigned graph=0,team=0,online=0,alive=0,members=0,free_movement=0;',
-        'unsigned graph=0,team=0,online=0,alive=0,members=0,free_movement=0;\n    cst_detail::Detail appearance={};')
+        'unsigned graph=0,team=0,online=0,alive=0,members=0,free_movement=0;\n    cst_detail::Detail appearance={};\n    int native_community=-1;\n    unsigned native_task=0;')
     edit(census,'inline bool valid(const Row& r){','''inline bool human_appearance(const Row& r){
     const auto& d=r.appearance;
     return r.kind=="npc"&&!r.story&&!r.online&&r.alive&&r.site=="-"&&r.squad=="-"&&
@@ -283,20 +283,22 @@ for folder in (Path("src"),Path("engine"),root):
 }
 inline bool valid(const Row& r){''')
     edit(census,'return (r.kind=="npc"||r.kind=="mutant"||r.kind=="squad")',
-        'return (!r.appearance.present||human_appearance(r))&&(r.kind=="npc"||r.kind=="mutant"||r.kind=="squad")')
+        'return (r.native_community>=-1&&r.native_community<=65535&&r.native_task<=2&&\n        ((r.native_community==-1&&!r.native_task)||r.kind=="npc")&&\n        (!r.native_task||(r.site!="-"&&r.site!="unknown"&&r.alive))&&\n        (!r.appearance.present||r.native_community==-1||r.native_community==r.appearance.profile.community))&&\n        (!r.appearance.present||human_appearance(r))&&(r.kind=="npc"||r.kind=="mutant"||r.kind=="squad")')
     edit(census,'''    for(const auto& r:c.rows)out<<" R "<<r.kind<<' '<<r.section<<' '<<r.name<<' '<<r.level<<' '<<r.site<<' '<<r.squad<<' '<<r.story<<' '<<r.graph<<' '<<r.team<<' '<<r.online<<' '<<r.alive<<' '<<r.members<<' '<<r.free_movement;''',
         '''    for(const auto& r:c.rows){
-        out<<(r.appearance.present?" R2 ":" R ")<<r.kind<<' '<<r.section<<' '<<r.name<<' '<<r.level<<' '<<r.site<<' '<<r.squad<<' '<<r.story<<' '<<r.graph<<' '<<r.team<<' '<<r.online<<' '<<r.alive<<' '<<r.members<<' '<<r.free_movement;
+        const bool faction=r.native_community>=0||r.native_task;
+        out<<(faction?(r.appearance.present?" R4 ":" R3 "):(r.appearance.present?" R2 ":" R "))<<r.kind<<' '<<r.section<<' '<<r.name<<' '<<r.level<<' '<<r.site<<' '<<r.squad<<' '<<r.story<<' '<<r.graph<<' '<<r.team<<' '<<r.online<<' '<<r.alive<<' '<<r.members<<' '<<r.free_movement;
         if(r.appearance.present){
             const auto& d=r.appearance;const auto& p=d.profile;
             out<<' '<<d.model<<' '<<d.squad<<' '<<d.subgroup<<' '<<cst_detail::display_name_hex(d.display_name)
                <<' '<<p.template_id<<' '<<p.specific_id<<' '<<cst_detail::display_name_hex(p.icon)<<' '<<cst_detail::display_name_hex(p.voice)
                <<' '<<p.rank<<' '<<p.reputation<<' '<<p.community;
         }
+        if(faction)out<<' '<<r.native_community<<' '<<r.native_task;
     }''')
     edit(census,'''||tag!="R")return false;
-        c.rows.push_back(std::move(r));''','''||(tag!="R"&&tag!="R2"))return false;
-        if(tag=="R2"){
+        c.rows.push_back(std::move(r));''','''||(tag!="R"&&tag!="R2"&&tag!="R3"&&tag!="R4"))return false;
+        if(tag=="R2"||tag=="R4"){
             auto& d=r.appearance;auto& p=d.profile;
             std::string name,icon,voice;
             d.present=d.extended=p.present=true;d.section=r.section;d.name=r.name;
@@ -305,14 +307,33 @@ inline bool valid(const Row& r){''')
                 !cst_detail::display_name_decode(icon,p.icon)||
                 !cst_detail::display_name_decode(voice,p.voice)||!human_appearance(r))return false;
         }
+        if(tag=="R3"||tag=="R4"){
+            if(!(in>>r.native_community>>r.native_task)||
+                (r.native_community==-1&&!r.native_task))return false;
+        }
+        if(!valid(r))return false;
         c.rows.push_back(std::move(r));''')
 # The capture path does not choose a new character or modify the host.
 edit(zone,'#include "ai_space.h"','#include "ai_space.h"\n#include "specific_character.h"\n#include "cst_human_capture.inc"')
 copyfile("ci/cst_human_capture.inc",root/"cst_human_capture.inc")
 edit(zone,'            r.free_movement=cst_zone_free(creature)?1:0;',
     '''            r.free_movement=cst_zone_free(creature)?1:0;
-            if(r.kind=="npc"&&r.level!=census.scope)
-                cst_capture_human(creature,r);''')
+            if(r.kind=="npc"){
+                if(auto* human=smart_cast<CSE_ALifeHumanAbstract*>(creature)){
+                    const int community=static_cast<int>(human->Community());
+                    if(community>=0&&community<=65535)r.native_community=community;
+                    if(r.alive&&r.site!="-"&&r.site!="unknown"&&
+                       creature->m_smart_terrain_id!=ALife::_OBJECT_ID(-1)){
+                        auto* site=registry.object(creature->m_smart_terrain_id,true);
+                        if(site&&smart_cast<CSE_ALifeSmartZone*>(site))
+                            r.native_task=creature->m_task_reached?2u:1u;
+                    }
+                }
+                if(r.level!=census.scope)cst_capture_human(creature,r);
+            }''')
+# Preserve native community/task observations in the server A catalogue.
+edit("src/cst_unified_alife.hpp",'r.graph,r.online,r.alive,r.members,0,r.team,r.site,r.squad};',
+    'r.graph,r.online,r.alive,r.members,0,r.team,r.site,r.squad,r.native_community,r.native_task};')
 # Factory authorization is narrow, opt-in and pre-registration.
 edit(root/"alife_simulator_base.h",'LPCSTR cst_name = nullptr, unsigned cst_team = 255);',
     'LPCSTR cst_name = nullptr, unsigned cst_team = 255, const cst_detail::Detail* cst_human = nullptr);')
