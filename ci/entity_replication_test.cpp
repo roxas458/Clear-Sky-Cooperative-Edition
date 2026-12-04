@@ -28,5 +28,34 @@ int main(){
     assert(t.update(local,h,{key}).withdraw.empty());
     h.census.complete=true;++h.revision;
     assert(t.update(local,h,{key}).withdraw.empty());
-    std::cout<<"PASS bounded offline entity planning, duplicate and absence guards\n";
+    // Unrelated duplicate names no longer block a uniquely identified replica.
+    auto other=r;other.section="boar";other.name="boar0008";
+    local.rows={other,other};local.total=2;
+    h.census.rows={r,other,other};h.census.total=3;
+    t.clear();h.revision=1;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
+    // A conflicting candidate identity or name is still excluded.
+    auto conflict=r;conflict.section="boar";
+    h.census.rows={r,conflict};h.census.total=2;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    h.census.rows={r};h.census.total=1;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
+    t.mark_created(key);
+    // A duplicated or conflicting host identity must not count as absence.
+    local.rows={r};local.total=1;
+    h.census.rows={r,r};h.census.total=2;
+    for(int i=0;i<4;++i){++h.revision;assert(t.update(local,h,{key}).withdraw.empty());}
+    h.census.rows={conflict};h.census.total=1;
+    for(int i=0;i<4;++i){++h.revision;assert(t.update(local,h,{key}).withdraw.empty());}
+    h.census.rows.clear();h.census.total=0;
+    ++h.revision;assert(t.update(local,h,{key}).withdraw.empty());
+    ++h.revision;assert(t.update(local,h,{key}).withdraw.empty());
+    ++h.revision;assert(t.update(local,h,{key}).withdraw.count(key)==1);
+    // Reappearance requires new confirmation after actual withdrawal.
+    t.mark_withdrawn(key);local.rows.clear();local.total=0;
+    h.census.rows={r};h.census.total=1;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
+    std::cout<<"PASS bounded offline entity planning, isolated ambiguity, withdrawal and reappearance\n";
 }
