@@ -74,6 +74,20 @@ public:
         ready_=true;last_=now;return true;
     }
 };
+// Local presentation freshness is not a new network acknowledgement.
+class Fresh {
+public:
+    using Clock=std::chrono::steady_clock;
+private:
+    bool observed_=false;
+    Clock::time_point at_{};
+public:
+    void clear(){observed_=false;at_={};}
+    void observe(Clock::time_point now=Clock::now()){observed_=true;at_=now;}
+    bool current(Clock::time_point now=Clock::now())const{
+        return observed_&&now>=at_&&now-at_<=std::chrono::seconds(1);
+    }
+};
 struct Handle {
     unsigned id=no_object;
     std::uintptr_t instance=0; // local object identity, never sent over the wire
@@ -146,6 +160,7 @@ public:
     std::vector<Handle> take_retired(){
         auto out=std::move(retired_);retired_.clear();return out;
     }
+    const std::map<unsigned,Entry>& entries()const{return active_;}
     std::size_t desired_count()const{return active_.size();}
     std::size_t native_count()const{
         std::size_t n=0;
