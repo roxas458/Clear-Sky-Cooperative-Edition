@@ -65,5 +65,19 @@ int main(){
     CHECK(v2server.encode(0,"ERR expired",true)=="ERR expired");
     reply="ERR expired";CHECK(v2client.decode(0,reply,true));
     CHECK(v2server.encode(0,second,true)==second);
-    std::cout<<"PASS: negotiated bounded delta, generation checks, cache reset and bulk scheduling\n";
+    InventoryPacer pacer;
+    const auto now=InventoryPacer::Clock::now();
+    const std::string inv="NATIVEINVPUT 0 1 marsh 0 1 0 E 65535 65535";
+    CHECK(pacer.due(inv,now));
+    pacer.acknowledge(inv,"OK NATIVEINV",now);
+    CHECK(!pacer.due(inv,now+std::chrono::seconds(1)));
+    CHECK(pacer.due(inv,now+std::chrono::seconds(2)));
+    CHECK(pacer.due(inv,now-std::chrono::milliseconds(1)));
+    CHECK(pacer.due(inv+" changed",now));
+    CHECK(!pacer.due("CHECKPOINT COMMIT",now));
+    pacer.acknowledge(inv,"ERR native_inventory_identity",now);
+    CHECK(pacer.due(inv,now));
+    pacer.acknowledge(inv,"OK NATIVEINV",now);pacer.clear();
+    CHECK(pacer.due(inv,now));
+    std::cout<<"PASS: snapshot deltas, cache invalidation, acknowledged observation pacing and bulk scheduling\n";
 }
