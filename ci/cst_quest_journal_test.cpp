@@ -1,5 +1,6 @@
 #include "../src/cst_story.hpp"
 #include "../src/cst_quest_progress.hpp"
+#include "../src/cst_quest_execution.hpp"
 #include <cassert>
 #include <iostream>
 
@@ -68,5 +69,29 @@ int main(){
     std::istringstream partial_input(partial_wire.str());
     assert(store.submit(1,1,"marsh",partial_input)=="OK STORYSCAN");
     assert(store.next_event==event_cursor+2);
-    std::cout<<"PASS journal serialization, native script flags, idempotent observations and shared quest convergence\n";
+    // Gate never issues a transition; the native manager remains the
+    // sole execution path. Missing/partial/stale views fail open.
+    cst_quest_execution::Gate gate;
+    const auto now=Clock::now();
+    Snapshot snapshot;snapshot.host=1;snapshot.total=2;snapshot.revision=10;
+    Journal j;j.map="marsh";j.complete=true;j.tasks["intro"]={0,1,"11"};
+    snapshot.members[1]={j,false,now};
+    assert(gate.permits("marsh","intro",0,2,1,now));
+    gate.enable(true);gate.publish(snapshot,"marsh",now);
+    assert(!gate.permits("marsh","intro",0,2,1,now));
+    assert(gate.permits("marsh","intro",0,2,0,now));
+    assert(gate.permits("cordon","intro",0,2,1,now));
+    assert(gate.permits("marsh","intro",0,3,1,now));
+    assert(gate.permits("marsh","missing",0,2,1,now));
+    assert(gate.permits("marsh","intro",0,2,1,now+std::chrono::seconds(3)));
+    snapshot.revision++;snapshot.members[1].journal.tasks["intro"].goals="12";
+    gate.publish(snapshot,"marsh",now);
+    assert(gate.permits("marsh","intro",0,2,1,now));
+    snapshot.revision++;snapshot.members[1].journal.tasks["intro"].goals="11";
+    snapshot.members[1].journal.complete=false;gate.publish(snapshot,"marsh",now);
+    assert(gate.permits("marsh","intro",0,2,1,now));
+    snapshot.members[1].journal.complete=true;gate.publish(snapshot,"marsh",now);
+    assert(!gate.permits("marsh","intro",0,2,1,now));
+    gate.enable(false);assert(gate.permits("marsh","intro",0,2,1,now));
+    std::cout<<"PASS journal serialization, native flags, idempotent events and quest completion coordination\n";
 }
