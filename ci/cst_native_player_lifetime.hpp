@@ -22,6 +22,7 @@ inline bool same(const Peer& a,const Peer& b){
 struct Handle {
     unsigned id=no_object;
     std::uintptr_t instance=0; // local object identity, never sent over the wire
+    std::uint64_t ticket=0; // process-unique local allocator reservation
 };
 struct Entry {
     Peer peer;
@@ -35,7 +36,7 @@ class Registry {
     std::vector<Handle> retired_;
     std::string scope_;
     void retire(const Entry& e){
-        if(e.handle.id!=no_object&&e.handle.instance)retired_.push_back(e.handle);
+        if(e.handle.id!=no_object&&e.handle.instance&&e.handle.ticket)retired_.push_back(e.handle);
     }
 public:
     void clear(){
@@ -71,18 +72,18 @@ public:
     bool detach(const Peer& p,Handle h){
         if(!contains(p))return false;
         auto& e=active_.at(p.connection);
-        if(h.id==no_object||!h.instance||e.handle.id!=h.id||e.handle.instance!=h.instance)return false;
+        if(h.id==no_object||!h.instance||e.handle.id!=h.id||e.handle.instance!=h.instance||!h.ticket||e.handle.ticket!=h.ticket)return false;
         retire(e);e.handle={};return true;
     }
     // Caller must verify that the engine allocated this exact object and
     // that it belongs to the dedicated remote-player factory.
     bool attach(const Peer& p,Handle h,unsigned local_actor_id){
-        if(!contains(p)||h.id>=no_object||h.id==local_actor_id||!h.instance)return false;
+        if(!contains(p)||h.id>=no_object||h.id==local_actor_id||!h.instance||!h.ticket)return false;
         auto& e=active_.at(p.connection);
         if(e.handle.id!=no_object)return false;
         for(const auto& item:active_)
-            if(item.second.handle.id==h.id||item.second.handle.instance==h.instance)return false;
-        for(const auto& old:retired_)if(old.id==h.id||old.instance==h.instance)return false;
+            if(item.second.handle.id==h.id||item.second.handle.instance==h.instance||item.second.handle.ticket==h.ticket)return false;
+        for(const auto& old:retired_)if(old.id==h.id||old.instance==h.instance||old.ticket==h.ticket)return false;
         e.handle=h;return true;
     }
     // A caller must confirm net_Find(id) still equals instance before
