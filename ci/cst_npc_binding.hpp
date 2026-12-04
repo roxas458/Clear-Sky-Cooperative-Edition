@@ -34,6 +34,11 @@ inline bool state_eligible(const Entity& local,const Entity& host){
 inline bool eligible(const Entity& local,const Entity& host){
     return state_eligible(local,host)&&host.alive;
 }
+// Human native navigation retains the checked target even when aligned.
+inline bool managed_route(const Entity& local,const Entity& host){
+    return host.kind=="npc"&&eligible(local,host)&&
+        cst_ai_authority::route_candidate(local.x-host.x,local.y-host.y,local.z-host.z);
+}
 // A managed idle grant must not arrest position convergence prematurely.
 inline bool position_aligned(const Entity& local,const Entity& host){
     const float dx=local.x-host.x,dy=local.y-host.y,dz=local.z-host.z;
