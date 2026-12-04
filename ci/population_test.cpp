@@ -94,5 +94,14 @@ int main(){
     g=stationed;g.rows[0].site="-";g.rows[0].native_task=0;
     r=cst_population::compare(g,stationed);
     assert(r.ready&&r.sites_mismatch==1&&r.guest_sites.empty());
-    std::cout<<"PASS population comparison, partial diagnostics and exact roster coverage\n";
+    auto sampled_host=stationed;sampled_host.complete=false;
+    auto sampled_guest=sampled_host;sampled_guest.rows[0].native_community=5;
+    sampled_guest.rows[0].native_task=1;
+    r=cst_population::compare(sampled_guest,sampled_host);
+    assert(!r.ready&&r.sample_ready&&r.sample_faction_checked==1&&r.sample_faction_diff==1);
+    assert(r.sample_task_checked==1&&r.sample_task_diff==1);
+    sampled_guest.rows[0].native_community=-1;sampled_guest.rows[0].native_task=0;
+    r=cst_population::compare(sampled_guest,sampled_host);
+    assert(r.sample_faction_unknown==1&&!r.sample_faction_diff&&!r.sample_task_checked);
+    std::cout<<"PASS population comparison, partial faction diagnostics and exact roster coverage\n";
 }
