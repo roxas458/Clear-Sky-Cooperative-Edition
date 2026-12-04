@@ -775,6 +775,42 @@ edit(hook,'''                if(auto* door=smart_cast<CPhysicObject*>(candidate-
 copyfile("ci/door_confirmations_test.cpp","tests/door_confirmations_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_door_confirmations_test tests/door_confirmations_test.cpp)\nadd_test(NAME door_confirmations COMMAND cst_door_confirmations_test)\n")
+# Bounded appearance selection using the existing two-slot wire ABI.
+# The shared fallback stays independent of host/guest authority role.
+for folder in (Path("engine"),root):
+    copyfile("ci/cst_player_equipment.hpp",folder/"cst_player_equipment.hpp")
+edit(hook,'#include "cst_native_player_lifetime.hpp"','#include "cst_native_player_lifetime.hpp"\n#include "cst_player_equipment.hpp"')
+edit(hook,'            if(incarnation)tick(map.c_str(),p.x,p.y,p.z,std::atan2(d.x,d.z),motion,outfit,',
+    '''            unsigned current_outfit=outfit;
+            if(cst_runtime::controller().managed()){
+                const auto visual=actor->cNameVisual();
+                std::array<std::string,2> models{{profiles[0].model,profiles[1].model}};
+                std::array<bool,2> available{{!models[0].empty()&&FS.exist("$game_meshes$",models[0].c_str()),
+                    !models[1].empty()&&FS.exist("$game_meshes$",models[1].c_str())}};
+                current_outfit=cst_equipment::choose(visual.c_str()?visual.c_str():"",models,available).slot;
+            }
+            if(incarnation)tick(map.c_str(),p.x,p.y,p.z,std::atan2(d.x,d.z),motion,current_outfit,''')
+# Retire a stale native visual even if replacement proxy allocation fails.
+edit(hook,'                const auto& peer=peers[i];',
+    '''                const auto& peer=peers[i];
+                if(native_mode){
+                    const cst_native_player::Peer key{peer.id,peer.binding,peer.incarnation};
+                    const auto h=native_players.handle(key);
+                    if(h.id!=cst_native_player::no_object){
+                        auto* native=cst_native_factory::find(level,static_cast<u16>(h.id),h.instance);
+                        if(!native||peer.outfit>=profiles.size()||
+                           cst_equipment::mesh_key(native->cNameVisual().c_str()?native->cNameVisual().c_str():"")!=
+                           cst_equipment::mesh_key(profiles[peer.outfit].model)){
+                            native_players.detach(key,h);retire_native_players();
+                            native_retry.erase(peer.id);
+                        }
+                    }
+                }''')
+edit(hook,'object->cNameVisual()==model.c_str()&&object->apply_pose(p)',
+    'cst_equipment::mesh_key(object->cNameVisual().c_str()?object->cNameVisual().c_str():"")==cst_equipment::mesh_key(model)&&object->apply_pose(p)')
+copyfile("ci/player_equipment_test.cpp","tests/player_equipment_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_player_equipment_test tests/player_equipment_test.cpp)\nadd_test(NAME player_equipment COMMAND cst_player_equipment_test)\n")
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
