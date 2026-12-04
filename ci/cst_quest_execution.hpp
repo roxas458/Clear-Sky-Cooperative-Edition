@@ -24,6 +24,12 @@ public:
            !cst_story::valid(h->second.journal)){clear();return;}
         if(host_!=snapshot.host||journal_.map!=map)clear();
         if(host_&&(snapshot.revision<revision_||now<at_||(sample&&sample<sample_))){clear();return;}
+        // A receive serial identifies an immutable bridge reply. Never
+        // let a reused serial change the evidence or extend its lifetime.
+        if(sample&&sample==sample_){
+            if(snapshot.revision!=revision_||!(h->second.journal==journal_)){clear();return;}
+            return;
+        }
         if(sample&&sample!=sample_){
             previous_=(sample_&&now>=sampled_&&now-sampled_<=std::chrono::seconds(2))?journal_:cst_story::Journal{};
             sample_=sample;sampled_=now;
