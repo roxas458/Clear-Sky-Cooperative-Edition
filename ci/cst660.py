@@ -1,4 +1,4 @@
-"""CST 0.74.0: Source Validation candidate.
+"""CST 0.74.1: Native Transition Fix.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -1797,29 +1797,37 @@ edit("src/server.cpp",'    if(op=="CHECKPOINT") return world.checkpoint.process(
                 world.players.at(id).level,now)+" "+world.campaign_capture_status;
         }catch(...){return "ERR story_archive_corrupt";}
     }''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.0"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.74.0",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.0",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.0] frame hook active:")
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.74.1"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.74.1",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.74.1",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.74.1] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.74.0")
+    edit(path,"0.65.5","0.74.1")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.74.0_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.0 - Source Validation",1)+"""
+new=old.with_name("CST_0.74.1_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.74.1 - Native Transition Fix",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
 compilation and multiplayer playtesting are separate release gates.
 See CAMPAIGN_STABILIZATION_0660.md.
+
+0.74.1 Native Transition Fix: restore and release the cooperative menu
+before normal engine shutdown; record the actual original process exit
+code. Preserve the validated handoff and profile locks. Managed native
+servers stop normally after 15 seconds with no players, open control
+connections or reservations, once gameplay has occurred. Unmanaged
+servers are unaffected. Keep the campaign and both save profiles.
+Exact cause of the reported Fatal Error remains unconfirmed.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.0",1)+
-    "\n0.74.0: стабилизация допуска в активную кампанию и проверка накопленных изменений.\n",encoding="utf-8")
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.74.1",1)+
+    "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
 Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
@@ -1838,4 +1846,4 @@ copyfile("ci/verify_beta_zip.py","ci-runtime/verify_beta_zip.py")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.74.0 Source Validation candidate overlay applied")
+print("CST 0.74.1 Native Transition Fix overlay applied")
