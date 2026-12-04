@@ -82,8 +82,12 @@ static int native_room(int argc,wchar_t** argv){
             fresh_local_campaign=m==Mode::Create;
         }
     }
-    if(!info.reachable||!info.info.compatible()||info.info.disk!="ok"||info.info.campaign=="-"||info.info.players){
+    const bool live_join=m==Mode::Join&&info.info.players!=0;
+    if(!info.reachable||!info.info.compatible()||info.info.disk!="ok"||info.info.campaign=="-"||(!live_join&&info.info.players)){
         pre_output("ERR pre_requires_idle_named_campaign");return 5;
+    }
+    if(live_join&&(info.info.phase!="host_relay"||!info.info.checkpoint||info.info.players>=info.info.slots)){
+        pre_output("ERR live_unavailable");return 5;
     }
     WSADATA wsa{};if(WSAStartup(MAKEWORD(2,2),&wsa))return 5;
     struct Cleanup{~Cleanup(){WSACleanup();}} cleanup;
@@ -95,7 +99,7 @@ static int native_room(int argc,wchar_t** argv){
            !link.exchange("AUTH "+name+" "+token,reply)||reply!="OK AUTH"){pre_output("ERR access_denied");return 5;}
     }
     cst_pre::View view;
-    if(!link.exchange("PREJOIN "+name,reply)){pre_output("ERR pre_connect");return 5;}
+    if(!link.exchange(std::string(live_join?"PRELIVE ":"PREJOIN ")+name,reply)){pre_output("ERR pre_connect");return 5;}
     if(!cst_pre::decode(reply,view)){pre_output(reply.rfind("ERR ",0)==0?reply:"ERR pre_protocol");return 5;}
     if(!pre_output(reply))return 1;
     const unsigned self=view.self;
@@ -168,7 +172,7 @@ static int native_room(int argc,wchar_t** argv){
                            boot.campaign!=info.info.campaign||(boot.revision!=info.info.checkpoint&&!(m==Mode::Join&&!info.info.checkpoint))){
                             link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
                         }
-                        const bool waiting=m==Mode::Join&&!boot.revision;
+                        const bool waiting=m==Mode::Join&&!boot.revision&&!live_join;
                         if(waiting){
                             if(!link.exchange("PREWAIT "+ticket,reply)||reply!="OK WAIT"){
                                 link.exchange("PREABORT",reply);pre_output("ERR first_start_wait");return 5;
@@ -236,7 +240,7 @@ static int native_room(int argc,wchar_t** argv){
                         if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot)){
                             link.exchange("PREABORT",reply);pre_output("ERR campaign_plan_changed");return 5;
                         }
-                        if(waiting&&(!link.exchange("PRESEAL "+ticket,reply)||reply!="OK SEAL")){
+                        if((waiting||live_join)&&(!link.exchange("PRESEAL "+ticket,reply)||reply!="OK SEAL")){
                             link.exchange("PREABORT",reply);pre_output("ERR first_start_wait");return 5;
                         }
                         if(!pre_output(committed_view)||!pre_output("COMMIT_OK")){link.exchange("PREABORT",reply);return 1;}
@@ -246,11 +250,11 @@ static int native_room(int argc,wchar_t** argv){
                             const auto w=WaitForSingleObject(old,1000);
                             if(w==WAIT_OBJECT_0){closed=true;break;}
                             if(w!=WAIT_TIMEOUT)break;
-                            if(waiting){if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot))break;}
+                            if(waiting||live_join){if(!link.exchange("PREPLAN "+ticket,reply)||reply!=cst_boot::encode(boot))break;}
                             else if(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
                                view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered)break;
                         }
-                        if(!closed||(!waiting&&(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
+                        if(!closed||(!waiting&&!live_join&&(!link.exchange("PREREAD",reply)||!cst_pre::decode(reply,view)||
                            view.self!=self||!view.released||!view.member(self)||!view.member(self)->entered))){
                             link.exchange("PREABORT",reply);
                             if(closed)MessageBoxW(nullptr,L"Cooperative handoff expired. Reopen the game and retry.",L"CST",MB_OK|MB_ICONERROR);
