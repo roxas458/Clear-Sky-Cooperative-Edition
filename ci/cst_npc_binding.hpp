@@ -76,6 +76,50 @@ inline cst_ai_authority::Mode authority_mode(const Entity& local,const Entity& h
 inline bool presentation_eligible(const Entity& local,const Entity& host,bool scripted){
     return host.kind=="npc"&&(scripted?activity_eligible(local,host):eligible(local,host));
 }
+// Observed semantic state is not a script command. The transition plan
+// grants only compatible presentation and native route/rest ownership.
+enum class State { Local, Protected, Dialogue, Moving, Idle, Sitting, Sleeping,
+    Transition, Music, Meal, Conversation, Gesture, Chores };
+inline State observed_state(const Entity& e){
+    using namespace cst_rest_animation;
+    if(e.kind!="npc"||!e.alive||!e.detail.extended||e.detail.story)return State::Protected;
+    if(e.detail.flags&4u)return State::Dialogue;
+    if(e.detail.flags&~1u)return State::Protected;
+    if(!stationary(e.detail.speed)||(e.detail.locomotion&&e.detail.gait>1))return State::Moving;
+    const auto& clip=e.detail.rest_cycle;
+    if(!clip_allowed(clip))return State::Idle;
+    if(transition_allowed(clip))return State::Transition;
+    switch(activity(clip)){
+        case Activity::Music:return State::Music;
+        case Activity::Meal:return State::Meal;
+        case Activity::Conversation:return State::Conversation;
+        case Activity::Gesture:return State::Gesture;
+        case Activity::Chores:return State::Chores;
+        default:break;
+    }
+    if(has_part(clip,"sleep")||has_part(clip,"sleeping"))return State::Sleeping;
+    if(has_part(clip,"sit")||has_part(clip,"sitting")||has_part(clip,"campfire"))return State::Sitting;
+    return State::Idle;
+}
+struct StatePlan {
+    State state=State::Local;
+    cst_ai_authority::Mode mode=cst_ai_authority::Mode::Local;
+    bool animation=false,props=false,audio=false;
+};
+inline StatePlan state_plan(const Entity& local,const Entity& host,bool confirmed,
+        bool stationary_confirmed,bool clip_confirmed,bool props_confirmed){
+    using Mode=cst_ai_authority::Mode;
+    StatePlan plan;
+    plan.state=observed_state(host);
+    if(!confirmed||plan.state==State::Protected||plan.state==State::Dialogue)return plan;
+    plan.mode=authority_mode(local,host,true,stationary_confirmed&&plan.state!=State::Moving);
+    if(plan.mode==Mode::Local)return plan;
+    plan.animation=clip_confirmed&&plan.state!=State::Moving&&
+        (plan.mode==Mode::Rest||plan.mode==Mode::Visual);
+    plan.props=props_confirmed;
+    plan.audio=true;
+    return plan;
+}
 // Count identities without appearance so a duplicate with a different
 // model cannot authorize a name or state update on the wrong native object.
 inline std::string base_key(const Entity& e){
@@ -101,6 +145,7 @@ struct Binding {
     std::string rest_cycle;
     unsigned rest_phase=cst_rest_animation::unknown_phase;
     std::string props;
+    State state=State::Local;
 };
 // Locomotion observations are diagnostics and a conservative idle guard.
 // They do not execute an animation, script, or NPC behavior graph.
@@ -119,6 +164,9 @@ struct BehaviorReport {
 struct Result {
     std::vector<cst_native::Match> confirmed,script_visual,props_visual;
     std::set<unsigned> stationary,health_confirmed,name_confirmed,profile_confirmed,rest_confirmed;
+    std::map<unsigned,StatePlan> states;
+    unsigned state_changed=0;
+    const StatePlan* plan(unsigned id)const{const auto it=states.find(id);return it==states.end()?nullptr:&it->second;}
     unsigned pending=0,unmatched=0,excluded=0;
 };
 class Confirmations {
@@ -200,7 +248,7 @@ public:
             }
             const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
                 a.detail.health,a.detail.display_name,a.detail.profile,
-                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props};
+                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props,observed_state(a)};
             if(activity_eligible(*b,a)){
                 next_visual.emplace(key,binding);
                 const auto old_visual=prior_visual.find(key);
@@ -215,6 +263,14 @@ public:
                        cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z)&&
                        cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase))
                         result.script_visual.push_back({binding.host_id,binding.local_id});
+                    if(p.host_id==binding.host_id&&p.local_id==binding.local_id&&compatible_profile(p.profile,binding.profile)){
+                        const bool clip=cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z)&&
+                            cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase);
+                        auto plan=state_plan(*b,a,true,false,clip,cst_npc_props::confirmed(p.props,binding.props));
+                        if(!clip){plan.animation=false;plan.audio=false;}
+                        result.states.emplace(binding.host_id,plan);
+                        if(p.state!=binding.state)++result.state_changed;
+                    }
                 }
             }
             if(!state_eligible(*b,a)){++result.excluded;continue;}
@@ -252,6 +308,13 @@ public:
                    cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase)&&
                    cst_rest_animation::stationary(a.detail.speed))
                     result.rest_confirmed.insert(binding.host_id);
+                if(a.kind=="npc"){
+                    result.states[binding.host_id]=state_plan(*b,a,true,
+                        result.stationary.count(binding.host_id)!=0,
+                        result.rest_confirmed.count(binding.host_id)!=0,
+                        cst_npc_props::confirmed(p.props,binding.props));
+                    if(p.state!=binding.state)++result.state_changed;
+                }
             }else ++result.pending;
         }
         owner=h;map=scope;revision=rev;sampled=now;prior=std::move(next);prior_visual=std::move(next_visual);

@@ -384,5 +384,28 @@ int main(){
     assert(authority_mode(al,ah,true,true)==Mode::Local);
     ah.detail.flags=al.detail.flags=0;ah.detail.story=al.detail.story=1;
     assert(authority_mode(al,ah,true,true)==Mode::Local);
+    ah.detail.story=al.detail.story=0;ah.detail.flags=al.detail.flags=0;
+    ah.detail.locomotion=al.detail.locomotion=true;ah.detail.gait=al.detail.gait=1;
+    ah.detail.speed=al.detail.speed=0;
+    ah.detail.rest_cycle="sit_idle_0";
+    al.x=ah.x;al.y=ah.y;al.z=ah.z;
+    assert(observed_state(ah)==State::Sitting);
+    auto sp=state_plan(al,ah,true,true,true,true);
+    assert(sp.mode==Mode::Rest&&sp.animation&&sp.props&&sp.audio);
+    assert(!state_plan(al,ah,false,true,true,true).animation);
+    al.x+=2.f;sp=state_plan(al,ah,true,true,true,true);
+    assert(sp.mode==Mode::Route&&!sp.animation&&sp.audio);
+    al.x=ah.x;ah.detail.gait=2;
+    assert(observed_state(ah)==State::Moving&&!state_plan(al,ah,true,true,true,true).animation);
+    ah.detail.gait=1;ah.detail.rest_cycle="sleep_idle_0";
+    assert(observed_state(ah)==State::Sleeping);
+    ah.detail.rest_cycle="sit_begin_0";assert(observed_state(ah)==State::Transition);
+    ah.detail.rest_cycle="guitar_idle_0";ah.detail.flags=1;
+    sp=state_plan(al,ah,true,true,true,true);
+    assert(sp.state==State::Music&&sp.mode==Mode::Visual&&sp.animation);
+    ah.detail.flags=4;sp=state_plan(al,ah,true,true,true,true);
+    assert(sp.state==State::Dialogue&&sp.mode==Mode::Local&&!sp.animation&&!sp.audio&&!sp.props);
+    ah.detail.flags=0;ah.detail.story=1;
+    assert(observed_state(ah)==State::Protected&&!state_plan(al,ah,true,true,true,true).audio);
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
 }

@@ -1,4 +1,4 @@
-"""CST 0.76.0: Unified NPC Authority.
+"""CST 0.76.1: Unified NPC State Machine.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2568,19 +2568,49 @@ edit(hook,'''            if(scripted?!cst_npc_binding::activity_eligible(local,r
 # Preserve diagnostic counters but show that managed routes own decisions.
 edit(hook,'human_routes=%u parked=%u deferred=%u activity_visual=%u props_visual=%u audio_visual=%u',
     'human_routes=%u parked=%u deferred=%u activity_visual=%u props_visual=%u audio_visual=%u authority=host_route_rest')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.0"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.0",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.0",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.0] frame hook active:")
+# 0.76.1: one accepted snapshot yields one semantic state plan per NPC.
+# Consumers retain native checks; no new script actions.
+edit(hook,'''                const auto authority=cst_npc_binding::authority_mode(here,host,true,
+                    confirmed.stationary.count(match.host_id)!=0);''',
+    '''                const auto* plan=confirmed.plan(match.host_id);
+                const auto authority=plan?plan->mode:cst_ai_authority::Mode::Local;''')
+edit(hook,'if(confirmed.rest_confirmed.count(match.host_id))',
+    'if(plan&&plan->animation&&confirmed.rest_confirmed.count(match.host_id))')
+edit(hook,'                        if(parked){++npc_idle_applied;++managed_parked;}',
+    '''                        if(parked){
+                            ++npc_idle_applied;++managed_parked;
+                            if(plan&&plan->animation)
+                                if(auto* stalker=smart_cast<CAI_Stalker*>(npc))
+                                    stalker->animation().cst_rest_grant(host.detail.rest_cycle,host.detail.rest_phase);
+                        }''')
+edit(hook,'        for(const auto& visual:confirmed.script_visual){',
+    '''        for(const auto& visual:confirmed.script_visual){
+            const auto* plan=confirmed.plan(visual.host_id);
+            if(!plan||!plan->animation)continue;''')
+edit(hook,'        for(const auto& visual:confirmed.props_visual){',
+    '''        for(const auto& visual:confirmed.props_visual){
+            const auto* plan=confirmed.plan(visual.host_id);
+            if(!plan||!plan->props)continue;''')
+edit(hook,'        auto audio_frame=[&](const cst_native::Match& match,bool scripted){',
+    '''        auto audio_frame=[&](const cst_native::Match& match,bool scripted){
+            const auto* plan=confirmed.plan(match.host_id);
+            if(!plan||!plan->audio)return;''')
+edit(hook,'authority=host_route_rest','authority=host_state_machine states=%u changes=%u')
+edit(hook,'activity_applied,props_applied,audio_applied);',
+    'activity_applied,props_applied,audio_applied,static_cast<unsigned>(confirmed.states.size()),confirmed.state_changed);')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.1"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.1",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.1",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.1] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.0")
+    edit(path,"0.65.5","0.76.1")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.0_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.0 - Unified NPC Authority",1)+"""
+new=old.with_name("CST_0.76.1_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.1 - Unified NPC State Machine",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2648,7 +2678,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.0",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.1",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2681,6 +2711,10 @@ copyfile("ci/NATIVE_NPC_ACTIVITY_0752.md","ci-runtime/NATIVE_NPC_ACTIVITY_0752.m
 copyfile("ci/NATIVE_NPC_ATTACHMENTS_0753.md","ci-runtime/NATIVE_NPC_ATTACHMENTS_0753.md")
 copyfile("ci/NATIVE_NPC_AUDIO_0754.md","ci-runtime/NATIVE_NPC_AUDIO_0754.md")
 copyfile("ci/UNIFIED_NPC_AUTHORITY_0760.md","ci-runtime/UNIFIED_NPC_AUTHORITY_0760.md")
+copyfile("ci/UNIFIED_NPC_STATE_MACHINE_0761.md","ci-runtime/UNIFIED_NPC_STATE_MACHINE_0761.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.1: per-NPC semantic state plan, common route/rest and presentation gates, observed state transitions and snapshot diagnostics. See UNIFIED_NPC_STATE_MACHINE_0761.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.76.0: unified ordinary NPC route/rest decision authority, guarded planner suspension while preserving native movement and schedule updates, visual-only authority separation. See UNIFIED_NPC_AUTHORITY_0760.md.\n")
@@ -2708,4 +2742,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.0 Unified NPC Authority overlay applied")
+print("CST 0.76.1 Unified NPC State Machine overlay applied")
