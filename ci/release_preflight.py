@@ -304,7 +304,7 @@ if "--generated" in sys.argv:
     assert "m_cst_rest_replay.finish();" in animation and "m_cst_rest_replay.blocked()" in animation
     assert "if(new_occurrence&&m_cst_rest_playing)" in animation
     assert "m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);" in animation
-    assert "const bool mix=(def->flags&esmNoMix)==0;" in animation
+    assert "const bool mix=cst_rest_animation::mix_rest(first," in animation
     assert "[CST NPC rest sample]" in animation and "[CST NPC rest receive]" in animation
     assert "result=no_playback" in animation
     assert "cst_live_rest_blend" in animation
