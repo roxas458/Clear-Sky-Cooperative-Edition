@@ -6,7 +6,7 @@ int main(){
     Registry r;
     Peer a{2,11,1},b{3,12,1};
     assert(r.update("marsh",{a,b}));
-    assert(r.contains(a)&&r.contains(b)&&r.native_count()==0);
+    assert(r.contains(a)&&r.contains(b)&&r.native_count()==0&&r.desired_count()==2);
     assert(!r.attach(a,{1,123,1},1)); // local story actor
     assert(!r.attach(a,{no_object,123,1},1));
     assert(!r.attach(a,{4,0,1},1));
@@ -47,5 +47,14 @@ int main(){
     assert(!r.contains(next)&&r.native_count()==0);
     retired=r.take_retired();
     assert(retired.size()==1&&retired[0].instance==987);
-    std::cout<<"PASS native player lifetime ownership, map, reconnect and ID reuse\n";
+    Identity identity;
+    assert(!identity.bind({})&&!identity.matches(a));
+    assert(identity.bind(a)&&identity.matches(a));
+    assert(!identity.bind(b)&&!identity.matches(b)&&!identity.matches(next));
+    auto other=a;other.binding++;
+    assert(!identity.matches(other));
+    identity.clear();assert(!identity.matches(a));
+    assert(identity.bind(next)&&identity.matches(next)&&!identity.matches(a));
+    assert(r.desired_count()==0);
+    std::cout<<"PASS native player lifetime, entity identity, map, reconnect and ID reuse\n";
 }
