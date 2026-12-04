@@ -29,10 +29,15 @@ inline bool valid_section(const std::string& value){
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")==std::string::npos;
 }
 // Quantized observed native actor condition; not a damage or item command.
+enum class Grounding : unsigned { unknown=0,ground=1,jump=2,fall=3,landing=4,climb=5,air=6 };
+inline bool surface_height(Grounding g){
+    return g==Grounding::ground||g==Grounding::landing||g==Grounding::climb;
+}
 struct ActorState {
     bool present=false;
     unsigned health=0,power=0,radiation=0,items=0;
     uint32_t money=0;
+    Grounding grounding=Grounding::unknown;
 };
 inline unsigned quantize(float value){
     if(!std::isfinite(value)||value<=0.f)return 0;
@@ -49,17 +54,21 @@ inline bool number(const std::string& value,uint64_t limit,uint64_t& out){
     out=n;return true;
 }
 inline bool valid_state(const ActorState& s){
-    return s.present&&s.health<=1000&&s.power<=1000&&s.radiation<=1000&&s.items<=65535;
+    return s.present&&s.health<=1000&&s.power<=1000&&s.radiation<=1000&&s.items<=65535&&static_cast<unsigned>(s.grounding)<=6;
 }
 inline bool decode_state(const std::string& wire,ActorState& output){
-    uint64_t v[5]={};const uint64_t limits[5]={1000,1000,1000,65535,4294967295ULL};
-    size_t pos=0;
-    for(unsigned i=0;i<5;++i){
+    uint64_t v[6]={};const uint64_t limits[6]={1000,1000,1000,65535,4294967295ULL,6};
+    size_t pos=0;unsigned fields=0;
+    for(unsigned i=0;i<6;++i){
         const auto end=wire.find(':',pos);
-        if((i==4)!=(end==std::string::npos)||!number(wire.substr(pos,end-pos),limits[i],v[i]))return false;
-        if(end!=std::string::npos)pos=end+1;
+        if(!number(wire.substr(pos,end-pos),limits[i],v[i]))return false;
+        ++fields;
+        if(end==std::string::npos)break;
+        if(i==5)return false;
+        pos=end+1;
     }
-    output={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2]),unsigned(v[3]),uint32_t(v[4])};
+    if(fields<5)return false;
+    output={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2]),unsigned(v[3]),uint32_t(v[4]),static_cast<Grounding>(v[5])};
     return true;
 }
 struct Presentation {
@@ -93,7 +102,8 @@ inline std::string actor_presentation(const std::string& mesh,const std::string&
     const auto visual=presentation(mesh,section);
     if(!valid_state(s))return visual;
     const auto suffix="~"+std::to_string(s.health)+":"+std::to_string(s.power)+":"+
-        std::to_string(s.radiation)+":"+std::to_string(s.items)+":"+std::to_string(s.money);
+        std::to_string(s.radiation)+":"+std::to_string(s.items)+":"+std::to_string(s.money)+
+        (s.grounding==Grounding::unknown?std::string{}:":"+std::to_string(static_cast<unsigned>(s.grounding)));
     if(visual.size()+suffix.size()<=160)return visual+suffix;
     // Keep an intact observation within the fixed-size bridge ABI. Prefer
     // the configured model, then fall back to the existing outfit slot.
