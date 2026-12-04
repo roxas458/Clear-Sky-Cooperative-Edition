@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <algorithm>
 namespace cst_netopt {
 // Exact byte comparison; no hash collisions and no interpretation of
 // revisions from unrelated subsystems. Both caches are connection-local.
@@ -20,23 +21,73 @@ inline bool expected(int i,const std::string& reply){
     };
     return i>=0&&unsigned(i)<tags.size()&&reply.rfind(tags[i],0)==0&&reply.size()<4u*1024u*1024u;
 }
+// Version 2 uses one bounded byte splice against the preceding response
+// for the same read on the same connection. No application commands are
+// reconstructed or replayed. A sequence identifies the exact baseline.
+constexpr size_t max_snapshot=4u*1024u*1024u;
+inline bool decimal(const std::string& s,size_t& pos,uint64_t& value){
+    const auto end=s.find(' ',pos);
+    if(end==std::string::npos||end==pos||end-pos>20)return false;
+    value=0;
+    for(size_t i=pos;i<end;++i){
+        if(s[i]<'0'||s[i]>'9')return false;
+        const unsigned digit=static_cast<unsigned>(s[i]-'0');
+        if(value>(UINT64_MAX-digit)/10)return false;
+        value=value*10+digit;
+    }
+    pos=end+1;return true;
+}
+inline std::string splice(const std::string& old,const std::string& next,uint64_t generation){
+    if(old.empty()||!generation||next.size()<64)return {};
+    const auto n=std::min(old.size(),next.size());
+    size_t prefix=0,suffix=0;
+    while(prefix<n&&old[prefix]==next[prefix])++prefix;
+    while(suffix<n-prefix&&old[old.size()-1-suffix]==next[next.size()-1-suffix])++suffix;
+    auto delta="NETDELTA "+std::to_string(generation)+" "+std::to_string(old.size())+" "+
+        std::to_string(prefix)+" "+std::to_string(suffix)+" "+std::to_string(next.size())+" "+
+        next.substr(prefix,next.size()-prefix-suffix);
+    return delta.size()+32<next.size()?std::move(delta):std::string{};
+}
+inline bool expand(const std::string& old,const std::string& wire,uint64_t generation,std::string& out){
+    if(old.empty()||wire.rfind("NETDELTA ",0)!=0)return false;
+    size_t pos=9;uint64_t gen=0,base=0,prefix=0,suffix=0,size=0;
+    if(!decimal(wire,pos,gen)||!decimal(wire,pos,base)||!decimal(wire,pos,prefix)||
+       !decimal(wire,pos,suffix)||!decimal(wire,pos,size)||gen!=generation||!gen||
+       base!=old.size()||size>=max_snapshot||prefix>base||suffix>base-prefix||
+       prefix>size||suffix>size-prefix||wire.size()-pos!=size-prefix-suffix)return false;
+    out=old.substr(0,static_cast<size_t>(prefix))+wire.substr(pos)+
+        old.substr(old.size()-static_cast<size_t>(suffix));
+    return true;
+}
 struct Cache {
     std::array<std::string,reads.size()> entries;
-    void clear(){for(auto& e:entries)e.clear();}
-    std::string encode(int i,const std::string& reply){
-        if(!expected(i,reply)){if(i>=0&&unsigned(i)<entries.size())entries[i].clear();return reply;}
-        auto& old=entries[i];
+    std::array<uint64_t,reads.size()> generation{};
+    void clear(){for(auto& e:entries)e.clear();generation.fill(0);}
+    std::string encode(int i,const std::string& reply,bool delta=false){
+        if(i<0||unsigned(i)>=entries.size())return reply;
+        auto& old=entries[i];auto& gen=generation[i];
+        if(!expected(i,reply)){old.clear();gen=0;return reply;}
         if(!old.empty()&&old==reply)return "NETSAME";
-        old=reply;return reply;
+        auto patch=delta&&gen!=UINT64_MAX?splice(old,reply,gen):std::string{};
+        old=reply;gen=gen==UINT64_MAX?1:gen+1;
+        return patch.empty()?reply:std::move(patch);
     }
-    bool decode(int i,std::string& reply){
+    bool decode(int i,std::string& reply,bool delta=false){
         if(i<0||unsigned(i)>=entries.size())return false;
-        auto& old=entries[i];
+        auto& old=entries[i];auto& gen=generation[i];
         if(reply=="NETSAME"){
             if(old.empty())return false;
             reply=old;return true;
         }
-        if(expected(i,reply))old=reply;else old.clear();
+        if(reply.rfind("NETDELTA ",0)==0){
+            std::string expanded;
+            if(!delta||!expand(old,reply,gen,expanded)||!expected(i,expanded)){
+                old.clear();gen=0;return false;
+            }
+            reply=std::move(expanded);
+        }
+        if(expected(i,reply)){old=reply;gen=gen==UINT64_MAX?1:gen+1;}
+        else {old.clear();gen=0;}
         return true;
     }
 };
