@@ -70,9 +70,10 @@ void ground_preview_frame(CLevel& level,CActor& actor,const char* map,
         host.revision<ground_view.revision))reset_ground_previews();
     // The full census may be partial because of unrelated doors/weather.
     // Prove absence separately within the bounded presentation radius.
-    const auto near=local.complete?local:ground_local_near(level,actor,map);
+    // Windows SDK reserves near as a legacy macro; use a descriptive identifier.
+    const auto nearby_items=local.complete?local:ground_local_near(level,actor,map);
     const auto& pos=actor.Position();
-    const auto& wanted=ground_view.update(host,near,pos.x,pos.y,pos.z,now);
+    const auto& wanted=ground_view.update(host,nearby_items,pos.x,pos.y,pos.z,now);
     for(auto it=ground_previews.begin();it!=ground_previews.end();)
         if(!wanted.count(it->first))it=ground_previews.erase(it);else ++it;
     for(auto it=ground_failed.begin();it!=ground_failed.end();)
