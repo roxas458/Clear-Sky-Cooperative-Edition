@@ -1586,6 +1586,19 @@ edit(bridge,'''        const bool same=reply=="NETSAME";
             net_hits.fetch_add(1,std::memory_order_relaxed);
             if(reply.size()>received)net_saved.fetch_add(reply.size()-received,std::memory_order_relaxed);
         }''')
+# Personal inventory is a read-only observation. Suppress only exact
+# repeats acknowledged by this connection; keep a two-second heartbeat
+# below the server's four-second observation TTL.
+edit(bridge,'        bool replica_stream=false,appearance_stream=false;',
+    '        cst_netopt::InventoryPacer inventory_pacer;\n        bool replica_stream=false,appearance_stream=false;')
+edit(bridge,'''            if(!personal_scan.empty()){
+                if(!exchange(s.fd,personal_scan,reply)){report("ERROR native inventory exchange");return;}
+            }''',
+    '''            if(!personal_scan.empty()&&(!net_negotiated||
+                    inventory_pacer.due(personal_scan,Clock::now()))){
+                if(!exchange(s.fd,personal_scan,reply)){report("ERROR native inventory exchange");return;}
+                inventory_pacer.acknowledge(personal_scan,reply,Clock::now());
+            }''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
