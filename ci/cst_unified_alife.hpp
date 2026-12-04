@@ -48,6 +48,23 @@ struct NpcEvent {
     unsigned graph=0,online=0,alive=0;
 };
 constexpr unsigned npc_page_limit=64,npc_event_limit=256;
+using SiteKey=std::pair<std::string,std::string>; // map, native smart terrain name
+using SiteTeams=std::map<unsigned,std::set<std::string>>;
+using Sites=std::map<SiteKey,SiteTeams>;
+struct SiteEvent {
+    uint64_t seq=0,revision=0;
+    SiteKey site;
+    std::string type;
+    unsigned before=0,after=0;
+};
+inline unsigned population(const SiteTeams& teams){
+    unsigned n=0;for(const auto& team:teams)n+=static_cast<unsigned>(team.second.size());return n;
+}
+inline const char* presence(const SiteTeams& teams){
+    if(teams.empty())return "unobserved";
+    if(teams.count(255))return "unknown_team";
+    return teams.size()==1?"single_team":"multiple_teams";
+}
 class Stream {
     std::string prefix,scope;
     unsigned limit,ttl,owner=0;
@@ -59,6 +76,45 @@ class Stream {
     std::deque<Event> events;
     std::deque<NpcEvent> npc_events;
     uint64_t npc_next=1;
+    Sites site_pending,site_stable;
+    std::deque<SiteEvent> site_events;
+    uint64_t site_next=1,site_sample_revision=0;
+    bool site_ready=false,site_baseline=false;
+    void reset_site_sample(){site_pending.clear();site_sample_revision=0;site_ready=false;}
+    void observe_sites(){
+        if(prefix!="A"||!complete||overflow||duplicates){reset_site_sample();return;}
+        Sites current;
+        std::map<std::string,unsigned> names;
+        for(const auto& item:entries)if(item.second.visible)++names[item.second.row.name];
+        for(const auto& item:entries){
+            const auto& e=item.second;const auto& a=e.row;
+            if(!e.visible||a.kind!="npc"||!a.alive)continue;
+            if(a.name=="unknown"||names[a.name]!=1||a.site=="unknown"){reset_site_sample();return;}
+            if(a.site=="-")continue;
+            current[{a.map,a.site}][a.team].insert(a.key);
+        }
+        // Two consecutive complete observations must agree. Absence of a
+        // smart-terrain affiliation is NOT proof of capture or vacancy.
+        const bool confirmed=site_sample_revision&&revision-site_sample_revision==1&&current==site_pending;
+        site_pending=current;site_sample_revision=revision;site_ready=confirmed;
+        if(!confirmed)return;
+        if(site_baseline){
+            std::set<SiteKey> keys;
+            for(const auto& s:site_stable)keys.insert(s.first);
+            for(const auto& s:current)keys.insert(s.first);
+            for(const auto& key:keys){
+                const auto old=site_stable.find(key),now=current.find(key);
+                const SiteTeams empty;
+                const auto& a=old==site_stable.end()?empty:old->second;
+                const auto& b=now==current.end()?empty:now->second;
+                if(a==b)continue;
+                const char* type=a.empty()?"affiliation_observed":b.empty()?"affiliation_unobserved":"roster_changed";
+                site_events.push_back({site_next++,revision,key,type,population(a),population(b)});
+                if(site_events.size()>event_limit)site_events.pop_front();
+            }
+        }
+        site_stable=std::move(current);site_baseline=true;
+    }
     bool npc(const Entry& e)const{
         return prefix=="A"&&(e.row.kind=="npc"||e.row.kind=="mutant");
     }
@@ -77,13 +133,14 @@ public:
         if(owner){++epoch;++revision;}
         owner=0;scope.clear();guid0=guid1=0;at={};complete=false;overflow=false;suspended=false;
         duplicates=0;entries.clear();events.clear();npc_events.clear();npc_next=1;
+        reset_site_sample();site_stable.clear();site_events.clear();site_next=1;site_baseline=false;
     }
     // A map unload suspends A-Life queries immediately. The next fresh
     // census on a DIFFERENT map may reuse observed identity in the same graph.
     // Same-map reload, host change and timeout start a new generation.
     void suspend(){
         if(prefix!="A"){clear();return;}
-        if(owner&&!suspended){suspended=true;++revision;}
+        if(owner&&!suspended){suspended=true;++revision;reset_site_sample();}
     }
     bool available()const{return owner&&!suspended;}
     void expire(unsigned host,Clock::time_point now=Clock::now()){
@@ -152,6 +209,7 @@ public:
             entries.emplace(item.first,std::move(e));
             if(!baseline)push("observed",id);
         }
+        observe_sites();
     }
     // Read-only, epoch/revision checked lifecycle view. Includes retained
     // unobserved entries so incomplete scans cannot be mistaken for death.
@@ -350,6 +408,44 @@ public:
         return "SQUADMEMBERS 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" A"+
             std::to_string(id)+" "+std::to_string(offset)+" "+std::to_string(n)+" "+
             std::to_string(g.members.size())+" "+g.status(complete&&!overflow)+rows.str();
+    }
+    // Read-only, revision-bound views of observed affiliation. Never
+    // advertise ownership, hostility, reinforcements or empty bases.
+    std::string territory_info()const{
+        if(prefix!="A"||!available())return "ERR territory_unavailable";
+        return "TERRITORYINFO 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            std::to_string(owner)+" "+scope+" "+(site_ready?"confirmed":"uncertain")+" "+
+            std::to_string(site_ready?site_stable.size():0)+" "+std::to_string(site_next-1);
+    }
+    std::string territory_page(uint64_t e,uint64_t r,unsigned offset,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR territory_unavailable";
+        if(e!=epoch||r!=revision)return "ERR territory_revision";
+        if(!site_ready)return "ERR territory_uncertain";
+        if(!count||count>32||offset>site_stable.size())return "ERR territory_page";
+        std::ostringstream rows;unsigned i=0,n=0;
+        for(const auto& site:site_stable){
+            if(i++<offset)continue;if(n>=count)break;
+            rows<<" | "<<site.first.first<<' '<<site.first.second<<' '<<presence(site.second)<<' '
+                <<population(site.second)<<' '<<site.second.size();
+            for(const auto& team:site.second)rows<<' '<<team.first<<':'<<team.second.size();
+            ++n;
+        }
+        return "TERRITORYPAGE 1 "+std::to_string(epoch)+" "+std::to_string(revision)+" "+
+            std::to_string(offset)+" "+std::to_string(n)+" "+std::to_string(site_stable.size())+rows.str();
+    }
+    std::string territory_history(uint64_t e,uint64_t after,unsigned count)const{
+        if(prefix!="A"||!available())return "ERR territory_unavailable";
+        if(e!=epoch||after>=site_next)return "ERR territory_revision";
+        if(!count||count>32)return "ERR territory_page";
+        if(!site_events.empty()&&after<site_events.front().seq-1)return "ERR territory_history_gap";
+        std::ostringstream rows;unsigned n=0;uint64_t cursor=after;
+        for(const auto& event:site_events)if(event.seq>after&&n<count){
+            ++n;cursor=event.seq;
+            rows<<" | "<<event.seq<<' '<<event.revision<<' '<<event.site.first<<' '<<event.site.second<<' '
+                <<event.type<<' '<<event.before<<' '<<event.after;
+        }
+        return "TERRITORYEVENTS 1 "+std::to_string(epoch)+" "+std::to_string(cursor)+" "+
+            std::to_string(site_next-1)+" "+std::to_string(n)+rows.str();
     }
     std::string info()const{
         if(!available())return "UAINFO 1 "+prefix+" "+std::to_string(epoch)+" "+std::to_string(revision)+" 0 - 0 0 0 0 0";
