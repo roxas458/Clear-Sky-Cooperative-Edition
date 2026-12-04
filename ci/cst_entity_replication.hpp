@@ -87,7 +87,7 @@ public:
                      const std::set<std::string>& owned){
         Decisions out;
         const auto& remote=host.census;
-        lifecycle.observe(host);
+        if(cst_zone::compatible(local,remote)&&local.scope==remote.scope)lifecycle.observe(host);
         if(!host.owner||!host.revision||!local.complete||!remote.complete||
            !cst_zone::valid(local)||!cst_zone::valid(remote)||!cst_zone::compatible(local,remote)||
            local.scope!=remote.scope){invalidate();return out;}
