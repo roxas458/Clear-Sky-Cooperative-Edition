@@ -1,6 +1,31 @@
 // Included in the Windows xrGame frame integration after engine headers.
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
+// Resolve the attachment only from the receiving game's local LTX data.
+// No native inventory entity is created, and no asset path is received.
+namespace cst_attachment {
+inline bool configured(const std::string& section){
+    return section!="-"&&cst_equipment::valid_section(section)&&pSettings&&
+        pSettings->section_exist(section.c_str())&&
+        pSettings->line_exist(section.c_str(),"visual")&&
+        pSettings->line_exist(section.c_str(),"attach_bone_name")&&
+        pSettings->line_exist(section.c_str(),"attach_angle_offset")&&
+        pSettings->line_exist(section.c_str(),"attach_position_offset");
+}
+inline std::string observe(const CActor& actor){
+    if(!actor.g_Alive())return "-";
+    std::string chosen="-";
+    for(const auto* attachment:actor.attached_objects()){
+        if(!attachment||!attachment->enabled())continue;
+        const auto& item=attachment->object();
+        if(item.H_Parent()!=&actor||item.getDestroy())continue;
+        const auto section=item.cNameSect();
+        if(!section.c_str()||!configured(section.c_str()))continue;
+        if(chosen=="-"||section.c_str()<chosen)chosen=section.c_str();
+    }
+    return chosen;
+}
+}
 class CstRemotePlayerObject final : public CGameObject {
     bool spatial_registered_=false;
     bool initialized_=false;
@@ -9,12 +34,56 @@ class CstRemotePlayerObject final : public CGameObject {
     CCF_Shape* body_query_=nullptr;
     unsigned body_stance_=~0u;
     unsigned body_motion_=0;
+    IRenderVisual* attachment_visual_=nullptr;
+    std::string attachment_section_="-";
+    u16 attachment_bone_=u16(-1);
+    Fmatrix attachment_offset_{},attachment_transform_{};
+    bool attachment_ready_=false;
+    void clear_attachment(){
+        attachment_ready_=false;attachment_bone_=u16(-1);
+        if(attachment_visual_)GEnv.Render->model_Delete(attachment_visual_);
+        attachment_visual_=nullptr;attachment_section_="-";
+    }
+    void update_attachment(const char* presentation){
+        cst_equipment::Presentation state;
+        if(!presentation||!cst_equipment::parse_presentation(presentation,state)){
+            clear_attachment();return;
+        }
+        if(state.attachment!=attachment_section_){
+            clear_attachment();attachment_section_=state.attachment;
+            if(cst_attachment::configured(attachment_section_)){
+                const auto* section=attachment_section_.c_str();
+                const auto* mesh=pSettings->r_string(section,"visual");
+                const auto* bone=pSettings->r_string(section,"attach_bone_name");
+                auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
+                if(skeleton&&bone&&*bone&&mesh&&*mesh){
+                    attachment_bone_=skeleton->LL_BoneID(bone);
+                    const auto angle=pSettings->r_fvector3(section,"attach_angle_offset");
+                    const auto offset=pSettings->r_fvector3(section,"attach_position_offset");
+                    if(attachment_bone_!=u16(-1)&&std::isfinite(angle.x)&&std::isfinite(angle.y)&&
+                       std::isfinite(angle.z)&&std::isfinite(offset.x)&&std::isfinite(offset.y)&&
+                       std::isfinite(offset.z)&&FS.exist("$game_meshes$",mesh)){
+                        attachment_offset_.setHPB(angle.x,angle.y,angle.z);
+                        attachment_offset_.c=offset;
+                        attachment_visual_=GEnv.Render->model_Create(mesh);
+                    }
+                }
+            }
+        }
+        attachment_ready_=false;
+        auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
+        if(!attachment_visual_||!skeleton||attachment_bone_==u16(-1))return;
+        attachment_transform_.mul_43(skeleton->LL_GetTransform(attachment_bone_),attachment_offset_);
+        attachment_transform_.mulA_43(XFORM());
+        attachment_ready_=true;
+    }
     CLevel* reservation_level_=nullptr;
     xrServer* reservation_server_=nullptr;
     u16 reservation_id_=u16(-1);
     u64 reservation_ticket_=0;
 public:
     ~CstRemotePlayerObject() override {
+        clear_attachment();
         xr_delete(body_query_);
         // CObjectList::Destroy unregisters before deleting the instance.
         if(reservation_ticket_&&g_pGameLevel==reservation_level_&&
@@ -50,8 +119,11 @@ public:
         return Visual()?Visual()->getVisData().box:fallback_box_;
     }
     void renderable_Render(u32 context,IRenderable* root) override {
-        if(Visual()&&getVisible()&&!getDestroy())
+        if(Visual()&&getVisible()&&!getDestroy()){
             GEnv.Render->add_Visual(context,root,Visual(),XFORM());
+            if(attachment_ready_&&attachment_visual_)
+                GEnv.Render->add_Visual(context,root,attachment_visual_,attachment_transform_);
+        }
     }
     bool prepare(u16 id,const char* name,const std::string& model){
         if(initialized_||id==u16(-1)||!name||!*name||
@@ -137,6 +209,7 @@ public:
         }
         XFORM().rotateY(p.yaw);Position().set(p.x,p.y,p.z);
         update_body(p.motion);
+        update_attachment(p.appearance);
         Center(spatial.sphere.P);spatial.sphere.R=Radius();
         setVisible(true);
         if(!spatial_registered_){SpatialBase::spatial_register();spatial_registered_=true;}
@@ -144,6 +217,7 @@ public:
         return true;
     }
     void net_Destroy() override {
+        clear_attachment();
         xr_delete(body_query_);body_stance_=~0u;
         if(spatial_registered_){SpatialBase::spatial_unregister();spatial_registered_=false;}
         if(initialized_){CstDestroyRemoteIdentity();initialized_=false;}
