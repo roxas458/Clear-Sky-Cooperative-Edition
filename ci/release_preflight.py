@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.76.3",
-        "src/server.cpp": "Clear Sky Together 0.76.3",
-        "src/cst_gui.cpp": "0.76.3",
-        "src/cst_launcher.cpp": "0.76.3",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.76.3] frame hook active:",
-        "ci-runtime/CST_0.76.3_README.txt": "0.76.3",
+        "CMakeLists.txt": "VERSION 0.76.4",
+        "src/server.cpp": "Clear Sky Together 0.76.4",
+        "src/cst_gui.cpp": "0.76.4",
+        "src/cst_launcher.cpp": "0.76.4",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.76.4] frame hook active:",
+        "ci-runtime/CST_0.76.4_README.txt": "0.76.4",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.76.3"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.76.4"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -148,6 +148,11 @@ if "--generated" in sys.argv:
     assert "ProcessEvent(E_Begin);" in menu and "m_view->ScrollToWindow(m_selected)" in menu
     assert "cst_menu_language(m_buttons)" in page and "WideCharToMultiByte" in page
     assert (root / "ci-runtime/NATIVE_CLEAR_SKY_MENU_0763.md").is_file()
+    assert "CstTableSetup();" in page and "CstTableRefresh();" in page
+    assert "CstTableReset();m_page=epi_cst;m_view->Clear();" in page
+    assert "CstTableReset();m_view->Clear();" in panel
+    assert "cst_lobby_table::server(" in page and "cst_lobby_table::member(" in page
+    assert (root / "ci-runtime/NATIVE_MULTIPLAYER_LOBBY_0764.md").is_file()
     worker = (root / "src/cst_launcher.cpp").read_text(encoding="utf-8")
     assert "supervised&&code==0&&WaitForSingleObject(return_event.value,0)" in worker
     assert "CloseHandle(lock.value);lock.value=INVALID_HANDLE_VALUE;" in worker

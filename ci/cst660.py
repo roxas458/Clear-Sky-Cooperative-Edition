@@ -1,4 +1,4 @@
-"""CST 0.76.3: Native Clear Sky Menu.
+"""CST 0.76.4: Native Multiplayer Lobby.
 
 The corrected admission deadlines are in cst_pre_session.hpp, copied by
 the existing native overlay. Keep the historical overlay order and make
@@ -2686,19 +2686,39 @@ edit(root/"ui/cst_native_panel.inc",'''    m_view->Show(true);m_view->Enable(tru
         m_cst_native_row_size=m_cst_buttons.front()->GetWndSize();
         m_cst_native_row_color=m_cst_buttons.front()->GetTextColor();
     }''')
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.3"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.3",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.3",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.3] frame hook active:")
+# 0.76.4: data-only lobby/server columns within the original native scroll list.
+copyfile("ci/cst_lobby_table.hpp",root/"ui/cst_lobby_table.hpp")
+copyfile("ci/cst_lobby_table.hpp","src/cst_lobby_table.hpp")
+# Native model and pre-session headers live beside the menu header in xrGame/ui.
+copyfile("ci/cst_native_model.hpp","src/cst_native_model.hpp")
+copyfile("ci/cst_lobby_table_test.cpp","tests/cst_lobby_table_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_lobby_table_test tests/cst_lobby_table_test.cpp)\nadd_test(NAME native_lobby_table COMMAND cst_lobby_table_test)\n")
+edit(menu_header,'    bool m_cst_native_capture=false;',
+    '''    CUIStatic* m_cst_table_header=nullptr;
+    CUIStatic* m_cst_table_summary=nullptr;
+    CUIStatic* m_cst_table_head[4]{};
+    CUIStatic* m_cst_table_cells[8][4]{};
+    void CstTableReset();
+    void CstTableSetup();
+    void CstTableRefresh();
+    bool m_cst_native_capture=false;''')
+# Use the actual active row count for native controller navigation.
+edit(menu,'else if(m_page==epi_cst)return static_cast<int>(m_cst_buttons.size());',
+    'else if(m_page==epi_cst)return static_cast<int>(m_cst_rows.size());')
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.4"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.76.4",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.4",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.4] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.3")
+    edit(path,"0.65.5","0.76.4")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.3_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.3 - Native Clear Sky Menu",1)+"""
+new=old.with_name("CST_0.76.4_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.4 - Native Multiplayer Lobby",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2766,7 +2786,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.3",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.4",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2802,6 +2822,10 @@ copyfile("ci/UNIFIED_NPC_AUTHORITY_0760.md","ci-runtime/UNIFIED_NPC_AUTHORITY_07
 copyfile("ci/UNIFIED_NPC_STATE_MACHINE_0761.md","ci-runtime/UNIFIED_NPC_STATE_MACHINE_0761.md")
 copyfile("ci/UNIFIED_NPC_LIFECYCLE_0762.md","ci-runtime/UNIFIED_NPC_LIFECYCLE_0762.md")
 copyfile("ci/NATIVE_CLEAR_SKY_MENU_0763.md","ci-runtime/NATIVE_CLEAR_SKY_MENU_0763.md")
+copyfile("ci/NATIVE_MULTIPLAYER_LOBBY_0764.md","ci-runtime/NATIVE_MULTIPLAYER_LOBBY_0764.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.76.4: native lobby and saved-server columns, adaptive narrow layout, localized labels, live readiness summary and existing connection actions. See NATIVE_MULTIPLAYER_LOBBY_0764.md.\n")
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.76.3: original Clear Sky scroll list, font/color, magnifier and wheel sound for cooperative pages; Russian static labels when native locale detected. See NATIVE_CLEAR_SKY_MENU_0763.md.\n")
@@ -2838,4 +2862,4 @@ for doc in (new,p):
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.3 Native Clear Sky Menu overlay applied")
+print("CST 0.76.4 Native Multiplayer Lobby overlay applied")

@@ -30,7 +30,7 @@ void CUIMMShniaga::CstPanelClose(){
     if(m_page==epi_cst){
         m_sound->whell_Stop();
         m_flags.set(fl_MovingStoped,TRUE);
-        m_view->Clear();
+        CstTableReset();m_view->Clear();
         m_selected=nullptr;m_selected_btn=-1;
     }
 }
