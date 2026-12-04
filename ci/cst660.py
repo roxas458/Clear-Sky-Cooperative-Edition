@@ -1200,6 +1200,28 @@ edit("src/server.cpp",'        if(!end(in)) return "ERR invalid_position";\n    
         }
         if(!end(in)) return "ERR invalid_position";
         if(native_actor&&!world.actor_registry.observe''')
+# Native entity integration: make engine object creation independent of
+# the fallback visual. Publish the native object only after adoption.
+edit(hook,'if(object&&!object->getDestroy()&&cst_equipment::mesh_key',
+    'if(object&&object->matches_peer(key)&&!object->getDestroy()&&cst_equipment::mesh_key')
+edit(hook,'return object&&object->body_pose(feet,motion)?object:nullptr;',
+    'return object&&object->matches_peer({p.id,p.binding,p.incarnation})&&object->body_pose(feet,motion)?object:nullptr;')
+edit(hook,'                if(native_mode){\n                    const cst_native_player::Peer key{peer.id,peer.binding,peer.incarnation};',
+    '''                // Native objects are primary. A failed fallback visual
+                // allocation must not prevent native creation or updates.
+                const bool native_present=native_mode&&present_native(level,peer,selected_profile.model,now);
+                if(native_mode){
+                    const cst_native_player::Peer key{peer.id,peer.binding,peer.incarnation};''')
+edit(hook,'''                if(proxy){
+                    proxy->native_render=false;
+                    proxy->move(peer);
+                    if(native_mode&&proxy->ready()&&peer.outfit<profiles.size())
+                        proxy->native_render=present_native(level,peer,selected_profile.model,now);
+                }''',
+    '''                if(proxy){
+                    proxy->native_render=native_present;
+                    proxy->move(peer);
+                }''')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
