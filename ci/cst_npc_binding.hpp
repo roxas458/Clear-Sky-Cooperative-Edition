@@ -32,14 +32,23 @@ inline bool position_aligned(const Entity& local,const Entity& host){
     const float d2=dx*dx+dy*dy+dz*dz;
     return std::isfinite(d2)&&d2<.45f*.45f;
 }
+// Count identities without appearance so a duplicate with a different
+// model cannot authorize a name or state update on the wrong native object.
+inline std::string base_key(const Entity& e){
+    const auto& d=e.detail;
+    if(!d.present||d.section=="-"||(!d.story&&d.name=="-"))return {};
+    return e.level+"|"+e.kind+"|"+d.section+"|"+
+        (d.story?"s:"+std::to_string(d.story):"n:"+d.name);
+}
 struct Binding {
     unsigned host_id=0,local_id=0,host_alive=0;
     bool stationary=false;
     float x=0,y=0,z=0,health=0;
+    std::string display_name={};
 };
 struct Result {
     std::vector<cst_native::Match> confirmed;
-    std::set<unsigned> stationary,health_confirmed;
+    std::set<unsigned> stationary,health_confirmed,name_confirmed;
     unsigned pending=0,unmatched=0,excluded=0;
 };
 class Confirmations {
@@ -48,10 +57,11 @@ class Confirmations {
     std::string map;
     Clock::time_point sampled{};
     std::map<std::string,Binding> prior;
-    unsigned guest_only_=0;
+    unsigned guest_only_=0,model_mismatch_=0;
 public:
-    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();guest_only_=0;}
+    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();guest_only_=model_mismatch_=0;}
     unsigned guest_only()const{return guest_only_;}
+    unsigned model_mismatch()const{return model_mismatch_;}
     Result update(unsigned h,uint64_t rev,const std::string& scope,
         const std::map<unsigned,Entity>& remote,const std::vector<Entity>& local,
         Clock::time_point now=Clock::now()){
@@ -67,6 +77,18 @@ public:
         cst_native::IdentityIndex hosts,guests;
         for(const auto& item:remote)hosts.add(item.second,false);
         for(const auto& e:local)guests.add(e,false);
+        std::map<std::string,unsigned> host_base,guest_base;
+        std::map<std::string,const Entity*> guest_by_base;
+        for(const auto& item:remote){const auto k=base_key(item.second);if(!k.empty())++host_base[k];}
+        for(const auto& e:local){const auto k=base_key(e);if(!k.empty()){++guest_base[k];guest_by_base[k]=&e;}}
+        model_mismatch_=0;
+        for(const auto& item:remote){
+            const auto& e=item.second;const auto k=base_key(e);
+            if((e.kind!="npc"&&e.kind!="mutant")||e.level!=scope||k.empty()||
+                host_base[k]!=1||guest_base[k]!=1)continue;
+            const auto& d=guest_by_base.at(k)->detail;
+            if(e.detail.model!="-"&&d.model!="-"&&e.detail.model!=d.model)++model_mismatch_;
+        }
         // Diagnostic only: a local unique exact identity not seen in this
         // host sample may still exist outside its loaded scope or coverage.
         // Never authorize deletion from this count.
@@ -82,16 +104,21 @@ public:
             if(a.kind!="npc"&&a.kind!="mutant")continue;
             const auto key=cst_native::identity_key(a,false);
             const auto* b=guests.unique(key);
-            if(key.empty()||a.level!=scope||hosts.unique(key)!=&a||!b||!b->id||!item.first){
+            const auto base=base_key(a);
+            if(key.empty()||base.empty()||host_base[base]!=1||guest_base[base]!=1||
+               a.level!=scope||hosts.unique(key)!=&a||!b||!b->id||!item.first){
                 ++result.unmatched;continue;
             }
             if(!state_eligible(*b,a)){++result.excluded;continue;}
-            const Binding binding{item.first,b->id,a.alive,a.alive&&a.detail.speed<.1f,a.x,a.y,a.z,a.detail.health};
+            const Binding binding{item.first,b->id,a.alive,a.alive&&a.detail.speed<.1f,a.x,a.y,a.z,a.detail.health,a.detail.display_name};
             next.emplace(key,binding);
             const auto old=prior.find(key);
             if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive){
                 result.confirmed.push_back({binding.host_id,binding.local_id});
                 const auto& p=old->second;
+                if(a.kind=="npc"&&binding.host_alive&&!binding.display_name.empty()&&
+                   p.display_name==binding.display_name&&cst_detail::display_name_ok(binding.display_name))
+                    result.name_confirmed.insert(binding.host_id);
                 if(binding.host_alive&&std::abs(p.health-binding.health)<=.025f)
                     result.health_confirmed.insert(binding.host_id);
                 if(p.stationary&&binding.stationary&&cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z))
