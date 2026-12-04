@@ -62,7 +62,8 @@ bool CSE_ALifeTraderAbstract::cst_apply_spawn_profile(const cst_detail::Detail& 
  // Do not load remote paths or change the shared XML definition.
 bool CSE_ALifeTraderAbstract::cst_prepare_human_replica(const cst_detail::Detail& d,unsigned team){
     auto* human=smart_cast<CSE_ALifeHumanStalker*>(base());
-    if(!human||human->m_bOnline||!ai().get_alife()||
+    if(!human||human->m_bOnline||!human->g_Alive()||!human->m_bDirectControl||
+       !human->can_save()||!ai().get_alife()||
        human->m_story_id!=ALife::_STORY_ID(-1)||
        human->m_spawn_story_id!=ALife::_SPAWN_STORY_ID(-1)||
        human->m_group_id!=ALife::_OBJECT_ID(-1)||
