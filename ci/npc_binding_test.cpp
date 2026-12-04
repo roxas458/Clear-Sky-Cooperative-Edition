@@ -149,5 +149,30 @@ int main(){
     assert(!cst_detail::profile_ok(invalid_profile));
     std::istringstream bad_profile(legacy.str()+" P profile specific 00 61 1 0 1");
     assert(!cst_detail::read(bad_profile,decoded));
-    std::cout<<"PASS NPC identity, name/profile replication, model divergence, position and coverage\n";
+    // Identical model and object name cannot override a different faction,
+    // a missing profile or a different native squad assignment.
+    local=host;local.id=99;host.detail.profile.community=2;
+    b.clear();assert(sample(1).excluded==1&&sample(2).confirmed.empty());
+    local.detail.profile=host.detail.profile;
+    assert(sample(3).pending==1&&sample(4).name_confirmed.count(7)==1);
+    local.detail.profile.present=false;
+    assert(sample(5).excluded==1&&sample(6).name_confirmed.empty());
+    local.detail.profile=host.detail.profile;
+    assert(sample(7).pending==1&&sample(8).confirmed.size()==1);
+    ++local.detail.squad;
+    assert(sample(9).excluded==1);
+    local.detail.squad=host.detail.squad;
+    assert(sample(10).pending==1&&sample(11).confirmed.size()==1);
+    // Aliases across sections and repeated local runtime IDs are ambiguous.
+    auto alias=local;alias.id=100;alias.detail.section="another_section";
+    assert(b.update(1,12,"marsh",{{7,host}},{local,alias},now).unmatched==1);
+    alias.detail.name="other_native_name";alias.id=local.id;
+    assert(b.update(1,13,"marsh",{{7,host}},{local,alias},now).unmatched==1);
+    assert(b.update(1,14,"marsh",{{8,host}},{local},now).unmatched==1);
+    assert(sample(15).pending==1&&sample(16).confirmed.size()==1);
+    // A compatible new specific-character profile needs two fresh samples,
+    // even if the native ID and mesh remain unchanged.
+    host.detail.profile.specific_id=local.detail.profile.specific_id="stalker_variant_new";
+    assert(sample(17).pending==1&&sample(18).name_confirmed.count(7)==1);
+    std::cout<<"PASS NPC identity, name/profile replication, faction and alias guards, position and coverage\n";
 }
