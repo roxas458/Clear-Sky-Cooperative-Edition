@@ -34,6 +34,8 @@ class CstRemotePlayerObject final : public CGameObject {
     bool adopted_=false;
     cst_native_player::Identity peer_identity_;
     cst_native_player::MotionFilter motion_filter_;
+    cst_native_player::Fresh interaction_fresh_;
+    std::string peer_name_,peer_faction_;
     unsigned previous_motion_=~0u;
     cst_equipment::Grounding previous_grounding_=cst_equipment::Grounding::unknown;
     Fbox fallback_box_{};
@@ -183,8 +185,13 @@ public:
         body_motion_=motion;
     }
     const cst_equipment::ActorState& observed_actor_state()const{return actor_state_;}
+    bool interaction_identity(const cst_native_player::Peer& peer,std::string& name,std::string& faction)const{
+        if(!matches_peer(peer)||!adopted_||!initialized_||!getVisible()||getDestroy()||
+           !interaction_fresh_.current()||peer_name_.empty())return false;
+        name=peer_name_;faction=peer_faction_;return true;
+    }
     bool body_pose(Fvector& feet,unsigned& motion)const{
-        if(!initialized_||!adopted_||!body_query_||!getVisible()||getDestroy())return false;
+        if(!initialized_||!adopted_||!body_query_||!getVisible()||getDestroy()||!interaction_fresh_.current())return false;
         feet=Position();motion=body_motion_;return true;
     }
     bool body_pick(const Fvector& eye,const Fvector& direction,float limit,float& hit){
@@ -248,6 +255,8 @@ public:
         XFORM().rotateY(pose.yaw);Position().set(pose.x,pose.y,pose.z);
         update_body(p.motion);
         actor_state_=observed.actor;
+        peer_name_=p.name;peer_faction_=p.faction;
+        if(p.alive)interaction_fresh_.observe();else interaction_fresh_.clear();
         update_attachment(p.appearance);
         // A prepared object is not yet a registered world participant.
         // Publication occurs only after successful object-list adoption.
@@ -260,6 +269,7 @@ public:
     }
     void net_Destroy() override {
         clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();motion_filter_.clear();
+        interaction_fresh_.clear();peer_name_.clear();peer_faction_.clear();
         xr_delete(body_query_);body_stance_=~0u;
         if(spatial_registered_){SpatialBase::spatial_unregister();spatial_registered_=false;}
         if(initialized_){CstDestroyRemoteIdentity();initialized_=false;}
