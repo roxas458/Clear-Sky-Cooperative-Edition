@@ -45,7 +45,7 @@ static unsigned cst_entity_update(CALifeUpdateManager& manager,const CALifeObjec
         if(!o||o!=it->second.address||!cst_zone_free(m)||
            !graph.valid_vertex_id(o->m_tGraphID)||
            graph.header().level(graph.vertex(o->m_tGraphID)->level_id()).name().c_str()==local.scope)continue;
-        manager.release(o,true);owned.erase(it);return 1;
+        manager.release(o,true);owned.erase(it);tracker.mark_withdrawn(key);return 1;
     }
     if(created>=8)return 0;
     for(const auto& item:decisions.create){
