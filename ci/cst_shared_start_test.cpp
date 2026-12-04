@@ -4,6 +4,12 @@
 
 using namespace cst_shared_start;
 int main(){
+    const std::string empty="BOOT1 recovery 0 0 0";
+    assert(first_checkpoint_host("lan_host",empty,true));
+    assert(!first_checkpoint_host("lan_guest",empty,true));
+    assert(!first_checkpoint_host("lan_host",empty,false));
+    assert(!first_checkpoint_host("lan_host","",true));
+    assert(!first_checkpoint_host("lan_host","BOOT1 recovery 1 32 123",true));
     FirstSave save;
     const auto now=Clock::now();
     assert(!save.arm(false,"start",now));
