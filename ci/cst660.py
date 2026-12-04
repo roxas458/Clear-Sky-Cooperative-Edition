@@ -1298,6 +1298,20 @@ edit(hook,'void reset_native_players(){\n        native_players.clear();',
 edit(hook,'            row(quest_notice.c_str());',
     '''            row(quest_notice.c_str());
             if(native_focus_fresh.current()&&!native_focus_status.empty())row(native_focus_status.c_str());''')
+# Camera observation is optional and cannot change the remote actor's
+# native animation or interaction state. The original owner supplies it.
+edit(hook,'#include "CharacterPhysicsSupport.h"','#include "CharacterPhysicsSupport.h"\n#include "xrEngine/CameraBase.h"')
+edit(hook,'    static cst_equipment::Grounding observe_grounding(CActor& actor){',
+    '''    static cst_equipment::Look observe_player_look(CActor& actor){
+        if(!actor.g_Alive())return {};
+        const auto* camera=actor.cam_Active();
+        if(!camera)return {};
+        const auto direction=camera->Direction();
+        return cst_equipment::observe_look(direction.x,direction.y,direction.z);
+    }
+    static cst_equipment::Grounding observe_grounding(CActor& actor){''')
+edit(hook,'actor->get_money(),observe_grounding(*actor)}).c_str()',
+    'actor->get_money(),observe_grounding(*actor),observe_player_look(*actor)}).c_str()')
 edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.66.0"')
 edit("src/cst_coop_menu.cpp","0.65.5","0.66.0",2)
 edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.66.0",')
