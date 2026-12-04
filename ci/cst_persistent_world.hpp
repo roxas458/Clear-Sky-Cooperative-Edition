@@ -208,7 +208,11 @@ public:
 };
 class Checkpoint : public cst_checkpoint::Store {
     Disk* disk=nullptr;
+    uint64_t published_sum_=0;
 public:
+    // The persistent path hashes each committed payload once rather than
+    // re-reading the entire save on every character inventory observation.
+    uint64_t published_checksum()const{return published_sum_;}
     void attach(Disk& d){
         disk=&d;std::string bytes;
         if(!d.load("checkpoint.cst",bytes))return;
@@ -218,13 +222,18 @@ public:
             throw std::runtime_error("Invalid persistent checkpoint revision");
         published=bytes.substr(line+1);
         if(!cst_checkpoint::header_ok(published))throw std::runtime_error("Invalid persistent checkpoint payload");
+        published_sum_=checksum(published);
     }
     void reset(){
-        if(!disk||!disk->enabled){cst_checkpoint::Store::reset();return;}
+        if(!disk||!disk->enabled){cst_checkpoint::Store::reset();published_sum_=0;return;}
         expected=0;staged.clear(); // retain last committed disk checkpoint
     }
     std::string process(unsigned id,unsigned host,std::istream& in){
-        if(!disk||!disk->enabled)return cst_checkpoint::Store::process(id,host,in);
+        if(!disk||!disk->enabled){
+            const auto reply=cst_checkpoint::Store::process(id,host,in);
+            if(reply=="OK COMMIT")published_sum_=checksum(published);
+            return reply;
+        }
         std::string command;std::getline(in,command);
         std::istringstream probe(command);std::string op,extra;probe>>op;
         if(op=="COMMIT"&&!(probe>>extra)){
@@ -236,6 +245,7 @@ public:
             if(!disk->save("checkpoint.cst","SAVE1 "+std::to_string(next)+"\n"+staged))
                 return "ERR persistence_failed";
             published.swap(staged);staged.clear();expected=0;revision=next;
+            published_sum_=checksum(published);
             return "OK COMMIT";
         }
         if(disk->fault&&op!="META"&&op!="GET")return "ERR persistence_failed";
