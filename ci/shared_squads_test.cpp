@@ -48,5 +48,29 @@ int main(){
     alias.ingest(1,"marsh",12,34,true,{npc,twin,group},t);
     assert(alias.squad_page(1,2,0,32).find("ambiguous")!=std::string::npos);
     assert(alias.shared_page(1,2,0,64).find("site team A")==std::string::npos);
-    std::cout<<"PASS shared squad roster consistency, alias protection and cross-map identity\n";
+    // Territory observations share the existing A epoch and require two
+    // complete matching scans. Multiple teams do not imply hostile control.
+    Stream territories("A",8,5);
+    npc.squad="-";npc.site="base";npc.alive=1;npc.team=1;
+    twin=npc;twin.key="npc:stalker:two";twin.name="two";twin.team=2;
+    territories.ingest(1,"marsh",12,34,true,{npc},t);
+    assert(territories.territory_info()=="TERRITORYINFO 1 1 1 1 marsh uncertain 0 0");
+    assert(territories.territory_page(1,1,0,32)=="ERR territory_uncertain");
+    territories.ingest(1,"marsh",12,34,true,{npc},t);
+    assert(territories.territory_page(1,2,0,32).find("marsh base single_team 1 1 1:1")!=std::string::npos);
+    territories.ingest(1,"marsh",12,34,false,{npc,twin},t);
+    assert(territories.territory_page(1,3,0,32)=="ERR territory_uncertain");
+    territories.ingest(1,"marsh",12,34,true,{npc,twin},t);
+    territories.ingest(1,"marsh",12,34,true,{npc,twin},t);
+    assert(territories.territory_page(1,5,0,32).find("marsh base multiple_teams 2 2 1:1 2:1")!=std::string::npos);
+    assert(territories.territory_history(1,0,32).find("roster_changed 1 2")!=std::string::npos);
+    assert(territories.territory_page(1,2,0,32)=="ERR territory_revision");
+    territories.ingest(1,"marsh",12,34,true,{},t);
+    territories.ingest(1,"marsh",12,34,true,{},t);
+    assert(territories.territory_history(1,1,32).find("affiliation_unobserved 2 0")!=std::string::npos);
+    territories.suspend();
+    assert(territories.territory_info()=="ERR territory_unavailable");
+    territories.ingest(2,"cordon",12,34,true,{npc},t);
+    assert(territories.territory_history(1,0,32)=="ERR territory_revision");
+    std::cout<<"PASS shared squads, confirmed territory affiliation, stale queries and authority changes\n";
 }
