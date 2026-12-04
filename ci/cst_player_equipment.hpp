@@ -2,6 +2,7 @@
 #include <string>
 #include <array>
 #include <map>
+#include <utility>
 namespace cst_equipment {
 // Compare known local mesh names only. Do not send arbitrary asset paths.
 inline std::string mesh_key(std::string name){
@@ -19,6 +20,34 @@ inline std::string mesh_key(std::string name){
 // Canonical wire form; '-' is the legacy/unknown appearance.
 inline bool valid_wire(const std::string& value){
     return value=="-"||(!value.empty()&&mesh_key(value)==value&&value.size()<=156);
+}
+// Bounded visual-only attachment. Never interpreted as an inventory grant.
+inline bool valid_section(const std::string& value){
+    return !value.empty()&&value.size()<=80&&value.find_first_not_of(
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")==std::string::npos;
+}
+struct Presentation {
+    std::string mesh="-",attachment="-";
+};
+inline bool parse_presentation(const std::string& value,Presentation& output){
+    if(value.size()>160)return false;
+    Presentation next;
+    const auto at=value.find('@');
+    next.mesh=value.substr(0,at);
+    if(!valid_wire(next.mesh))return false;
+    if(at!=std::string::npos){
+        next.attachment=value.substr(at+1);
+        if(next.attachment=="-"||!valid_section(next.attachment))return false;
+    }
+    output=std::move(next);return true;
+}
+inline bool valid_presentation(const std::string& value){
+    Presentation parsed;return parse_presentation(value,parsed);
+}
+inline std::string presentation(const std::string& mesh,const std::string& section){
+    const auto base=valid_wire(mesh)?mesh:std::string("-");
+    if(section=="-"||!valid_section(section)||base.size()+1+section.size()>160)return base;
+    return base+"@"+section;
 }
 class Catalog {
     std::map<std::string,std::string> meshes_;
