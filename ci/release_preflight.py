@@ -60,6 +60,11 @@ if "--generated" in sys.argv:
     assert "ground_view.update(" in preview and "ground_local_near(" in preview
     assert "DestroyObject(" not in preview and "spawn_item(" not in preview
     assert "world_items_preview" in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    for folder in ("src", "upstream/src/xrGame"):
+        assert (root / folder / "cst_world_items.hpp").is_file()
+        assert (root / folder / "cst_dynamic_world.hpp").is_file()
+        assert (root / folder / "cst_interactions.hpp").is_file()
+    assert '#include "../src/cst_world_items.hpp"' in (root / "tests/world_items_test.cpp").read_text(encoding="utf-8")
     assert 'op=="COMBATINFO"' in server and 'op=="COMBATRECENT"' in server and "cst_combat_journal.observe(" in server, "Missing host state journal"
     assert "cst_entity_update(manager,registry,request,census,rows)" in (root / "upstream/src/xrGame/cst_zone_engine.hpp").read_text(encoding="utf-8"), "Missing native entity integration"
     assert 'op=="ACTORLIFE"' in server and "world.actor_registry.hide(id)" in server, "Missing actor lifecycle"
