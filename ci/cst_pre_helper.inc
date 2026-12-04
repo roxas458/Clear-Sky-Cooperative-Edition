@@ -50,9 +50,10 @@ static int native_room(int argc,wchar_t** argv){
     if(!cst_pre::number(pid,parent_id)||!parent_id||parent_id>0xffffffffULL||
        (mode_text!="0"&&mode_text!="1"&&mode_text!="2")||!cst_catalog::slot_count(ascii(argv[7]),count))return 2;
     const auto m=static_cast<Mode>(mode_text[0]-'0');
-    const bool native_npc=argc==9;
-    const bool native_entities=native_npc&&std::wstring(argv[8])==L"--native-entities";
-    if(native_npc&&(m!=Mode::Join||(!native_entities&&std::wstring(argv[8])!=L"--native-npc")))return 2;
+    // Accept old join flags for compatibility, but they no longer select
+    // synchronization features. The native session policy is automatic.
+    if(argc==9&&(m!=Mode::Join||(std::wstring(argv[8])!=L"--native-entities"&&
+       std::wstring(argv[8])!=L"--native-npc")))return 2;
     HANDLE old=OpenProcess(SYNCHRONIZE,FALSE,static_cast<DWORD>(parent_id));if(!old)return 2;
     struct Close{HANDLE h;~Close(){if(h)CloseHandle(h);}} parent_guard{old};
     if(m==Mode::Resume){
@@ -63,8 +64,7 @@ static int native_room(int argc,wchar_t** argv){
        !fs::is_regular_file(root/L"bin"/L"cst_launcher.exe")||!fs::is_regular_file(root/L"bin"/L"cst_bridge.dll")||
        (m!=Mode::Join&&!fs::is_regular_file(root/L"bin"/L"cst_server.exe"))){pre_output("ERR missing_game_files");return 10;}
     cst_coop_menu::Plan p;if(!cst_coop_menu::plan(m,ip,name,id,count,p)){pre_output("ERR invalid_setup");return 2;}
-    if(native_npc)p.worker+=" --native-npc --zone-reconcile";
-    if(native_entities)p.worker+=" --entity-replication";
+    p.worker+=cst_coop_menu::native_sync_options(m);
     auto info=cst_browser::query(ip);
     bool fresh_local_campaign=false;
     if(m!=Mode::Join){
