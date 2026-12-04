@@ -124,12 +124,22 @@ edit(worker,'        STARTUPINFOW startup{}; startup.cb=sizeof(startup);',
 edit(server,'        for(;;) {\n            Sock fd=accept(listener.fd,nullptr,nullptr);',
     '''#ifdef _WIN32
         cst_local_service::Control local_service;
+        cst_local_service::IdleShutdown idle_shutdown;
         if(named_campaign&&cst_local_service::managed()&&!local_service.start(std::filesystem::current_path()))
             throw std::runtime_error("Cannot initialize native local server control");
 #endif
         for(;;) {
 #ifdef _WIN32
             if(local_service.enabled){
+                {
+                    std::lock_guard<std::mutex> lock(world.mutex);
+                    const bool playing=!world.players.empty();
+                    const bool idle=connections.load()==0&&world.players.empty()&&cst_pre_room.idle();
+                    if(idle_shutdown.poll(playing,idle)){
+                        std::cout<<"Native local server stopped automatically (all players left)"<<std::endl;
+                        return 0;
+                    }
+                }
                 if(local_service.requested()){
                     if(connections.load()!=0){local_service.refuse();continue;}
                     std::lock_guard<std::mutex> lock(world.mutex);
