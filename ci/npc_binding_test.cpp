@@ -119,5 +119,35 @@ int main(){
     assert(!cst_detail::display_name_decode(std::string(194,'a'),name));
     std::istringstream malformed(legacy.str()+" N 00");
     assert(!cst_detail::read(malformed,decoded));
-    std::cout<<"PASS NPC identity, name replication, model divergence, position and coverage\n";
+    host.detail.profile={true,"stalker_template","stalker_nebo_1","ui_icon_nebo","characters_voice\\human",150,-20,1};
+    local=host;local.id=99;local.detail.profile.rank=10;
+    local.detail.profile.reputation=0;
+    b.clear();assert(sample(1).profile_confirmed.empty());
+    assert(sample(2).profile_confirmed.count(7)==1);
+    host.detail.profile.rank=200;
+    assert(sample(3).profile_confirmed.empty());
+    assert(sample(4).profile_confirmed.count(7)==1);
+    local.detail.profile.specific_id="stalker_nebo_2";
+    assert(sample(5).profile_confirmed.empty()&&b.profile_mismatch()==1);
+    local.detail.profile=host.detail.profile;
+    local.detail.profile.voice="different_voice";
+    assert(sample(6).profile_confirmed.empty()&&b.profile_mismatch()==1);
+    // Name and profile fields round trip together and independently.
+    detail=host.detail;
+    std::ostringstream both;cst_detail::write(both,detail);
+    std::istringstream read_both(both.str());
+    assert(cst_detail::read(read_both,decoded)&&cst_detail::equal(detail,decoded));
+    detail.display_name.clear();
+    std::ostringstream only_profile;cst_detail::write(only_profile,detail);
+    std::istringstream read_profile(only_profile.str());
+    assert(cst_detail::read(read_profile,decoded)&&cst_detail::equal(detail,decoded));
+    auto invalid_profile=detail.profile;
+    invalid_profile.rank=-1;assert(!cst_detail::profile_ok(invalid_profile));
+    invalid_profile=detail.profile;invalid_profile.community=256;
+    assert(!cst_detail::profile_ok(invalid_profile));
+    invalid_profile=detail.profile;invalid_profile.specific_id="../bad";
+    assert(!cst_detail::profile_ok(invalid_profile));
+    std::istringstream bad_profile(legacy.str()+" P profile specific 00 61 1 0 1");
+    assert(!cst_detail::read(bad_profile,decoded));
+    std::cout<<"PASS NPC identity, name/profile replication, model divergence, position and coverage\n";
 }
