@@ -64,6 +64,16 @@ int main(){
     local.rows.clear();local.total=0;
     ++h.revision;assert(t.update(local,h,{}).create.empty());
     ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
+    // An online or otherwise protected local replica cannot accumulate
+    // withdrawal evidence, even when it was created in this session.
+    t.clear();h.revision=1;h.census.rows.clear();h.census.total=0;
+    local.rows={r};local.total=1;
+    local.rows[0].online=1;local.rows[0].free_movement=0;
+    for(int i=0;i<4;++i){assert(t.update(local,h,{key}).withdraw.empty());++h.revision;}
+    local.rows[0]=r;
+    assert(t.update(local,h,{key}).withdraw.empty());
+    ++h.revision;assert(t.update(local,h,{key}).withdraw.empty());
+    ++h.revision;assert(t.update(local,h,{key}).withdraw.count(key)==1);
     // Large populations must make progress beyond the first eight objects,
     // but no burst may bypass the rolling limit.
     cst_entity::CreationBudget budget;

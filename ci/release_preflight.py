@@ -46,6 +46,13 @@ if "--generated" in sys.argv:
     population_hook=(root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8")
     assert "population_history.update(local,snapshot,now)" in population_hook
     assert "population_history.clear()" in population_hook
+    entity_policy=(root / "upstream/src/xrGame/cst_entity_replication.hpp").read_text(encoding="utf-8")
+    entity_engine=(root / "upstream/src/xrGame/cst_entity_engine.inc").read_text(encoding="utf-8")
+    assert "out.retire_humans.insert(key)" in entity_policy
+    assert "issued_owner!=host.owner" in entity_policy
+    assert "if(!candidate(found->second,local.scope))" in entity_policy
+    assert "smart_cast<CSE_ALifeHumanStalker*>(o)||!cst_zone_free(m)" in entity_engine
+    assert "human retirement deferred" in entity_engine
     assert "if(!host.owner||!host.revision||!out.ready)" in population_source
     assert "stable NPC missing/extra/displaced" in population_source
     assert "cst_npc_binding::state_eligible(here,host)" in (root / "upstream/src/xrGame/cst_engine_hook.hpp").read_text(encoding="utf-8"), "Missing world convergence policy"

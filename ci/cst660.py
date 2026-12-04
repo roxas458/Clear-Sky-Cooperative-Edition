@@ -456,16 +456,17 @@ for folder in (Path("engine"),root):
     edit(entity,'''a.graph==b.graph&&a.level==b.level&&a.team==b.team;''',
         '''a.graph==b.graph&&a.level==b.level&&a.team==b.team&&
         (a.kind!="npc"||cst_detail::equal(a.appearance,b.appearance));''')
-    edit(entity,'''            if(remote_keys.count(key)||found==local_rows.end()||local_keys.at(key)!=1||''',
-        '''            if(remote_keys.count(key)||found==local_rows.end()||found->second.kind=="npc"||local_keys.at(key)!=1||''')
+    # The tracker now separates human retirement requests from physical
+    # withdrawal decisions. Do not exclude human ledger entries here.
 edit(root/"cst_entity_engine.inc",'''static_cast<GameGraph::_GRAPH_ID>(r.graph),u16(-1),true,r.name.c_str(),r.team);''',
     '''static_cast<GameGraph::_GRAPH_ID>(r.graph),u16(-1),true,r.name.c_str(),r.team,
             r.kind=="npc"?&r.appearance:nullptr);''')
 edit(root/"cst_entity_engine.inc",'''        owned.emplace(item.first,CstOwnedReplica{o->ID,o,r.name,r.section});''',
-    '''        // Only the existing offline mutant lifecycle may withdraw replicas.
-        // Human inventory, group/script state and saved ownership need a
-        // dedicated lifecycle protocol before any deletion can be supported.
-        if(r.kind=="mutant")owned.emplace(item.first,CstOwnedReplica{o->ID,o,r.name,r.section});''')
+    '''        // Track humans as well as mutants; only the latter can enter
+        // physical withdrawal. Never adopt an existing native object.
+        owned.emplace(item.first,CstOwnedReplica{o->ID,o,r.name,r.section});
+        Msg("[CST entity lifecycle] created kind=%s section=%s name=%s native=%u level=%s",
+            r.kind.c_str(),r.section.c_str(),r.name.c_str(),unsigned(o->ID),r.level.c_str());''')
 copyfile("ci/human_replication_test.cpp","tests/human_replication_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_human_replication_test tests/human_replication_test.cpp)\nadd_test(NAME human_replication COMMAND cst_human_replication_test)\n")
@@ -3193,6 +3194,29 @@ edit(manager_update,'''        /* avo: prevent game from crashing */
     '''        /* avo: prevent game from crashing */
         cst_rest_reset();
         head().reset();''')
+# Spawn & Despawn Authority: keep creation receipts across a temporary
+# missing remote census, but discard authorization windows immediately.
+entity_engine=root/"cst_entity_engine.inc"
+edit(entity_engine,'    if(generation!=request.gen||authority!=request.remote.owner){',
+    '    if(generation!=request.gen||(request.remote.owner&&authority!=request.remote.owner)){')
+edit(entity_engine,'    if(!request.remote.owner){tracker.clear();return 0;}',
+    '    if(!request.remote.owner){tracker.invalidate();return 0;}')
+edit(entity_engine,'    const auto decisions=tracker.update(local,request.remote,keys);',
+    '''    const auto decisions=tracker.update(local,request.remote,keys);
+    for(const auto& key:decisions.retire_humans){
+        const auto found=owned.find(key);
+        if(found!=owned.end())
+            Msg("[CST entity lifecycle] human retirement deferred name=%s native=%u reason=inventory_script_ownership",
+                found->second.name.c_str(),unsigned(found->second.id));
+    }''')
+# Even if a future planner erroneously puts a human in withdraw, the
+# native release path has an independent explicit type guard.
+edit(entity_engine,'        if(!o||o!=it->second.address||!cst_zone_free(m)||',
+    '        if(!o||o!=it->second.address||smart_cast<CSE_ALifeHumanStalker*>(o)||!cst_zone_free(m)||')
+edit(entity_engine,'        manager.release(o,true);owned.erase(it);tracker.mark_withdrawn(key);return 1;',
+    '''        Msg("[CST entity lifecycle] withdrawing owned offline replica name=%s native=%u",
+            it->second.name.c_str(),unsigned(it->second.id));
+        manager.release(o,true);owned.erase(it);tracker.mark_withdrawn(key);return 1;''')
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")

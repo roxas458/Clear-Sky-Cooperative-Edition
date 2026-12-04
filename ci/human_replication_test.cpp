@@ -32,6 +32,29 @@ int main(){
     t.mark_created(k);++h.revision;assert(t.update(local,h,{}).create.empty());
     local.rows={n};local.total=1;h.census.rows.clear();h.census.total=0;
     for(int i=0;i<5;++i){++h.revision;assert(t.update(local,h,{k}).withdraw.empty());}
+    // A complete absence of a CST-owned human produces a retirement
+    // request, never a physical withdrawal. Originals are not in owned.
+    t.clear();h.owner=1;h.revision=1;h.census.rows.clear();h.census.total=0;
+    local.rows={n};local.total=1;
+    assert(t.update(local,h,{k}).retire_humans.empty());
+    ++h.revision;assert(t.update(local,h,{k}).retire_humans.empty());
+    ++h.revision;auto retired=t.update(local,h,{k});
+    assert(retired.retire_humans.count(k)==1&&retired.withdraw.empty());
+    ++h.revision;assert(t.update(local,h,{k}).retire_humans.empty());
+    t.clear();h.revision=1;
+    for(int i=0;i<4;++i){assert(t.update(local,h,{}).retire_humans.empty());++h.revision;}
+    // Creation receipts survive incomplete census and a scope change.
+    t.clear();h.revision=1;local.rows.clear();local.total=0;h.census.rows={n};h.census.total=1;
+    assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);t.mark_created(k);
+    local.complete=false;++h.revision;assert(t.update(local,h,{}).create.empty());
+    local.complete=true;
+    for(int i=0;i<3;++i){++h.revision;assert(t.update(local,h,{}).create.empty());}
+    local.scope=h.census.scope="garbage";
+    for(int i=0;i<3;++i){++h.revision;assert(t.update(local,h,{}).create.empty());}
+    h.owner=2;h.revision=1;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(k)==1);
+    local.scope=h.census.scope="marsh";h.owner=1;
     // A previously existing NPC must be absent in two independent censuses.
     t.clear();h.census.rows={n};h.census.total=1;h.revision=1;
     local.rows={n};local.total=1;

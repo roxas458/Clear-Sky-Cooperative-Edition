@@ -70,7 +70,7 @@ public:
 };
 struct Decisions {
     std::map<std::string,cst_zone::Row> create;
-    std::set<std::string> withdraw;
+    std::set<std::string> withdraw,retire_humans;
 };
 class Tracker {
     unsigned owner=0;uint64_t revision=0,g0=0,g1=0;
@@ -79,10 +79,13 @@ class Tracker {
     std::map<std::string,unsigned> absent;
     std::set<std::string> issued,previous_missing;
     HumanLifecycle lifecycle;
+    // Creation receipts survive invalid census windows and level changes
+    // within one authority/graph. They never survive a new session/host.
+    unsigned issued_owner=0,issued_vertices=0;
+    uint64_t issued_g0=0,issued_g1=0;
 public:
-    // Invalidate a confirmation window without discarding known deaths.
-    void invalidate(){owner=0;revision=g0=g1=0;scope.clear();previous.clear();absent.clear();issued.clear();previous_missing.clear();}
-    void clear(){invalidate();lifecycle.clear();}
+    void invalidate(){owner=0;revision=g0=g1=0;scope.clear();previous.clear();absent.clear();previous_missing.clear();}
+    void clear(){invalidate();issued.clear();issued_owner=issued_vertices=0;issued_g0=issued_g1=0;lifecycle.clear();}
     Decisions update(const cst_zone::Census& local,const cst_zone::Snapshot& host,
                      const std::set<std::string>& owned){
         Decisions out;
@@ -91,6 +94,11 @@ public:
         if(!host.owner||!host.revision||!local.complete||!remote.complete||
            !cst_zone::valid(local)||!cst_zone::valid(remote)||!cst_zone::compatible(local,remote)||
            local.scope!=remote.scope){invalidate();return out;}
+        if(issued_owner!=host.owner||issued_g0!=remote.guid0||issued_g1!=remote.guid1||
+           issued_vertices!=remote.vertices){
+            invalidate();issued.clear();
+            issued_owner=host.owner;issued_g0=remote.guid0;issued_g1=remote.guid1;issued_vertices=remote.vertices;
+        }
         if(owner!=host.owner||scope!=remote.scope||g0!=remote.guid0||g1!=remote.guid1)invalidate();
         if(owner&&host.revision<=revision)return out;
         const bool consecutive=owner&&host.revision-revision==1;
@@ -134,8 +142,20 @@ public:
                local_names.at(found->second.name)!=1||remote_names.count(found->second.name)){
                 absent.erase(key);continue;
             }
-            auto& misses=absent[key];if(misses<3)++misses;
-            if(misses>=3)out.withdraw.insert(key);
+            // Native online/offline switches and protected local states
+            // must not accumulate evidence for physical removal.
+            if(!candidate(found->second,local.scope)){absent.erase(key);continue;}
+            auto& misses=absent[key];
+            const bool newly_confirmed=misses==2;
+            if(misses<3)++misses;
+            if(misses>=3){
+                // Human inventory and script ownership are not replicated
+                // transactionally. Record a retirement request once, but
+                // leave removal to a future explicit lifecycle protocol.
+                if(found->second.kind=="npc"){
+                    if(newly_confirmed)out.retire_humans.insert(key);
+                }else out.withdraw.insert(key);
+            }
         }
         previous_missing=std::move(missing);
         previous=std::move(rows);owner=host.owner;revision=host.revision;scope=remote.scope;
