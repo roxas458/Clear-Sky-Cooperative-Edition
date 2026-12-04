@@ -106,6 +106,10 @@ public:
         return it!=confirmed_.end()&&eligible(local)&&eligible(host)&&
             agrees(it->second,host)&&may_apply(local,host);
     }
+    bool consume(const Object& local,const Object& host,Clock::time_point now){
+        if(now<at_||now-at_>std::chrono::seconds(3)||!allows(local,host))return false;
+        confirmed_.erase(host.id);return true;
+    }
 };
 inline bool read_rows(std::istream& in,unsigned n,std::vector<Object>& rows){
     if(n>limit)return false;
@@ -131,7 +135,9 @@ struct Store {
         if(!host||id!=host)return "ERR host_only";
         std::string scope;unsigned n;std::vector<Object> rows;
         if(!(in>>scope>>n)||!token(scope)||scope!=level||!read_rows(in,n,rows))return "ERR invalid_interactions";
-        owner=id;map=scope;objects=std::move(rows);at=Clock::now();++revision;return "OK INTERSCAN";
+        const auto now=Clock::now();
+        if(owner&&(owner!=id||map!=scope||now<at||now-at>std::chrono::seconds(4)))clear();
+        owner=id;map=scope;objects=std::move(rows);at=now;++revision;return "OK INTERSCAN";
     }
     std::string view(unsigned host,const std::string& level){
         if(owner&&(owner!=host||Clock::now()-at>std::chrono::seconds(4)))clear();
