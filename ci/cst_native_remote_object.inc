@@ -166,8 +166,9 @@ public:
     void renderable_Render(u32 context,IRenderable* root) override {
         if(Visual()&&getVisible()&&!getDestroy()){
             GEnv.Render->add_Visual(context,root,Visual(),XFORM());
-            for(const auto& row:attachments_){
-                const auto& item=row.second;
+            // OpenXRay IRender_interface::add_Visual takes Fmatrix&.
+            for(auto& row:attachments_){
+                auto& item=row.second;
                 if(item.ready&&item.visual)GEnv.Render->add_Visual(context,root,item.visual,item.transform);
             }
         }
