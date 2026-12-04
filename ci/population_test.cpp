@@ -55,5 +55,17 @@ int main(){
     g.rows[0].appearance={};
     r=cst_population::compare(g,host);
     assert(r.ready&&r.profile_unavailable==1&&!r.profile_compared&&!r.model_mismatch);
-    std::cout<<"PASS population comparison, area/faction counts, profile coverage and ambiguity guards\n";
+    // The same declared group size can hide a substituted member.
+    auto guest=h;
+    guest.rows[0].name="stalker0008";
+    r=cst_population::compare(guest,h);
+    assert(r.ready&&r.rosters_mismatch==1);
+    auto stationed=h;stationed.rows[0].site="base1";
+    guest=stationed;guest.rows[0].site="base2";
+    r=cst_population::compare(guest,stationed);
+    assert(r.ready&&r.sites_mismatch==2&&r.site_mismatch==1);
+    guest=stationed;guest.rows[0].name="stalker0008";
+    r=cst_population::compare(guest,stationed);
+    assert(r.ready&&r.sites_mismatch==1&&r.rosters_mismatch==1);
+    std::cout<<"PASS population comparison, exact squad rosters, site affiliation and profile coverage\n";
 }
