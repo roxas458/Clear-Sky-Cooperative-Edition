@@ -84,5 +84,27 @@ int main(){
     assert(factions.faction_page(1,2,0,32)=="FACTIONPAGE 1 1 2 sampled 1 0 1 1 | marsh base 4 1 0 0 1");
     assert(factions.faction_page(1,1,0,32)=="ERR faction_revision");
     factions.suspend();assert(factions.faction_page(1,2,0,32)=="ERR faction_unavailable");
-    std::cout<<"PASS shared squads, native faction and task observations, stale queries and authority changes\n";
+    Stream confirmed("A",8,5);
+    npc.native_community=4;npc.site="base";npc.name="one";npc.squad="-";
+    npc.key="npc:stalker:one";
+    confirmed.ingest(1,"marsh",12,34,true,{npc},t);
+    assert(confirmed.faction_info()=="FACTIONINFO 1 1 1 1 marsh uncertain 0 0");
+    confirmed.ingest(1,"marsh",12,34,true,{npc},t);
+    assert(confirmed.faction_stable_page(1,2,0,32)=="FACTIONSTABLE 1 1 2 0 1 1 | marsh base 4 1");
+    assert(confirmed.faction_history(1,0,32)=="FACTIONEVENTS 1 1 0 0 0");
+    twin=npc;twin.key="npc:stalker:two";twin.name="two";
+    confirmed.ingest(1,"marsh",12,34,false,{twin},t);
+    assert(confirmed.faction_stable_page(1,3,0,32)=="ERR faction_uncertain");
+    confirmed.ingest(1,"marsh",12,34,true,{twin},t);
+    confirmed.ingest(1,"marsh",12,34,true,{twin},t);
+    assert(confirmed.faction_history(1,0,32)=="FACTIONEVENTS 1 1 1 1 1 | 1 5 marsh base 4 1 1 1 1");
+    twin.site="unknown";
+    confirmed.ingest(1,"marsh",12,34,true,{twin},t);
+    assert(confirmed.faction_page(1,6,0,32).find("sampled")!=std::string::npos);
+    assert(confirmed.faction_stable_page(1,6,0,32)=="ERR faction_uncertain");
+    confirmed.suspend();
+    assert(confirmed.faction_info()=="ERR faction_unavailable");
+    confirmed.ingest(2,"marsh",12,34,true,{npc},t);
+    assert(confirmed.faction_history(1,0,32)=="ERR faction_revision");
+    std::cout<<"PASS shared squads, native factions, confirmed roster changes and uncertainty guards\n";
 }
