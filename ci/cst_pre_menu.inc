@@ -88,7 +88,9 @@ void CUIMMShniaga::CstRoomPoll(){
             }else if(line=="COMMIT_OK"&&m_cst_room_pending&&m_cst_room_phase==2&&m_cst_room_view.released&&
                      m_cst_room_view.member(m_cst_room_view.self)&&m_cst_room_view.member(m_cst_room_view.self)->entered){
                 m_cst_room_message="Profile ready - entering game";CstLabels();
-                CstRoomStop();Console->Execute("quit");return;
+                // Restore the original menu and release keyboard capture before
+                // engine teardown, not from the window destructor.
+                CstRoomStop();ShowMain();Console->Execute("quit");return;
             }else if(line.rfind("ERR ",0)==0){
                 m_cst_room_pending=false;m_cst_room_phase=0;m_cst_room_sent=0;m_cst_room_message=line.substr(0,64);changed=true;
             }else{CstRoomStop();m_cst_room_message="Invalid lobby response";CstLabels();return;}
