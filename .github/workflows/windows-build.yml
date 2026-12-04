@@ -612,7 +612,7 @@ jobs:
           }
           Copy-Item build/Release/cst_launcher.exe out/bin/
           Copy-Item build/Release/cst_coop_menu.exe out/bin/
-          Copy-Item build/Release/cst_gui.exe out/CST_LAUNCHER.exe
+          # Public launcher retired. Keep the two internal native services only.
           # Generic CoP-oriented resources conflict with Clear Sky. Preserve the user's original files.
           Remove-Item -Recurse -Force out/patches -ErrorAction SilentlyContinue
           Remove-Item -Force out/fsgame.ltx -ErrorAction SilentlyContinue
@@ -621,10 +621,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & out/bin/cst_launcher.exe --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (!(Test-Path out/CST_LAUNCHER.exe)) { throw 'Missing unified launcher' }
+          if ((Test-Path out/CST_LAUNCHER.exe) -or (Test-Path out/bin/cst_gui.exe) -or (Test-Path out/cst_gui.exe)) { throw 'Unexpected retired public launcher' }
           if (Get-ChildItem out -Filter 'CST_*.cmd') { throw 'Unexpected legacy CMD files' }
-          $check = Start-Process -FilePath (Resolve-Path out/CST_LAUNCHER.exe) -ArgumentList '--self-test' -Wait -PassThru
-          if ($check.ExitCode -ne 0) { exit $check.ExitCode }
           git -C upstream rev-parse HEAD | Set-Content out/OPENXRAY_COMMIT.txt
       - name: Verify packaged CST engine hook
         if: ${{ !inputs.source_only }}
