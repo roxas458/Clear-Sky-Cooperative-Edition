@@ -57,5 +57,12 @@ int main(){
     h.census.rows={r};h.census.total=1;
     ++h.revision;assert(t.update(local,h,{}).create.empty());
     ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
-    std::cout<<"PASS bounded offline entity planning, isolated ambiguity, withdrawal and reappearance\n";
+    // A candidate cannot use a previous host observation when the guest
+    // still had an object or an ambiguous name in that observation.
+    t.clear();h.revision=1;local.rows={r};local.total=1;
+    assert(t.update(local,h,{}).create.empty());
+    local.rows.clear();local.total=0;
+    ++h.revision;assert(t.update(local,h,{}).create.empty());
+    ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
+    std::cout<<"PASS bounded offline entity planning, isolated ambiguity, local absence and reappearance\n";
 }
