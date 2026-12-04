@@ -68,6 +68,43 @@ objects are not full independent CActor instances; native AI recognition,
 centralized A-Life, native inventory transfer, quest execution and player
 restoration still require integration. No release certification is implied.
 
+## 0.73.0 pre-testing source milestone
+
+Source baseline after the latest corrections: 3d473d16c6eb68d644ceb428928513b5f19b9dc1.
+The distributed package version remains 0.66.0 until source generation,
+compilation and packaging are verified. No build marker or workflow was
+triggered. Nine direct header-edit anchors matched in a limited textual
+replay (7 actor registry, 1 unified A-Life, 1 world archive).
+OpenXRay's pinned Render.h declares add_Visual with a mutable Fmatrix&
+parameter; attachment iteration now preserves that type. Full generated
+source compatibility is not established by this check.
+
+Recommended order after explicit approval:
+1. Manual source_only=true workflow. Fix every missing/duplicate anchor.
+2. Debug CST compile and CTest, followed by TCP integration checks.
+3. Patched OpenXRay compile, package verification and artifact inspection.
+4. Two separate profiles on two computers: host creates a new campaign,
+   guest joins via the in-game Cooperative menu. Keep the original saves.
+5. Verify name/model, player markers, movement and reconnect first; then
+   compare NPC appearance and locomotion, doors, inventory observations,
+   checkpoints and quest journals. Repeat with a previously saved campaign.
+
+Additional checks for milestones 0.67–0.72 (all NOT RUN):
+- Exact peer identity, level scope retirement, retry budget and animation
+  continuity; no old body or attachment after reconnect.
+- Monotonic A-Life revisions and alias exclusion; missing rows are not deaths.
+- NPC locomotion agreement; moving gait at near-zero speed is not an idle grant.
+- Native inventory changes, reused IDs, expired door confirmation and object
+  reservation exclusivity; no inferred ownership transfers.
+- Checkpoint fingerprint mismatch, legacy unverified character records,
+  disk failure, restart and malformed archive handling.
+- Automatic journal archival at successful checkpoint commit when host
+  observations are fresh and complete. Compare saved/current observations;
+  absent or stale archive must not block native checkpoint publication.
+- Check native-menu defaults, with no console setup. Experimental quest
+  completion gate remains disabled; do not certify unsupported restoration,
+  reward replay, native transfers or a fully centralized AI.
+
 ## Result record (one per scenario)
 
 - ID:
