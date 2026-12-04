@@ -81,6 +81,12 @@ public:
         auto it=joined.find(id);if(it!=joined.end()){log("leave",it->second);joined.erase(it);}
         revoked.erase(id);
     }
+    bool authenticated(unsigned id,const std::string& name){
+        std::lock_guard<std::mutex> l(lock);
+        const auto it=joined.find(id);
+        return enabled_&&it!=joined.end()&&it->second==name&&accounts.count(name)&&
+            !revoked.count(id)&&!blocked.count(name);
+    }
     bool denied(unsigned id){
         std::lock_guard<std::mutex> l(lock);return revoked.count(id)!=0;
     }
