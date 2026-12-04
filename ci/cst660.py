@@ -146,7 +146,9 @@ bool CInventoryOwner::cst_apply_rank_reputation(int rank,int reputation){
     auto* entity=smart_cast<CEntityAlive*>(this);
     if(!entity||!entity->g_Alive())return false;
     auto* native=ai().alife().objects().object(entity->ID(),true);
-    if(!native||!smart_cast<CSE_ALifeTraderAbstract*>(native))return false;
+    if(!native||!native->m_bOnline||!smart_cast<CSE_ALifeTraderAbstract*>(native)||
+       !native->name_replace()||!entity->cName().c_str()||
+       xr_strcmp(native->name_replace(),entity->cName().c_str()))return false;
     if(rank<0||rank>1000000||reputation<-1000000||reputation>1000000)return false;
     if(Rank()!=rank)SetRank(rank);
     if(Reputation()!=reputation)SetReputation(reputation);
@@ -156,14 +158,15 @@ bool CInventoryOwner::cst_apply_rank_reputation(int rank,int reputation){
 edit(hook,'                if(name&&cst_detail::display_name_ok(name))d.display_name=name;', '''                if(name&&cst_detail::display_name_ok(name))d.display_name=name;
                 cst_detail::Profile profile;
                 const auto templ=owner->CharacterInfo().Profile(),specific=owner->cst_specific_id();
-                const char* icon=owner->IconName();
-                const char* voice=owner->SpecificCharacter().sound_voice_prefix();
-                profile.present=true;
-                profile.template_id=templ.c_str()?templ.c_str():"-";
-                profile.specific_id=specific.c_str()?specific.c_str():"-";
-                profile.icon=icon&&*icon?icon:"-";profile.voice=voice&&*voice?voice:"-";
-                profile.rank=owner->Rank();profile.reputation=owner->Reputation();profile.community=owner->Community();
-                if(cst_detail::profile_ok(profile))d.profile=std::move(profile);''')
+                if(templ.size()&&specific.size()){
+                    const char* icon=owner->IconName();
+                    const char* voice=owner->SpecificCharacter().sound_voice_prefix();
+                    profile.present=true;
+                    profile.template_id=templ.c_str();profile.specific_id=specific.c_str();
+                    profile.icon=icon&&*icon?icon:"-";profile.voice=voice&&*voice?voice:"-";
+                    profile.rank=owner->Rank();profile.reputation=owner->Reputation();profile.community=owner->Community();
+                    if(cst_detail::profile_ok(profile))d.profile=std::move(profile);
+                }''')
 edit(hook,'            // Confirmations distinguish host life transitions and reject gaps.',
     '''            if(host.kind=="npc"&&host.alive&&confirmed.profile_confirmed.count(match.host_id)&&
                cst_detail::same_profile(here.detail.profile,host.detail.profile)&&
