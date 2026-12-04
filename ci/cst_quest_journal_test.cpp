@@ -93,5 +93,32 @@ int main(){
     snapshot.members[1].journal.complete=true;gate.publish(snapshot,"marsh",now);
     assert(!gate.permits("marsh","intro",0,2,1,now));
     gate.enable(false);assert(gate.permits("marsh","intro",0,2,1,now));
-    std::cout<<"PASS journal serialization, native flags, idempotent events and quest completion coordination\n";
+    // A replacement host must establish a new baseline. Old guest
+    // observations cannot produce synthetic script or task transitions.
+    store.host_changed();
+    assert(store.members.empty()&&store.events.empty());
+    const auto baseline_cursor=store.next_event;
+    std::istringstream replacement(wire.str());
+    assert(store.submit(2,2,"marsh",replacement)=="OK STORYSCAN");
+    assert(store.next_event==baseline_cursor);
+    assert(parse(store.view(2,2),view));
+    auto campaign_report=cst_quest::campaign(view);
+    assert(campaign_report.available&&campaign_report.aligned==1&&campaign_report.waiting==1);
+    auto peer=host;peer.tasks["side"]={1,0,"0"};
+    view.members[1]={peer,false,now};
+    campaign_report=cst_quest::campaign(view);
+    assert(campaign_report.synchronized()&&campaign_report.ready==0);
+    view.members[1].journal.flags.erase("base_open");
+    campaign_report=cst_quest::campaign(view);
+    assert(campaign_report.aligned==1&&campaign_report.different==1);
+    view.members[1].journal.flags_complete=false;
+    campaign_report=cst_quest::campaign(view);
+    assert(campaign_report.waiting==1&&!campaign_report.different);
+    view.members[1].journal=host;view.members[1].journal.map="cordon";
+    assert(cst_quest::campaign(view).waiting==1);
+    view.members[2].journal.flags_observed=false;
+    view.members[2].journal.flags_complete=false;
+    view.members[2].journal.flags.clear();
+    assert(!cst_quest::campaign(view).available);
+    std::cout<<"PASS journal serialization, native flags, campaign readiness and host replacement\n";
 }
