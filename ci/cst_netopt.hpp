@@ -25,6 +25,9 @@ inline bool expected(int i,const std::string& reply){
 // for the same read on the same connection. No application commands are
 // reconstructed or replayed. A sequence identifies the exact baseline.
 constexpr size_t max_snapshot=4u*1024u*1024u;
+// Preserve the 0.24.0 memory bound for negotiated server baselines.
+inline constexpr std::size_t server_entry_limit=1024u*1024u;
+inline void release(std::string& value){std::string().swap(value);}
 inline bool decimal(const std::string& s,size_t& pos,uint64_t& value){
     const auto end=s.find(' ',pos);
     if(end==std::string::npos||end==pos||end-pos>20)return false;
@@ -72,11 +75,11 @@ inline bool expand(const std::string& old,const std::string& wire,uint64_t gener
 struct Cache {
     std::array<std::string,reads.size()> entries;
     std::array<uint64_t,reads.size()> generation{};
-    void clear(){for(auto& e:entries)e.clear();generation.fill(0);}
+    void clear(){for(auto& e:entries)release(e);generation.fill(0);}
     std::string encode(int i,const std::string& reply,bool delta=false){
         if(i<0||unsigned(i)>=entries.size())return reply;
         auto& old=entries[i];auto& gen=generation[i];
-        if(!expected(i,reply)){old.clear();gen=0;return reply;}
+        if(!expected(i,reply)||reply.size()>server_entry_limit){release(old);gen=0;return reply;}
         if(!old.empty()&&old==reply)return "NETSAME";
         auto patch=delta&&gen!=UINT64_MAX?splice(old,reply,gen):std::string{};
         old=reply;gen=gen==UINT64_MAX?1:gen+1;
@@ -91,13 +94,16 @@ struct Cache {
         }
         if(reply.rfind("NETDELTA ",0)==0){
             std::string expanded;
-            if(!delta||!expand(old,reply,gen,expanded)||!expected(i,expanded)){
-                old.clear();gen=0;return false;
+            if(!delta||!expand(old,reply,gen,expanded)||!expected(i,expanded)||expanded.size()>server_entry_limit){
+                release(old);gen=0;return false;
             }
             reply=std::move(expanded);
         }
-        if(expected(i,reply)){old=reply;gen=gen==UINT64_MAX?1:gen+1;}
-        else {old.clear();gen=0;}
+        // V2 peers must reset the sequence on oversized full replies just
+        // like the server. V1 still accepts older servers' larger baselines.
+        if(expected(i,reply)&&(!delta||reply.size()<=server_entry_limit)){
+            old=reply;gen=gen==UINT64_MAX?1:gen+1;
+        }else {release(old);gen=0;}
         return true;
     }
 };
