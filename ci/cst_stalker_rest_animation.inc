@@ -89,7 +89,13 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
     if(!cst_rest_definition(name,def))return reject("definition_rejected");
     if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return reject("moving");
     if((def->flags&esmStopAtEnd)&&phase==cst_rest_animation::unknown_phase)return reject("unknown_finite_phase");
-    m_cst_rest_replay.observe(name,phase,(def->flags&esmStopAtEnd)!=0);
+    const bool new_occurrence=m_cst_rest_replay.observe(name,phase,(def->flags&esmStopAtEnd)!=0);
+    if(new_occurrence&&m_cst_rest_playing){
+        // The host may start the same finite motion before the guest blend
+        // disappears. Reset the native pair so first-phase alignment runs.
+        m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
+        m_cst_rest_playing=false;
+    }
     if(m_cst_rest_name!=name)
         Msg("[CST NPC activity] native id=%u clip=%s phase=%u",object().ID(),name.c_str(),phase);
     m_cst_rest_name=name;

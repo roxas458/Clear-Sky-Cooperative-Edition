@@ -256,6 +256,8 @@ if "--generated" in sys.argv:
     assert "cst_rest_animation::correction" in animation and "m_cst_rest_phase_pending=false" in animation
     assert "cst_rest_animation::definition_allowed" in animation
     assert "m_cst_rest_replay.finish();" in animation and "m_cst_rest_replay.blocked()" in animation
+    assert "if(new_occurrence&&m_cst_rest_playing)" in animation
+    assert "m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);" in animation
     assert "const bool mix=(def->flags&esmNoMix)==0;" in animation
     assert "[CST NPC rest sample]" in animation and "[CST NPC rest receive]" in animation
     assert "result=no_playback" in animation

@@ -144,11 +144,15 @@ class FiniteReplay {
     bool complete_=false;
 public:
     void clear(){name_.clear();phase_=unknown_phase;complete_=false;}
-    void observe(const std::string& name,unsigned phase,bool finite){
-        if(!finite||phase>=unknown_phase){clear();return;}
-        if(name_!=name||(phase_>=750&&phase_ < unknown_phase&&phase<=250))
-            complete_=false;
+    // Return true only for a new finite occurrence, including same-name
+    // phase wrap while the old native blend is still alive.
+    bool observe(const std::string& name,unsigned phase,bool finite){
+        if(!finite||phase>=unknown_phase){clear();return false;}
+        const bool new_occurrence=name_!=name||
+            (phase_>=750&&phase_<unknown_phase&&phase<=250);
+        if(new_occurrence)complete_=false;
         name_=name;phase_=phase;
+        return new_occurrence;
     }
     void finish(){if(!name_.empty())complete_=true;}
     bool blocked()const{return complete_;}

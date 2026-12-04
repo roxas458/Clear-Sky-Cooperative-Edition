@@ -499,12 +499,14 @@ int main(){
     for(const char* name:{"item_1_idle_0","idle_3_idle_3","sit_0_attack_idle_0","sit_0_to_walk_0","sit_0_idle_3_extra","sit_0_to_sit_invalid"})
         assert(!definition_allowed(name,true,false,false,false));
     cst_rest_animation::FiniteReplay finite;
-    finite.observe("sit_0_idle_3",800,true);finite.finish();
-    finite.observe("sit_0_idle_3",950,true);assert(finite.blocked());
+    assert(finite.observe("sit_0_idle_3",800,true));finite.finish();
+    assert(!finite.observe("sit_0_idle_3",950,true));assert(finite.blocked());
     finite.observe("sit_0_idle_3",500,true);assert(finite.blocked());
     finite.observe("sit_0_idle_3",900,true);assert(finite.blocked());
-    finite.observe("sit_0_idle_3",100,true);assert(!finite.blocked());
-    finite.finish();finite.observe("sit_2_idle_1",900,true);assert(!finite.blocked());
+    assert(finite.observe("sit_0_idle_3",100,true));assert(!finite.blocked());
+    assert(!finite.observe("sit_0_idle_3",850,true));
+    assert(finite.observe("sit_0_idle_3",150,true));assert(!finite.blocked());
+    finite.finish();assert(finite.observe("sit_2_idle_1",900,true));assert(!finite.blocked());
     finite.finish();finite.observe("sit_2_idle_1",1000,false);assert(!finite.blocked());
     finite.observe("sit_0_idle_3",900,true);finite.finish();finite.clear();assert(!finite.blocked());
     std::cout<<"PASS NPC identity, locomotion agreement, idle transitions and alias guards\n";
