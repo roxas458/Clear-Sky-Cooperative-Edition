@@ -33,9 +33,12 @@ def host_loaded(h):
     life=h("ACTORLIFE")
     assert life.startswith("ACTORLIFE 1 1 | ") and life.endswith(" marsh loaded"),life
 
-def prepare(g,name):
+def prepare(g,name,h):
+    # The real game sends poses continuously. Refresh immediately before
+    # admission and expose the authoritative server/actor state on failure.
+    host_loaded(h)
     view=g("PRELIVE "+name)
-    assert view.startswith("PRELOBBY 1 "),view
+    assert view.startswith("PRELOBBY 1 "),(view,h("ACTORLIFE"),h("CHECKPOINT META"),g("SERVERINFO"))
     for op in ("PREENTER","PRECOMMIT"):
         view=g(op+" "+view.split()[2])
         assert view.startswith("PRELOBBY 1 "),view
@@ -62,7 +65,7 @@ with tempfile.TemporaryDirectory() as td:
             host_loaded(h)
             assert g("PREJOIN Guest")=="ERR pre_unavailable"
             assert g("PRELIVE host")=="ERR pre_name"
-            ticket=prepare(g,"Guest")
+            ticket=prepare(g,"Guest",h)
             assert other("PRELIVE Other")=="ERR live_busy"
             assert other("JOIN Other")=="ERR handoff_reserved"
             assert g("PREPLAN "+ticket).startswith(f"BOOT1 live_join_test 1 {len(data)} ")
@@ -80,7 +83,7 @@ with tempfile.TemporaryDirectory() as td:
         with peer(port) as h,peer(port) as g:
             assert h("JOIN Host").startswith("OK JOIN ")
             host_loaded(h)
-            ticket=prepare(g,"Guest")
+            ticket=prepare(g,"Guest",h)
             assert g("PREGET "+ticket+" 2 0")=="BOOTDATA 0 "+(data+b" updated").hex()
             assert g("PRESEAL "+ticket)=="OK SEAL"
             with peer(port) as game:
@@ -115,7 +118,7 @@ with tempfile.TemporaryDirectory() as td:
             # participant, proving that the consumed token was the rejection.
             with peer(port) as fresh:
                 host_loaded(h)
-                fresh_ticket=prepare(fresh,"Guest")
+                fresh_ticket=prepare(fresh,"Guest",h)
                 assert fresh_ticket!=ticket
                 assert fresh("PRESEAL "+fresh_ticket)=="OK SEAL"
                 with peer(port) as rejoined:
