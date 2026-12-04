@@ -33,11 +33,31 @@ enum class Grounding : unsigned { unknown=0,ground=1,jump=2,fall=3,landing=4,cli
 inline bool surface_height(Grounding g){
     return g==Grounding::ground||g==Grounding::landing||g==Grounding::climb;
 }
+// Observed camera direction only. Encoded in tenths of a degree; pitch
+// is offset by 90 degrees. Never interpreted as a gameplay action.
+struct Look {
+    bool present=false;
+    unsigned yaw=0,pitch=900;
+};
+inline Look observe_look(float x,float y,float z){
+    if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(z))return {};
+    const float h=std::hypot(x,z);
+    if(!std::isfinite(h)||std::hypot(h,y)<.001f)return {};
+    constexpr float scale=572.95779513f;
+    const auto yaw=static_cast<int>(std::lround(std::atan2(x,z)*scale));
+    const auto pitch=static_cast<int>(std::lround(std::atan2(y,h)*scale))+900;
+    if(pitch<0||pitch>1800)return {};
+    return {true,static_cast<unsigned>((yaw+3600)%3600),static_cast<unsigned>(pitch)};
+}
+inline bool valid_look(const Look& look){
+    return !look.present||(look.yaw<3600&&look.pitch<=1800);
+}
 struct ActorState {
     bool present=false;
     unsigned health=0,power=0,radiation=0,items=0;
     uint32_t money=0;
     Grounding grounding=Grounding::unknown;
+    Look look;
 };
 inline unsigned quantize(float value){
     if(!std::isfinite(value)||value<=0.f)return 0;
@@ -54,9 +74,19 @@ inline bool number(const std::string& value,uint64_t limit,uint64_t& out){
     out=n;return true;
 }
 inline bool valid_state(const ActorState& s){
-    return s.present&&s.health<=1000&&s.power<=1000&&s.radiation<=1000&&s.items<=65535&&static_cast<unsigned>(s.grounding)<=6;
+    return s.present&&s.health<=1000&&s.power<=1000&&s.radiation<=1000&&s.items<=65535&&static_cast<unsigned>(s.grounding)<=6&&valid_look(s.look);
 }
-inline bool decode_state(const std::string& wire,ActorState& output){
+inline bool decode_state(const std::string& encoded,ActorState& output){
+    const auto look_pos=encoded.find('!');
+    const auto wire=encoded.substr(0,look_pos);
+    Look look;
+    if(look_pos!=std::string::npos){
+        const auto suffix=encoded.substr(look_pos+1);
+        const auto colon=suffix.find(':');uint64_t yaw=0,pitch=0;
+        if(colon==std::string::npos||!number(suffix.substr(0,colon),3599,yaw)||
+           !number(suffix.substr(colon+1),1800,pitch))return false;
+        look={true,static_cast<unsigned>(yaw),static_cast<unsigned>(pitch)};
+    }
     uint64_t v[6]={};const uint64_t limits[6]={1000,1000,1000,65535,4294967295ULL,6};
     size_t pos=0;unsigned fields=0;
     for(unsigned i=0;i<6;++i){
@@ -68,7 +98,7 @@ inline bool decode_state(const std::string& wire,ActorState& output){
         pos=end+1;
     }
     if(fields<5)return false;
-    output={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2]),unsigned(v[3]),uint32_t(v[4]),static_cast<Grounding>(v[5])};
+    output={true,unsigned(v[0]),unsigned(v[1]),unsigned(v[2]),unsigned(v[3]),uint32_t(v[4]),static_cast<Grounding>(v[5]),look};
     return true;
 }
 struct Presentation {
@@ -104,12 +134,21 @@ inline std::string actor_presentation(const std::string& mesh,const std::string&
     const auto suffix="~"+std::to_string(s.health)+":"+std::to_string(s.power)+":"+
         std::to_string(s.radiation)+":"+std::to_string(s.items)+":"+std::to_string(s.money)+
         (s.grounding==Grounding::unknown?std::string{}:":"+std::to_string(static_cast<unsigned>(s.grounding)));
-    if(visual.size()+suffix.size()<=160)return visual+suffix;
+    const auto look=s.look.present?"!"+std::to_string(s.look.yaw)+":"+std::to_string(s.look.pitch):std::string{};
+    // Never discard a valid appearance or attachment solely for camera
+    // metadata. A long presentation may omit this optional observation.
+    if(visual.size()+suffix.size()<=160){
+        if(visual.size()+suffix.size()+look.size()<=160)return visual+suffix+look;
+        return visual+suffix;
+    }
     // Keep an intact observation within the fixed-size bridge ABI. Prefer
     // the configured model, then fall back to the existing outfit slot.
     const auto base=presentation(mesh,"-");
-    if(base.size()+suffix.size()<=160)return base+suffix;
-    return "-"+suffix;
+    if(base.size()+suffix.size()<=160){
+        if(base.size()+suffix.size()+look.size()<=160)return base+suffix+look;
+        return base+suffix;
+    }
+    return "-"+suffix+look;
 }
 class Catalog {
     std::map<std::string,std::string> meshes_;
