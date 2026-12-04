@@ -74,9 +74,10 @@ public:
         }
         XFORM().rotateY(p.yaw);Position().set(p.x,p.y,p.z);
         Center(spatial.sphere.P);spatial.sphere.R=Radius();
+        setVisible(true);
         if(!spatial_registered_){SpatialBase::spatial_register();spatial_registered_=true;}
         else SpatialBase::spatial_move();
-        setVisible(true);return true;
+        return true;
     }
     void net_Destroy() override {
         if(spatial_registered_){SpatialBase::spatial_unregister();spatial_registered_=false;}
