@@ -13,6 +13,19 @@ import threading
 import time
 from contextlib import contextmanager, ExitStack
 
+
+def expected_version():
+    # The source-tree benchmark follows the release metadata. The standalone
+    # copy included in the installation ZIP follows its package manifest.
+    try:
+        from release_package import VERSION
+    except ModuleNotFoundError as error:
+        if error.name != "release_package":
+            raise
+        manifest = pathlib.Path(__file__).resolve().with_name("CST_MANIFEST.json")
+        return json.loads(manifest.read_text(encoding="utf-8"))["version"]
+    return VERSION
+
 def percentile(values, fraction):
     ordered=sorted(values)
     return round(ordered[max(0,min(len(ordered)-1,int(len(ordered)*fraction+0.999999)-1))],3)
@@ -41,25 +54,30 @@ def loadinfo(cmd):
         raise RuntimeError("Unsupported LOADINFO: "+line[:120])
     return dict(zip(names,map(int,fields[2:])))
 
-def wait_ready(port,proc):
-    deadline=time.monotonic()+8
+def wait_ready(port,proc,version):
+    deadline=time.monotonic()+12
+    last="no response"
     while time.monotonic()<deadline:
-        if proc.poll() is not None:raise RuntimeError("Server exited during startup")
+        if proc.poll() is not None:raise RuntimeError(f"Server exited during startup: {proc.returncode}")
         try:
             with peer(port) as cmd:
-                if cmd("SERVERINFO 1")[0].startswith("SERVERINFO 1 0.66.0 "):return
-        except (OSError,RuntimeError):pass
+                line,_=cmd("SERVERINFO 1")
+                fields=line.split()
+                if len(fields)==11 and fields[:3]==["SERVERINFO","1",version]:return
+                last=line[:160]
+        except (OSError,RuntimeError,UnicodeError) as error:last=f"{type(error).__name__}: {error}"
         time.sleep(.05)
-    raise RuntimeError("Server did not become ready")
+    raise RuntimeError(f"CST {version} server did not become ready; last response: {last}")
 
 def run(exe, rounds):
+    version=expected_version()
     with tempfile.TemporaryDirectory(prefix="cst_scale_") as td:
         with socket.socket() as reserve:
             reserve.bind(("127.0.0.1",0));port=reserve.getsockname()[1]
         proc=subprocess.Popen([str(exe),"127.0.0.1",str(port),"Host","--campaign","scale_test","4"],
             cwd=td,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         try:
-            wait_ready(port,proc)
+            wait_ready(port,proc,version)
             results=[]
             for observers in (0,4,8,16,32):
                 # Exactly four admitted game protocol peers; observers never JOIN.
@@ -89,7 +107,7 @@ def run(exe, rounds):
                             for _ in range(rounds):
                                 reply,ms=c("SERVERINFO 1")
                                 fields=reply.split()
-                                assert fields[:2]==["SERVERINFO","1"] and fields[7:9]==["4","4"],reply[:120]
+                                assert len(fields)==11 and fields[:3]==["SERVERINFO","1",version] and fields[7:9]==["4","4"],reply[:120]
                                 times.append(ms)
                                 time.sleep(.1)
                             return times
@@ -114,7 +132,7 @@ def run(exe, rounds):
                         if line.split()[7:9]==["0","4"]:break
                     if time.monotonic()>=deadline:raise RuntimeError("Joined peers did not clean up")
                     time.sleep(.05)
-            return {"version":"0.66.0","scope":"loopback TCP only; four synthetic joined peers, up to 32 status observers",
+            return {"version":version,"scope":"loopback TCP only; four synthetic joined peers, up to 32 status observers",
                     "rounds_per_peer":rounds,"gameplay_validated":False,"results":results}
         finally:
             if proc.poll() is None:proc.kill()
