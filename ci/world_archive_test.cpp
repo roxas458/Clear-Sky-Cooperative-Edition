@@ -32,13 +32,21 @@ int main(){
     assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 1 0 0 1 0 0 1");
     z.census.rows[0].alive=0;d.current.rows[0].phase=.5f;
     assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 1 1 0 1 1 0 1");
+    // Archive recovery preserves the saved life state and map; the
+    // comparison is not allowed to claim an ambiguous native identity.
+    z.census.rows[0].level="cordon";
+    assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 1 1 0 1 1 0 1");
+    auto alias=z.census.rows[0];alias.section="other_stalker";
+    z.census.rows.push_back(alias);z.census.total=2;
+    assert(b.compare(1,save,1,z,d,t)=="WORLDCOMPARE 1 1 0 0 2 1 1 0 0");
+    z.census.rows.pop_back();z.census.total=1;
     assert(b.status(2,save).find("STALE")!=std::string::npos);
     auto changed=save;changed.back()='y';
     assert(b.status(1,changed).find("STALE")!=std::string::npos);
     const auto before=disk.bytes;disk.fault=true;
     assert(b.capture(1,1,2,2,changed,"marsh",z,d,t)=="ERR persistence_failed");
     assert(disk.bytes==before&&b.status(1,save)==a.status(1,save));
-    Record r;assert(decode(before,r));assert(!decode(before+" junk",r));
+    Record r;assert(decode(before,r));assert(r.zone.rows[0].alive&&r.zone.rows[0].level=="marsh");assert(!decode(before+" junk",r));
     bool bad=false;try{Archive<MemoryDisk> other;other.attach(disk,"other","Host");}catch(...){bad=true;}
     assert(bad);
     std::cout<<"PASS archive checkpoint binding, recovery, comparison and failed commit\n";
