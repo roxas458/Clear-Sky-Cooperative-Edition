@@ -7,12 +7,12 @@ import stat
 import zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "0.74.6"
+VERSION = "0.74.7"
 REQUIRED = {"gamedata/textures/cst/menu_fill.dds",
             "bin/xrEngine.exe", "bin/xrGame.dll", "bin/cst_bridge.dll",
             "bin/cst_server.exe", "bin/cst_client.exe", "bin/cst_launcher.exe",
             "bin/cst_coop_menu.exe", "COOPERATIVE_BETA_050.md", "NATIVE_MENU_UX_051.md", "NATIVE_SERVER_BROWSER_052.md", "COOPERATIVE_LOBBY_053.md", "NEXT_GENERATION_060.md", "SESSION_STABILIZATION_061.md", "SEAMLESS_SESSION_0610.md", "NATIVE_ACTOR_LIFECYCLE_062.md", "NATIVE_NPC_INTEGRATION_063.md", "SHARED_ALIFE_064.md", "WORLD_CONVERGENCE_0641.md", "NATIVE_ENTITY_REPLICATION_0642.md", "AI_AUTHORITY_0643.md", "SHARED_COMBAT_0644.md", "SHARED_SQUADS_0645.md", "SHARED_ENVIRONMENT_0646.md", "SHARED_OBJECTS_0647.md", "WORLD_PERSISTENCE_0648.md", "verify_beta_zip.py",
-            "CST_0.74.6_README.txt", "COOPERATIVE_STABILIZATION_0745.md", "OPENXRAY_COMMIT.txt"}
+            "CST_0.74.7_README.txt", "COOPERATIVE_STABILIZATION_0745.md", "ENGINE_LIFECYCLE_0747.md", "OPENXRAY_COMMIT.txt"}
 PRIVATE = {"cst_profiles","cst_persistent","cst_campaigns","cst_world_probes","cst_access.local",
            "appdata","_appdata_","savedgames","logs","screenshots"}
 SUFFIXES = {".sav",".save",".cst",".log",".dmp",".tmp",".pdb"}
