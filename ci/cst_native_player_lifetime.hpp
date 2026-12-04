@@ -31,6 +31,7 @@ public:
         peer_=p;return true;
     }
     bool matches(const Peer& p)const{return valid(peer_)&&same(peer_,p);}
+    const Peer& peer()const{return peer_;}
     void clear(){peer_={};}
 };
 // Frame-rate independent smoothing of observed remote transforms. Do not
@@ -93,6 +94,56 @@ struct Handle {
     std::uintptr_t instance=0; // local object identity, never sent over the wire
     std::uint64_t ticket=0; // process-unique local allocator reservation
 };
+// Read-only proximity observations for the native script API. These rows
+// are not CEntityAlive objects, AI memory, visibility or hostility records.
+struct Presence {
+    Peer peer;
+    Handle handle;
+    std::uintptr_t scope=0;
+    Transform transform;
+    std::string name,faction;
+    Fresh fresh;
+};
+struct Nearby {Presence presence;float distance=0;};
+class Recognition {
+    std::map<unsigned,Presence> rows_;
+public:
+    void remove(unsigned id,std::uint64_t ticket){
+        auto it=rows_.find(id);
+        if(it!=rows_.end()&&ticket&&it->second.handle.ticket==ticket)rows_.erase(it);
+    }
+    void publish(Presence row,Fresh::Clock::time_point now=Fresh::Clock::now()){
+        if(!valid(row.peer)||!row.scope||row.handle.id>=no_object||
+           !row.handle.instance||!row.handle.ticket||!valid_transform(row.transform)||
+           row.name.empty()||row.name.size()>48||row.faction.size()>48)return;
+        for(auto it=rows_.begin();it!=rows_.end();){
+            if(it->second.scope!=row.scope||!it->second.fresh.current(now)||
+               (it->second.peer.connection==row.peer.connection&&it->first!=row.handle.id))
+                it=rows_.erase(it);
+            else ++it;
+        }
+        if(!rows_.count(row.handle.id)&&rows_.size()>=3)return;
+        row.fresh.observe(now);rows_[row.handle.id]=std::move(row);
+    }
+    template<class Verify>
+    std::vector<Nearby> nearby(std::uintptr_t scope,const Transform& origin,float radius,
+        Verify verify,Fresh::Clock::time_point now=Fresh::Clock::now())const{
+        std::vector<Nearby> result;
+        if(!scope||!valid_transform(origin)||!std::isfinite(radius)||radius<=0.f||radius>30.f)return result;
+        for(const auto& item:rows_){
+            const auto& row=item.second;
+            if(row.scope!=scope||!row.fresh.current(now)||!verify(row))continue;
+            const float dx=row.transform.x-origin.x,dy=row.transform.y-origin.y,dz=row.transform.z-origin.z;
+            const float d2=dx*dx+dy*dy+dz*dz;
+            if(d2<=radius*radius)result.push_back({row,std::sqrt(d2)});
+        }
+        std::sort(result.begin(),result.end(),[](const Nearby& a,const Nearby& b){
+            return a.distance==b.distance?a.presence.peer.connection<b.presence.peer.connection:a.distance<b.distance;
+        });
+        return result;
+    }
+};
+inline Recognition recognition;
 struct Entry {
     Peer peer;
     Handle handle;
