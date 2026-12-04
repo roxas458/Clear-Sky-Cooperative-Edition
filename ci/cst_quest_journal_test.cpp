@@ -1,9 +1,21 @@
 #include "../src/cst_story.hpp"
 #include "../src/cst_quest_progress.hpp"
 #include "../src/cst_quest_execution.hpp"
+#include "../src/cst_campaign_recovery.hpp"
 #include <cassert>
 #include <iostream>
 
+struct StoryDisk {
+    bool fault=false;
+    std::map<std::string,std::string> files;
+    bool load(const char* name,std::string& out){
+        const auto it=files.find(name);if(it==files.end())return false;
+        out=it->second;return true;
+    }
+    bool save(const char* name,const std::string& bytes){
+        if(fault)return false;files[name]=bytes;return true;
+    }
+};
 int main(){
     using namespace cst_story;
     Store store;
@@ -120,5 +132,34 @@ int main(){
     view.members[2].journal.flags_complete=false;
     view.members[2].journal.flags.clear();
     assert(!cst_quest::campaign(view).available);
-    std::cout<<"PASS journal serialization, native flags, campaign readiness and host replacement\n";
+    // Persist only comparable host observations with a checkpoint fingerprint.
+    StoryDisk disk;
+    cst_catalog::Record catalog;catalog.campaign="marsh";catalog.owner="Host";
+    cst_campaign_recovery::Archive<StoryDisk> archive;
+    Member observed{host,false,now};
+    assert(archive.status(disk,catalog,1,128,123,&observed,"marsh",now)=="CAMPAIGNRECOVERY 1 EMPTY");
+    assert(archive.capture(disk,catalog,1,128,123,observed,"marsh",now+std::chrono::seconds(4))=="ERR story_archive_wait");
+    assert(archive.capture(disk,catalog,1,128,123,observed,"marsh",now)=="OK STORYARCHIVE saved");
+    const auto bytes=disk.files.at("story_archive.cst");
+    cst_campaign_recovery::Archive<StoryDisk> recovered;
+    assert(recovered.status(disk,catalog,1,128,123,nullptr,"marsh",now)=="CAMPAIGNRECOVERY 1 WAITING 1 marsh");
+    assert(recovered.status(disk,catalog,1,128,123,&observed,"marsh",now)=="CAMPAIGNRECOVERY 1 ALIGNED 1 marsh");
+    observed.journal.flags.erase("base_open");
+    assert(recovered.status(disk,catalog,1,128,123,&observed,"marsh",now)=="CAMPAIGNRECOVERY 1 DIFFERENT 1 marsh");
+    assert(recovered.capture(disk,catalog,1,128,123,observed,"marsh",now)=="OK STORYARCHIVE unchanged");
+    assert(disk.files.at("story_archive.cst")==bytes);
+    assert(recovered.capture(disk,catalog,1,128,456,observed,"marsh",now)=="ERR story_archive_conflict");
+    assert(recovered.status(disk,catalog,1,128,456,&observed,"marsh",now)=="CAMPAIGNRECOVERY 1 STALE 1 marsh");
+    observed.journal.map="cordon";
+    assert(recovered.status(disk,catalog,1,128,123,&observed,"cordon",now)=="CAMPAIGNRECOVERY 1 OTHER_MAP 1 marsh");
+    observed.journal.flags_complete=false;
+    assert(recovered.capture(disk,catalog,2,128,456,observed,"cordon",now)=="ERR story_archive_wait");
+    observed.journal.flags_complete=true;
+    assert(recovered.capture(disk,catalog,2,128,456,observed,"cordon",now)=="OK STORYARCHIVE saved");
+    assert(recovered.capture(disk,catalog,1,128,123,observed,"cordon",now)=="ERR story_archive_conflict");
+    disk.files["story_archive.cst"]="broken";
+    bool rejected=false;
+    try{recovered.status(disk,catalog,2,128,456,&observed,"cordon",now);}catch(...){rejected=true;}
+    assert(rejected);
+    std::cout<<"PASS journal serialization, campaign readiness and checkpoint-associated recovery\n";
 }
