@@ -17,7 +17,8 @@ inline bool ipv4(const std::string& value){
 // The native campaign entry owns the synchronization policy. Never
 // depend on a UI checkbox or a user-supplied console flag.
 inline std::string native_sync_options(Mode mode){
-    if(mode==Mode::Join)return " --native-npc --zone-reconcile --entity-replication";
+    if(mode==Mode::Join)return " --native-npc --zone-reconcile --entity-replication --interactions --doors";
+    if(mode==Mode::Create||mode==Mode::Resume)return " --interactions";
     return {};
 }
 struct Plan {
