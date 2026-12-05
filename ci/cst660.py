@@ -3099,6 +3099,11 @@ edit(follow,'''    if (!enabled() || m_path_type != MovementManager::ePathTypeLe
 # Never move an object directly or bypass restrictions/collision handling.
 move_header=root/"movement_manager.h"
 move_source=root/"movement_manager.cpp"
+# Build 83: the follow implementation is included at the end of this TU.
+# The precise-goal helper is used earlier in update_path, so declare it
+# through the same guarded header before any function definitions.
+edit(move_source,'#include "movement_manager.h"',
+    '#include "movement_manager.h"\n#include "cst_ai_authority.hpp"')
 edit(move_header,'    bool cst_follow(u32 vertex);',
     '    bool cst_follow(u32 vertex,const Fvector* exact=nullptr);')
 edit(move_header,'    u64 m_cst_epoch=0;',

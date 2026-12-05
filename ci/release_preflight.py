@@ -178,6 +178,7 @@ if "--generated" in sys.argv:
     movement_source=(root / "upstream/src/xrGame/movement_manager.cpp").read_text(encoding="utf-8")
     assert "if(m_cst_exact&&cst_follow_active())" in movement_source
     assert "detail().set_dest_position(m_cst_goal)" in movement_source
+    assert movement_source.index('#include "cst_ai_authority.hpp"') < movement_source.index("cst_ai_authority::precise_goal_changed("), "AI authority header must precede its first use"
     assert "[CST NPC position]" in movement_hook
     assert runtime_hook.index("if(stop) stop();") < runtime_hook.index("FreeLibrary(module)")
     assert "CstAction::ConfirmDeactivate" in page and "cst_runtime_deactivate()" in page
