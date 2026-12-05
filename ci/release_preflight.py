@@ -111,7 +111,9 @@ if "--generated" in sys.argv:
     assert 'op=="NATIVEGIVESELECT"' in server and "native_give_item_changed" in server
     give_ui=(root / "upstream/src/xrGame/ui/cst_give_ui.inc").read_text(encoding="utf-8")
     give_inventory=(root / "upstream/src/xrGame/ui/UIActorMenuInventory.cpp").read_text(encoding="utf-8")
-    assert "CstGiveOffer(item); return;" in give_inventory and "CstGiveAdd(item,b_show);" in give_inventory
+    assert "CstGiveOffer(item,tag-cst_give_offer_tag); return;" in give_inventory and "CstGiveAdd(item,b_show);" in give_inventory
+    assert "choice.selection==displayed[index]" in give_ui and "nearby.front()" not in give_ui
+    assert "NATIVEGIVESELECT2" in server and "world.delivery.work(" in server
     assert "No item moved." in give_ui and "Item transfer not yet enabled." in give_ui
     give_bridge=(root / "src/bridge.cpp").read_text(encoding="utf-8")
     assert "give_gen!=inv_generation" in give_bridge and "cst_give_client::command(command)" in give_bridge

@@ -1,5 +1,6 @@
 #pragma once
 #include "cst_actor_registry.hpp"
+#include "cst_give_delivery.hpp"
 // Read-only native item-transfer preflight. The observation is NOT escrow,
 // ownership or permission to create/remove a game item. Native serialization,
 // both clients' acknowledgements and durable recovery must precede mutation.
@@ -32,7 +33,7 @@ inline std::string preview(const cst_actor_registry::Registry& registry,
 // Negotiation only: approval is not delivery, escrow, or a mutation permit.
 // A sender has one bounded request per live binding. Retain its nonce
 // watermark even after cancellation/expiry, until the binding is retired.
-enum class Phase { Pending, Approved, Declined, Cancelled, Expired, Invalidated };
+enum class Phase { Pending, Approved, Declined, Cancelled, Expired, Invalidated, Queued, Delivered };
 inline const char* phase_name(Phase p){
     switch(p){
     case Phase::Pending:return "pending";
@@ -40,6 +41,8 @@ inline const char* phase_name(Phase p){
     case Phase::Declined:return "declined";
     case Phase::Cancelled:return "cancelled";
     case Phase::Expired:return "expired";
+    case Phase::Queued:return "queued";
+    case Phase::Delivered:return "delivered";
     default:return "invalidated";
     }
 }
@@ -51,6 +54,8 @@ struct Request {
     cst_native_inventory::Item observation;
     Phase phase=Phase::Pending;
     Clock::time_point deadline{};
+    cst_delivery::Item payload;
+    unsigned transaction=0;
 };
 class Book {
     std::map<unsigned,Request> rows_;
@@ -61,7 +66,7 @@ class Book {
     }
     static bool same_request(const Request& a,const Request& b){
         return a.from==b.from&&a.to==b.to&&a.item==b.item&&a.from_binding==b.from_binding&&
-            a.to_binding==b.to_binding&&a.revision==b.revision&&a.nonce==b.nonce;
+            a.to_binding==b.to_binding&&a.revision==b.revision&&a.nonce==b.nonce&&a.payload==b.payload;
     }
     static void write(std::ostream& out,const Request& r){
         out<<r.from<<' '<<r.from_binding<<' '<<r.to<<' '<<r.to_binding<<' '
@@ -134,6 +139,34 @@ public:
             r.phase=Phase::Cancelled;
         }else return "ERR native_give_action";
         return response(r);
+    }
+    template<class Journal,class Nearby,class Slot,class Ready>
+    std::string decide_native(const cst_actor_registry::Registry& registry,unsigned caller,unsigned from,
+        uint64_t binding,uint64_t nonce,const std::string& action,Nearby nearby,Clock::time_point now,
+        Journal& journal,Slot slot,Ready ready){
+        const auto result=decide(registry,caller,from,binding,nonce,action,nearby,now);
+        auto it=rows_.find(from);
+        if(it==rows_.end())return result;
+        auto& r=it->second;
+        if(r.from_binding!=binding||r.nonce!=nonce||!r.payload.valid())return result;
+        if(r.transaction){
+            if((action=="accept"&&caller==r.to&&bound(registry,caller,r.to_binding,now))||
+               result.rfind("NATIVEGIVESTATE 1 ",0)==0){
+                if(journal.delivered(r.transaction))r.phase=Phase::Delivered;
+                return response(r);
+            }
+            return result;
+        }
+        if(action!="accept"||r.phase!=Phase::Approved||result.rfind("NATIVEGIVESTATE 1 ",0)!=0)return result;
+        if(!ready(from,r.from_binding)||!ready(r.to,r.to_binding))return "ERR native_give_clients_not_ready";
+        const auto started=journal.begin(slot(from),slot(r.to),r.item,r.payload);
+        if(started!="OK")return started;
+        r.phase=Phase::Queued;r.transaction=journal.count();
+        return response(r);
+    }
+    template<class Journal> void receipts(const Journal& journal){
+        for(auto& row:rows_)if(row.second.phase==Phase::Queued&&journal.delivered(row.second.transaction))
+            row.second.phase=Phase::Delivered;
     }
     template<class Nearby> std::string inbox(const cst_actor_registry::Registry& registry,
         unsigned caller,Nearby nearby,Clock::time_point now){

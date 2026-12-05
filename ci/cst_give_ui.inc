@@ -2,7 +2,7 @@
 // CST 0.77.0: the native inventory can negotiate an offer, never mutate an
 // item or report successful delivery. Both peers must explicitly consent.
 namespace {
-constexpr u32 cst_give_offer_tag=0x43535401u,cst_give_inbox_tag=0x43535402u;
+constexpr u32 cst_give_offer_tag=0x43535410u,cst_give_inbox_tag=0x43535402u;
 bool cst_give_submit_ui(const std::string& command,uint64_t& serial){
 #ifdef _WIN32
     auto module=GetModuleHandleW(L"cst_bridge.dll");
@@ -23,13 +23,18 @@ int cst_give_read_ui(uint64_t serial,char* output,unsigned capacity,unsigned& se
     return -1;
 #endif
 }
-bool cst_give_select_item(CInventoryItem* item,cst_give_client::Selection& selected,std::string& name){
-    selected={};name.clear();
+// Copy identities and item observations while the menu is open. The order of
+// nearby players may change before a click, even within the same frame.
+struct CstGiveChoice {
+    cst_give_client::Selection selection;
+    std::string name;
+};
+std::vector<CstGiveChoice> cst_give_choices(CInventoryItem* item){
     auto* actor=Actor();
     if(!g_pGameLevel||!actor||!actor->g_Alive()||!Level().Server||!Level().game_configured||
        !IsGameTypeSingle()||!item||item->IsQuestItem()||
        item->object().H_Parent()!=actor||item->object().getDestroy()||
-       actor->inventory().ActiveItem()==item||actor->inventory().ItemFromSlot(OUTFIT_SLOT)==item)return false;
+       actor->inventory().ActiveItem()==item||actor->inventory().ItemFromSlot(OUTFIT_SLOT)==item)return {};
     const auto& pos=actor->Position();
     const auto nearby=cst_native_player::recognition.nearby(
         reinterpret_cast<std::uintptr_t>(&Level()),{pos.x,pos.y,pos.z,0.f},3.f,
@@ -40,34 +45,43 @@ bool cst_give_select_item(CInventoryItem* item,cst_give_client::Selection& selec
                 object!=actor&&!object->getDestroy()&&object->getVisible()&&
                 !Level().Server->ID_to_entity(id)&&Level().Server->CstOwnsPeerId(id,peer.handle.ticket);
         });
-    if(nearby.empty())return false;
-    const auto& peer=nearby.front().presence;
     const auto section=item->object().cNameSect();const auto map=Level().name();
     const auto condition=item->GetCondition();
-    if(!section.c_str()||!map.c_str()||!std::isfinite(condition)||condition<0.f||condition>1.f)return false;
-    selected={peer.peer.connection,actor->ID(),item->object().ID(),peer.peer.binding,map.c_str(),
-        {section.c_str(),cst_equipment::quantize(condition),item->CurrPlace(),item->CurrSlot()}};
-    name=peer.name;return selected.valid();
+    if(!section.c_str()||!map.c_str()||!std::isfinite(condition)||condition<0.f||condition>1.f)return {};
+    std::vector<CstGiveChoice> choices;
+    for(const auto& match:nearby){
+        const auto& peer=match.presence;
+        cst_give_client::Selection selected{peer.peer.connection,actor->ID(),item->object().ID(),peer.peer.binding,map.c_str(),
+            {section.c_str(),cst_equipment::quantize(condition),item->CurrPlace(),item->CurrSlot()}};
+        if(selected.valid())choices.push_back({std::move(selected),peer.name});
+    }
+    return choices;
 }
 }
 void CUIActorMenu::CstGiveAdd(PIItem item,bool& show){
-    m_cst_give_selection={};
-    std::string name;
-    if(!m_cst_give_serial&&cst_give_select_item(item,m_cst_give_selection,name)){
-        const std::string label="CST: Offer to "+name;
-        m_UIPropertiesBox->AddItem(label.c_str(),nullptr,cst_give_offer_tag);
+    m_cst_give_choices.clear();
+    if(m_cst_give_serial)return;
+    for(const auto& choice:cst_give_choices(item)){
+        const auto tag=cst_give_offer_tag+static_cast<u32>(m_cst_give_choices.size());
+        const std::string label="CST: Offer to "+choice.name+" (#"+std::to_string(choice.selection.target)+")";
+        m_UIPropertiesBox->AddItem(label.c_str(),nullptr,tag);
+        m_cst_give_choices.push_back(choice.selection);
+    }
+    if(!m_cst_give_choices.empty()){
         m_UIPropertiesBox->AddItem("CST: Item offers (F8)",nullptr,cst_give_inbox_tag);
         show=true;
     }
 }
-void CUIActorMenu::CstGiveOffer(PIItem item){
-    cst_give_client::Selection current;std::string name;
-    if(m_currMenuMode!=mmInventory||m_cst_give_serial||
-       !cst_give_select_item(item,current,name)||!(current==m_cst_give_selection)||
-       !cst_give_submit_ui(cst_give_client::select(current),m_cst_give_serial)){
-        CallMessageBoxOK("CST: offer unavailable. Reopen item menu.");
+void CUIActorMenu::CstGiveOffer(PIItem item,unsigned index){
+    const auto displayed=std::move(m_cst_give_choices);
+    m_cst_give_choices.clear();
+    if(m_currMenuMode==mmInventory&&!m_cst_give_serial&&index<displayed.size()){
+        for(const auto& choice:cst_give_choices(item)){
+            if(choice.selection==displayed[index]&&
+               cst_give_submit_ui(cst_give_client::select(choice.selection),m_cst_give_serial))return;
+        }
     }
-    m_cst_give_selection={};
+    CallMessageBoxOK("CST: offer unavailable. Reopen item menu.");
 }
 bool CUIActorMenu::CstGiveInbox(){
     if(m_currMenuMode!=mmInventory||m_cst_give_serial||m_cst_give_decision.from)return false;
@@ -118,5 +132,5 @@ bool CUIActorMenu::CstGiveDecision(bool yes){
     return true;
 }
 void CUIActorMenu::CstGiveReset(){
-    m_cst_give_selection={};m_cst_give_decision={};m_cst_give_serial=0;m_cst_give_incoming=false;
+    m_cst_give_choices.clear();m_cst_give_decision={};m_cst_give_serial=0;m_cst_give_incoming=false;
 }

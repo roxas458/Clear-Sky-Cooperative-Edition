@@ -1,5 +1,5 @@
 #pragma once
-#include "cst_native_inventory.hpp"
+#include "cst_give_delivery.hpp"
 #include <vector>
 #include <set>
 namespace cst_give_client {
@@ -10,21 +10,26 @@ struct Selection {
     uint64_t binding=0;
     std::string map;
     cst_native_inventory::Item observation;
+    cst_delivery::Item payload;
+    uint64_t incarnation=0;
     bool valid()const{
         return target&&binding&&binding<=max_identity&&native<65535&&item<65535&&item!=native&&
             cst_native_inventory::token(map)&&cst_native_inventory::valid(observation);
     }
     bool operator==(const Selection& o)const{
         return target==o.target&&binding==o.binding&&native==o.native&&item==o.item&&
-            map==o.map&&observation==o.observation;
+            map==o.map&&observation==o.observation&&payload==o.payload&&incarnation==o.incarnation;
     }
 };
 inline std::string select(const Selection& s){
     if(!s.valid())return {};
     std::ostringstream out;
-    out<<"NATIVEGIVESELECT "<<s.target<<' '<<s.binding<<' '<<s.native<<' '<<s.map<<' '
+    const bool native=s.incarnation||!s.payload.section.empty()||!s.payload.name.empty()||s.payload.bits;
+    if(native&&(!s.payload.valid()||unsigned(s.payload.condition()*1000.f+.5f)!=s.observation.condition||!s.incarnation||s.incarnation>max_identity||s.payload.section!=s.observation.section))return {};
+    out<<(native?"NATIVEGIVESELECT2 ":"NATIVEGIVESELECT ")<<s.target<<' '<<s.binding<<' '<<s.native<<' '<<s.map<<' '
         <<s.item<<' '<<s.observation.section<<' '<<s.observation.condition<<' '
         <<s.observation.place<<' '<<s.observation.slot;
+    if(native)out<<' '<<s.incarnation<<' '<<s.payload.name<<' '<<s.payload.bits;
     return out.str();
 }
 inline bool read_selection(std::istream& in,Selection& s){
@@ -33,6 +38,12 @@ inline bool read_selection(std::istream& in,Selection& s){
         number(in,s.native,65534)&&(in>>s.map)&&number(in,s.item,65534)&&
         (in>>s.observation.section)&&number(in,s.observation.condition,1000)&&
         number(in,s.observation.place,65535)&&number(in,s.observation.slot,65535)&&s.valid();
+}
+inline bool read_native_selection(std::istream& in,Selection& s){
+    if(!read_selection(in,s)||!cst_native_inventory::number(in,s.incarnation,max_identity)||!s.incarnation||
+       !(in>>s.payload.name)||!cst_native_inventory::number(in,s.payload.bits,0x3f800000u))return false;
+    s.payload.section=s.observation.section;
+    return s.payload.valid()&&unsigned(s.payload.condition()*1000.f+.5f)==s.observation.condition;
 }
 struct Row {
     unsigned from=0,to=0,item=65535,condition=0;
@@ -48,7 +59,7 @@ inline bool read_row(std::istream& in,Row& r){
         r.from&&r.to&&r.from!=r.to&&r.from_binding&&r.to_binding&&r.nonce&&r.revision&&
         cst_native_inventory::token(r.section)&&
         (r.phase=="pending"||r.phase=="approved"||r.phase=="declined"||
-         r.phase=="cancelled"||r.phase=="expired"||r.phase=="invalidated");
+         r.phase=="cancelled"||r.phase=="expired"||r.phase=="invalidated"||r.phase=="queued"||r.phase=="delivered");
 }
 inline bool state(const std::string& value,Row& row){
     std::istringstream in(value);std::string op;unsigned version=0;
@@ -80,6 +91,7 @@ inline bool command(const std::string& s){
     if(s.empty()||s.size()>512||s.find_first_of("\r\n")!=std::string::npos||s.find('\0')!=std::string::npos)return false;
     std::istringstream in(s);std::string op,action;in>>op;
     if(op=="NATIVEGIVEINBOX")return end(in);
+    if(op=="NATIVEGIVESELECT2"){Selection selection;return read_native_selection(in,selection)&&end(in);}
     if(op=="NATIVEGIVESELECT"){Selection selection;return read_selection(in,selection)&&end(in);}
     if(op=="NATIVEGIVEDECIDE"){
         Row r;using cst_native_inventory::number;

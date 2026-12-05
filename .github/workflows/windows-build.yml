@@ -562,6 +562,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/native_transition_test.py build/Debug/cst_launcher.exe build/Debug/cst_transition_fixture.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_give_delivery_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/actor_lifecycle_wire_test.py build/Debug/cst_server.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/shared_alife_wire_test.py build/Debug/cst_server.exe

@@ -3568,13 +3568,19 @@ ui_action=root/"ui/UIActorMenu_action.cpp"
 edit(ui_header,"#include \"xrUICore/Hint/UIHint.h\"",
     "#include \"xrUICore/Hint/UIHint.h\"\n#include \"cst_give_client.hpp\"")
 edit(ui_header,"    void ActivatePropertiesBox();",
-    "    cst_give_client::Selection m_cst_give_selection;\n    cst_give_client::Row m_cst_give_decision;\n    uint64_t m_cst_give_serial=0;\n    bool m_cst_give_incoming=false;\n    void CstGiveAdd(PIItem item,bool& show);\n    void CstGiveOffer(PIItem item);\n    bool CstGiveInbox();\n    void CstGivePoll();\n    bool CstGiveDecision(bool yes);\n    void CstGiveReset();\n    void ActivatePropertiesBox();")
+    "    std::vector<cst_give_client::Selection> m_cst_give_choices;\n    cst_give_client::Row m_cst_give_decision;\n    uint64_t m_cst_give_serial=0;\n    bool m_cst_give_incoming=false;\n    void CstGiveAdd(PIItem item,bool& show);\n    void CstGiveOffer(PIItem item,unsigned index);\n    bool CstGiveInbox();\n    void CstGivePoll();\n    bool CstGiveDecision(bool yes);\n    void CstGiveReset();\n    void ActivatePropertiesBox();")
 edit(ui_inventory,"#include \"script_game_object_impl.h\"",
     "#include \"script_game_object_impl.h\"\n#include \"Actor.h\"\n#include \"xrServer.h\"\n#include \"cst_native_player_lifetime.hpp\"\n#include \"cst_player_equipment.hpp\"\n#ifdef _WIN32\n#include <windows.h>\n#endif\n#include \"cst_give_ui.inc\"")
 edit(ui_inventory,"        if (m_currMenuMode == mmInventory)\n            PropertiesBoxForDrop(cell_item, item, b_show);",
     "        if (m_currMenuMode == mmInventory)\n        {\n            PropertiesBoxForDrop(cell_item, item, b_show);\n            CstGiveAdd(item,b_show);\n        }")
 edit(ui_inventory,"    case INVENTORY_DONATE_ACTION: DonateCurrentItem(cell_item); break;",
-    "    case cst_give_offer_tag: CstGiveOffer(item); return;\n    case cst_give_inbox_tag: CstGiveInbox(); return;\n    case INVENTORY_DONATE_ACTION: DonateCurrentItem(cell_item); break;")
+    "    case cst_give_inbox_tag: CstGiveInbox(); return;\n    case INVENTORY_DONATE_ACTION: DonateCurrentItem(cell_item); break;")
+edit(ui_inventory,"    switch (m_UIPropertiesBox->GetClickedItem()->GetTAG())",
+    """    const auto tag=m_UIPropertiesBox->GetClickedItem()->GetTAG();
+    if(tag>=cst_give_offer_tag&&tag-cst_give_offer_tag<m_cst_give_choices.size()){
+        CstGiveOffer(item,tag-cst_give_offer_tag); return;
+    }
+    switch (tag)""")
 edit(ui_cpp,"void CUIActorMenu::SetMenuMode(EMenuMode mode)\n{",
     "void CUIActorMenu::SetMenuMode(EMenuMode mode)\n{\n    if(mode!=mmInventory||m_currMenuMode!=mmInventory)CstGiveReset();")
 edit(ui_cpp,"    if (m_hint_wnd)\n        m_hint_wnd->Update();",
@@ -3585,4 +3591,85 @@ edit(ui_action,"void CUIActorMenu::OnMesBoxYes(CUIWindow*, void*)\n{",
     "void CUIActorMenu::OnMesBoxYes(CUIWindow*, void*)\n{\n    if(CstGiveDecision(true))return;")
 edit(ui_action,"void CUIActorMenu::OnMesBoxNo(CUIWindow*, void*)\n{",
     "void CUIActorMenu::OnMesBoxNo(CUIWindow*, void*)\n{\n    if(CstGiveDecision(false))return;")
+# 0.77.0 native supply delivery. Keep legacy negotiation read-only.
+for folder in (Path("src"),Path("engine"),root):
+    copyfile("ci/cst_give_delivery.hpp",folder/"cst_give_delivery.hpp")
+server=Path("src/server.cpp")
+edit(server,'#include "cst_native_transfer.hpp"','#include "cst_native_transfer.hpp"\n#include <random>')
+edit(server,"    cst_native_transfer::Book native_give;",'''    cst_native_transfer::Book native_give;
+    cst_delivery::Journal<cst_persist::Disk> delivery;
+    struct DeliveryPeer {uint64_t binding; cst_actor_registry::Clock::time_point at; bool caught_up; unsigned issued;};
+    std::map<unsigned,DeliveryPeer> delivery_peers;''')
+edit(server,"                world.world_archive.attach(world.disk,campaign_id,designated_host);",
+    '''                world.world_archive.attach(world.disk,campaign_id,designated_host);
+                std::random_device random;
+                const auto seed=((uint64_t(random())<<32)|random())&cst_delivery::max_scope;
+                world.delivery.attach(world.disk,campaign_id,seed?seed:1);''')
+edit(server,"world.actor_registry.remove(id); world.campaign.leave(id);",
+    "world.actor_registry.remove(id); world.delivery_peers.erase(id); world.campaign.leave(id);")
+edit(server,'    if(op=="NATIVEGIVECHECK"||',Path("ci/cst_give_service.inc").read_text(encoding="utf-8")+
+    '    if(op=="NATIVEGIVESELECT2"||op=="NATIVEGIVECHECK"||')
+edit(server,"        using cst_native_inventory::number;\n        if(op==\"NATIVEGIVEINBOX\"){",
+    '''        using cst_native_inventory::number;
+        const auto ready=[&](unsigned pid,uint64_t binding){
+            auto it=world.delivery_peers.find(pid);
+            return it!=world.delivery_peers.end()&&it->second.binding==binding&&it->second.caught_up&&
+                now>=it->second.at&&now-it->second.at<=std::chrono::seconds(4);
+        };
+        world.native_give.receipts(world.delivery);
+        if(op=="NATIVEGIVEINBOX"){''')
+edit(server,"return world.native_give.decide(world.actor_registry,id,from,binding,nonce,action,nearby,now);",
+    '''return world.native_give.decide_native(world.actor_registry,id,from,binding,nonce,action,nearby,now,
+                world.delivery,[&](unsigned who){return world.campaign.player(who);},ready);''')
+edit(server,'        if(op=="NATIVEGIVESELECT"){','        if(op=="NATIVEGIVESELECT"||op=="NATIVEGIVESELECT2"){')
+edit(server,"if(!cst_give_client::read_selection(in,selection)||",
+    'if(!(op=="NATIVEGIVESELECT2"?cst_give_client::read_native_selection(in,selection):cst_give_client::read_selection(in,selection))||')
+edit(server,'''            return world.native_give.request(world.actor_registry,
+                {id,selection.target,selection.item,actor->binding,selection.binding,source->revision,nonce},nearby,now);''',
+    '''            cst_native_transfer::Request request{id,selection.target,selection.item,actor->binding,selection.binding,source->revision,nonce};
+            if(op=="NATIVEGIVESELECT2"){
+                if(!world.delivery.ready())return "ERR native_give_persistence";
+                if(actor->incarnation!=selection.incarnation||!ready(id,actor->binding)||
+                   !ready(selection.target,selection.binding))return "ERR native_give_clients_not_ready";
+                if(selection.observation.place!=3)return "ERR native_give_equipped"; // eItemPlaceRuck
+                request.payload=selection.payload;
+            }
+            return world.native_give.request(world.actor_registry,request,nearby,now);''')
+edit(bridge,'if(command.rfind("NATIVEGIVESELECT ",0)==0)command+=',
+    'if(command.rfind("NATIVEGIVESELECT ",0)==0||command.rfind("NATIVEGIVESELECT2 ",0)==0)command+=')
+edit(bridge,"std::string inv_pending,inv_result,inv_scan,native_inv_scan;",
+    "std::string delivery_request,delivery_reply;\nstd::string inv_pending,inv_result,inv_scan,native_inv_scan;")
+edit(bridge,"inv_pending.clear();inv_scan.clear();native_inv_scan.clear();",
+    "delivery_request.clear();delivery_reply.clear();inv_pending.clear();inv_scan.clear();native_inv_scan.clear();")
+edit(bridge,"            if(!ground_scan.empty()&&self==host){",'''            {
+                std::string work;
+                {std::lock_guard<std::mutex> l(data);if(inv_generation==inventory_generation)work.swap(delivery_request);}
+                if(!work.empty()){
+                    std::string response;
+                    if(!exchange(s.fd,work,response)){report("ERROR native delivery exchange");return;}
+                    std::lock_guard<std::mutex> l(data);
+                    if(inv_generation==inventory_generation&&!hide_pending&&response.size()<=512)
+                        delivery_reply=std::move(response);
+                }
+            }
+            if(!ground_scan.empty()&&self==host){''')
+edit("src/bridge.h","CST_API int cst_give_submit(",
+    "CST_API int cst_give_work(const char* request,char* output,unsigned capacity);\nCST_API int cst_give_submit(")
+with bridge.open("a",encoding="utf-8") as f:
+    f.write('''
+int cst_give_work(const char* request,char* output,unsigned capacity){
+    try{
+        if(!request||!output||!capacity)return -1;
+        const std::string q(request);
+        if(q.size()>200||(q.rfind("NATIVEGIVEWORK ",0)!=0&&q.rfind("NATIVEGIVERECEIPT ",0)!=0)||
+           q.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_- ")!=std::string::npos)return -1;
+        std::lock_guard<std::mutex> l(data);
+        if(stop||!current_self||!current_host||hide_pending)return -1;
+        delivery_request=q;
+        const int n=copy_world(delivery_reply,output,capacity);
+        delivery_reply.clear();
+        return n;
+    }catch(...){return -1;}
+}
+''')
 print("CST 0.77.0 NPC & World Stabilization + native item offer UI candidate applied")
