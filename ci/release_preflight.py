@@ -113,7 +113,8 @@ if "--generated" in sys.argv:
     give_inventory=(root / "upstream/src/xrGame/ui/UIActorMenuInventory.cpp").read_text(encoding="utf-8")
     assert "CstGiveOffer(item); return;" in give_inventory and "CstGiveAdd(item,b_show);" in give_inventory
     assert "No item moved." in give_ui and "Item transfer not yet enabled." in give_ui
-    assert "give_gen!=inv_generation" in bridge and "cst_give_client::command(command)" in bridge
+    give_bridge=(root / "src/bridge.cpp").read_text(encoding="utf-8")
+    assert "give_gen!=inv_generation" in give_bridge and "cst_give_client::command(command)" in give_bridge
     assert 'access_verb=="PRECOMMIT"' in server, "Missing pre-session commit handler"
     assert 'access_verb=="PRETICKET"' in server and "cst_pre_room.admission(name,handoff)" in server, "Missing handoff admission"
     assert 'std::string(argv[1])!="127.0.0.1"||!slots' in server, "Missing loopback boundary"

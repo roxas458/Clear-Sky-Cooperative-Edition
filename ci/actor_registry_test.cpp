@@ -157,8 +157,8 @@ int main(){
     assert(!cst_give_client::command("NATIVEGIVEDECIDE 1 1 1 deliver"));
     assert(cst_give_client::command("NATIVEGIVEINBOX"));
     cst_native_transfer::Book book;
-    bool near=true;
-    auto close=[&](unsigned,unsigned){return near;};
+    bool is_nearby=true;
+    auto close=[&](unsigned,unsigned){return is_nearby;};
     cst_native_transfer::Request req{1,2,3,sb,tb,rev,1};
     const auto pending=book.request(give,req,close,t);
     assert(pending.find(" pending bandage 900")!=std::string::npos);
@@ -185,9 +185,9 @@ int main(){
     assert(book.decide(give,2,1,sb,1,"accept",close,t)=="ERR native_give_not_pending");
     assert(book.request(give,next_req,close,t).find(" pending ")!=std::string::npos);
     assert(book.request(give,req,close,t)=="ERR native_give_nonce_stale");
-    near=false;
+    is_nearby=false;
     assert(book.decide(give,2,1,sb,2,"status",close,t).find(" invalidated ")!=std::string::npos);
-    near=true;
+    is_nearby=true;
     assert(book.decide(give,2,1,sb,2,"accept",close,t)=="ERR native_give_not_pending");
     auto third=next_req;third.nonce=3;
     assert(book.request(give,third,close,t).find(" pending ")!=std::string::npos);
