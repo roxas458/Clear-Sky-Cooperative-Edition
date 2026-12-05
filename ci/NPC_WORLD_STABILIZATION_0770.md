@@ -57,3 +57,18 @@ migration, new wire protocol, or changes to the pinned OpenXRay revision.
   across server restarts because no item mutation occurs.
 - Approval is not a transfer receipt. Native item serialization, durable
   commit/recovery and the in-game inventory UI remain unimplemented.
+
+## Native inventory offer UI (candidate)
+- Right-click an unequipped, owned, non-quest item in the ordinary inventory
+  near a verified native peer and choose `CST: Offer to <name>`.
+- F8 in the ordinary inventory requests the current offers, including when
+  the inventory is empty. The nearest verified peer is selected; the exact
+  selection is rechecked on click. An incoming offer can be approved or
+  declined, and an outgoing active offer can be cancelled.
+- The bridge sends one bounded request on its existing worker connection,
+  invalidates results on session reset, and never opens a second connection.
+  The server compares the selected item metadata against its fresh native
+  inventory observation before creating a request. No native item mutation,
+  item payload migration or durable delivery is implemented; the UI states
+  this explicitly. Equipped and quest items are excluded at the UI boundary.
+- Windows validation and two-client UI testing remain required.

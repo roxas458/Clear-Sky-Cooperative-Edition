@@ -1,5 +1,6 @@
 #include "../src/cst_actor_registry.hpp"
 #include "../src/cst_native_transfer.hpp"
+#include "../src/cst_give_client.hpp"
 #include <cassert>
 #include "../src/cst_character_archive.hpp"
 struct CharacterDisk {
@@ -145,6 +146,16 @@ int main(){
     assert(preview(give,1,2,sb,tb,rev,3,true,t+std::chrono::seconds(4))=="ERR native_give_identity");
     assert(give.inventory_view(1,1,t)==original_inventory); // no mutation
     // Negotiation cannot mutate the native inventories or create an item.
+    cst_give_client::Selection selection{2,0,3,tb,"marsh",{"bandage",900,1,0}};
+    const auto command=cst_give_client::select(selection);
+    assert(cst_give_client::command(command));
+    std::istringstream selection_wire(command.substr(command.find(' ')+1));
+    cst_give_client::Selection parsed_selection;
+    assert(cst_give_client::read_selection(selection_wire,parsed_selection)&&parsed_selection==selection);
+    assert(!cst_give_client::command(command+" 1"));
+    assert(!cst_give_client::command("NATIVEGIVEINBOX\nHIDE"));
+    assert(!cst_give_client::command("NATIVEGIVEDECIDE 1 1 1 deliver"));
+    assert(cst_give_client::command("NATIVEGIVEINBOX"));
     cst_native_transfer::Book book;
     bool near=true;
     auto close=[&](unsigned,unsigned){return near;};
@@ -157,6 +168,12 @@ int main(){
     auto next_req=req;next_req.nonce=2;
     assert(book.request(give,next_req,close,t)=="ERR native_give_busy");
     assert(book.inbox(give,2,close,t).find("NATIVEGIVEINBOX 1 1 | ")==0);
+    cst_give_client::Row parsed_row;std::vector<cst_give_client::Row> parsed_inbox;
+    assert(cst_give_client::state(pending,parsed_row)&&parsed_row.from==1&&parsed_row.to==2);
+    assert(cst_give_client::inbox(book.inbox(give,2,close,t),2,parsed_inbox)&&parsed_inbox.size()==1);
+    assert(cst_give_client::command(cst_give_client::decide(parsed_inbox.front(),"accept")));
+    assert(!cst_give_client::inbox(book.inbox(give,2,close,t),3,parsed_inbox));
+    assert(!cst_give_client::state(pending+" extra",parsed_row));
     assert(book.decide(give,1,1,sb,1,"accept",close,t)=="ERR native_give_recipient");
     assert(book.decide(give,3,1,sb,1,"status",close,t)=="ERR native_give_identity");
     auto approval=book.decide(give,2,1,sb,1,"accept",close,t);

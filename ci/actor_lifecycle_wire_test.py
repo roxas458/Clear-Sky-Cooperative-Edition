@@ -55,6 +55,12 @@ with tempfile.TemporaryDirectory() as root:
                 assert g(decision+"accept")=="ERR native_give_not_pending"
                 assert h(command)=="ERR native_give_distance"
                 pose(h,hid,1)
+                select=f"NATIVEGIVESELECT {gid} {first[2]} 0 marsh 3 bandage 900 1 0"
+                assert h(select+" 2").startswith("NATIVEGIVESTATE 1 ")
+                assert " pending bandage 900" in h(select+" 2")
+                assert h(select.replace("900","800")+" 3")=="ERR native_give_item_changed"
+                assert " cancelled " in h(f"NATIVEGIVEDECIDE {hid} {host[2]} 2 cancel")
+                assert h(f"NATIVEINVREAD {hid}")==observed
                 assert pose(g,gid,2)[2]==first[2]
                 dead=pose(g,gid,2,0);assert dead[-1]=="dead" and dead[2]!=first[2]
                 alive=pose(g,gid,2);assert alive[-1]=="loaded" and alive[2]!=dead[2]

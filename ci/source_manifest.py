@@ -37,6 +37,9 @@ required.extend([
     "upstream/src/xrGame/cst_npc_rest_animation.hpp",
     "tests/native_route_test.cpp", "ci-runtime/NPC_WORLD_STABILIZATION_0770.md",
     "src/cst_native_transfer.hpp", "upstream/src/xrGame/cst_peer_contacts.hpp",
+    "src/cst_give_client.hpp", "upstream/src/xrGame/cst_give_client.hpp",
+    "upstream/src/xrGame/ui/cst_give_ui.inc", "upstream/src/xrGame/ui/UIActorMenuInventory.cpp",
+    "upstream/src/xrGame/ui/UIActorMenu.cpp", "upstream/src/xrGame/ui/UIActorMenu_action.cpp",
     "upstream/src/xrGame/Level_Bullet_Manager.cpp", "upstream/src/xrGame/Level_Bullet_Manager.h",
 ])
 if len(required) != len(set(required)):
