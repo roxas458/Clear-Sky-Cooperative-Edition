@@ -266,7 +266,10 @@ bool CStalkerAnimationManager::cst_rest_play(){
                 m_global_callback?"local_global_callback":
                 m_global_modifier?"local_global_modifier":
                 !cst_rest_animation::stationary(std::abs(object().movement().speed()))?"moving":"definition_or_clip";
-            Msg("[CST NPC playback] native=%u clip=%s result=released reason=%s",unsigned(object().ID()),m_cst_rest_name.c_str(),reason);
+            Msg("[CST NPC playback] native=%u clip=%s result=released reason=%s lease_time_valid=%u generation_current=%u",
+                unsigned(object().ID()),m_cst_rest_name.c_str(),reason,
+                unsigned(cst_ai_authority::time_valid(m_cst_rest_until,now)),
+                unsigned(m_cst_rest_epoch==cst_ai_authority::current()));
         }
         global().reset();head().reset();torso().reset();legs().reset();
     }

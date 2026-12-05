@@ -178,6 +178,9 @@ struct Result {
     std::set<unsigned> stationary,health_confirmed,name_confirmed,profile_confirmed,rest_confirmed;
     std::map<unsigned,StatePlan> states;
     unsigned state_changed=0,activated=0,retired=0,rebound=0;
+    uint64_t revision_gap=0;
+    long long gap_age_ms=0;
+    bool gap_history_cleared=false;
     const StatePlan* plan(unsigned id)const{const auto it=states.find(id);return it==states.end()?nullptr:&it->second;}
     const StatePlan* current_plan(const Entity& local,const Entity& host)const{
         const auto* state=plan(host.id);
@@ -204,7 +207,14 @@ public:
         Clock::time_point now=Clock::now()){
         Result result;
         if(!h||!rev||!cst_adapter::token(scope)){clear();return result;}
-        if(h!=owner||scope!=map||now<sampled||now-sampled>std::chrono::seconds(3))clear();
+        if(owner==h&&scope==map&&rev>revision&&now>=sampled){
+            result.revision_gap=rev-revision;
+            result.gap_age_ms=std::chrono::duration_cast<std::chrono::milliseconds>(now-sampled).count();
+        }
+        if(h!=owner||scope!=map||now<sampled||now-sampled>std::chrono::seconds(3)){
+            result.gap_history_cleared=result.revision_gap>1;
+            clear();
+        }
         if(owner&&rev<=revision)return result;
         // The live bridge coalesces snapshots. Build 79's guest log shows
         // 90 gaps of two revisions and one gap of three; every gap dropped
@@ -214,7 +224,11 @@ public:
         // contiguous revisions. Observed absence, ambiguity or instance
         // reuse continues to retire authority immediately.
         if(owner&&rev-revision!=1){
-            if(rev-revision>3||now-sampled>std::chrono::milliseconds(1500)){
+            // Build 88: revision 200 -> 203 retired all fifteen bindings.
+            // Retain identity evidence within the existing session freshness
+            // window; fresh snapshots must still pass every identity guard.
+            if(rev-revision>3||now-sampled>std::chrono::milliseconds(cst_ai_authority::route_lease_ms)){
+                result.gap_history_cleared=true;
                 prior.clear();prior_visual.clear();
             }else{
                 const auto retain=[](auto& entries){

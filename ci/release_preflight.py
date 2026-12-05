@@ -380,7 +380,8 @@ if "--generated" in sys.argv:
                    "npc->cst_apply_health(", "const auto authority=plan->mode;"):
         assert guard < native_apply.index(effect), effect
     binding_header = (root / "upstream/src/xrGame/cst_npc_binding.hpp").read_text(encoding="utf-8")
-    assert "rev-revision>3||now-sampled>std::chrono::milliseconds(1500)" in binding_header
+    assert "rev-revision>3||now-sampled>std::chrono::milliseconds(cst_ai_authority::route_lease_ms)" in binding_header
+    assert "gap_history_cleared" in binding_header and "gap=%llu age_ms=%lld history_reset=%u" in movement_hook
     assert "!it->second.host_instance||!it->second.local_instance||!it->second.host_alive" in binding_header
     monster_native = (root / "upstream/src/xrGame/CustomMonster.cpp").read_text(encoding="utf-8")
     assert "cst_instance_=cst_ai_authority::next_instance();" in monster_native

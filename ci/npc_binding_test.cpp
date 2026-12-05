@@ -461,7 +461,17 @@ int main(){
     assert(frame(16).states.empty()&&frame(17).activated==1);
     assert(frame(21).states.empty()&&frame(22).activated==1);
     auto slow_gap=life.update(1,24,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(1600));
-    assert(slow_gap.states.empty()&&slow_gap.retired==1);
+    assert(slow_gap.plan(7)&&slow_gap.retired==0&&slow_gap.revision_gap==2);
+    assert(slow_gap.gap_age_ms==1600&&!slow_gap.gap_history_cleared);
+    // Reproduce a coalesced 200 -> 203 observation with a delayed frame.
+    life.clear();assert(frame(199).states.empty()&&frame(200).activated==1);
+    auto resumed=life.update(1,203,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(2400));
+    assert(resumed.plan(7)&&resumed.retired==0&&resumed.revision_gap==3);
+    auto expired=life.update(1,206,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(5001));
+    assert(expired.states.empty()&&expired.retired==1&&expired.gap_history_cleared);
+    life.clear();assert(frame(199).states.empty()&&frame(200).activated==1);
+    auto absent_gap=life.update(1,203,"marsh",{}, {al},now+std::chrono::milliseconds(2400));
+    assert(absent_gap.states.empty()&&absent_gap.retired==1);
     life.clear();ah.detail.instance=0;
     assert(frame(1).states.empty()&&frame(2).activated==1);
     assert(frame(4).states.empty());

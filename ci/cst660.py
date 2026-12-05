@@ -3199,7 +3199,11 @@ edit(follow,'''    if (m_cst_vertex == u32(-1))
         const auto deadline=now+cst_ai_authority::route_lease_ms;
         if(m_path_type==MovementManager::ePathTypeLevelPath&&m_cst_vertex==vertex&&m_cst_exact&&
            (m_cst_epoch==epoch||m_cst_epoch+1==epoch)&&cst_ai_authority::time_valid(m_cst_until,now)&&
-           exact->x==m_cst_goal.x&&exact->y==m_cst_goal.y&&exact->z==m_cst_goal.z){
+           !cst_ai_authority::precise_goal_changed(exact->x-m_cst_goal.x,
+               exact->y-m_cst_goal.y,exact->z-m_cst_goal.z)&&
+           ai().level_graph().inside(vertex,m_cst_goal)&&restrictions().accessible(m_cst_goal)){
+            // Sub-10cm jitter must not invalidate an in-flight native
+            // builder. Keep the last checked point until a real change.
             m_cst_epoch=epoch;m_cst_until=deadline;
             return true;
         }
@@ -3228,6 +3232,13 @@ edit(move_source,'''    if (!enabled() || wait_for_distributed_computation())
     // Local movement code can update the detail target between snapshots.
     // Reassert the precise host point only under a live, checked route.
     if(m_cst_exact&&cst_follow_active()){
+        const auto& at=object().Position();
+        if(object().ai_location().level_vertex_id()==m_cst_vertex&&
+           cst_ai_authority::position_aligned(at.x-m_cst_goal.x,at.y-m_cst_goal.y,at.z-m_cst_goal.z,true)){
+            // The stalker movement update already selects Stand for this
+            // reached host point. Do not construct a path to itself.
+            return;
+        }
         const auto& graph=ai().level_graph();
         if(graph.inside(m_cst_vertex,m_cst_goal)&&restrictions().accessible(m_cst_goal)){
             const auto& old=detail().dest_position();
@@ -3279,8 +3290,8 @@ edit(hook,'                const auto authority=plan->mode;',
                 if(cst_error>=.25f&&(!cst_last_position_log||
                     Device.dwTimeGlobal-cst_last_position_log>=1000)){
                     cst_last_position_log=Device.dwTimeGlobal;
-                    Msg("[CST NPC position] host=%u local=%u error=%.3f mode=%u",
-                        match.host_id,match.local_id,cst_error,unsigned(authority));
+                    Msg("[CST NPC position] host=%u local=%u error=%.3f mode=%u dx=%.3f dy=%.3f dz=%.3f",
+                        match.host_id,match.local_id,cst_error,unsigned(authority),cst_dx,cst_dy,cst_dz);
                 }''')
 # Animation Authority: the stock track-update condition only knows about
 # global/head/torso/legs/script pairs. CST owns an additional pair.
@@ -3485,8 +3496,9 @@ edit(stalker_move,"    m_current = m_target;\n    update(m_current);",
 edit(manager,"    bool cst_rest_grant(const std::string& name,unsigned phase);",
     "    bool cst_rest_grant(const std::string& name,unsigned phase);\n    bool cst_rest_continue(const std::string& next);")
 edit(hook,"rest_rejected=0, rest_waiting=0;","rest_rejected=0, rest_waiting=0, rest_continued=0;")
-edit(hook,'rest_rejected=%u rest_waiting=%u",','rest_rejected=%u rest_waiting=%u rest_continued=%u",')
-edit(hook,"rest_braked,rest_granted,rest_rejected,rest_waiting);","rest_braked,rest_granted,rest_rejected,rest_waiting,rest_continued);")
+edit(hook,'rest_rejected=%u rest_waiting=%u",','rest_rejected=%u rest_waiting=%u rest_continued=%u gap=%llu age_ms=%lld history_reset=%u",')
+edit(hook,"rest_braked,rest_granted,rest_rejected,rest_waiting);",
+    "rest_braked,rest_granted,rest_rejected,rest_waiting,rest_continued,static_cast<unsigned long long>(confirmed.revision_gap),confirmed.gap_age_ms,unsigned(confirmed.gap_history_cleared));")
 edit(hook,"                            }else ++rest_waiting;",
     '''                            }else{
                                 ++rest_waiting;

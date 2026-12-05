@@ -122,6 +122,13 @@ int main(){
     async.distributed=true;
     cst_ai_authority::revoke();
     CHECK(async.cst_follow(2,&moved)&&async.path.changes==1);
+    // Fresh sub-threshold jitter renews the checked in-flight goal
+    // without replacing it while the native builder owns the path.
+    cst_ai_authority::revoke();
+    const Fvector jitter{2.54f,0,0};
+    CHECK(async.cst_follow(2,&jitter)&&async.cst_exact_goal());
+    CHECK(async.cst_exact_goal()->x==moved.x&&async.path.changes==1);
+    CHECK(async.m_cst_pending_vertex==u32(-1));
     CHECK(!async.cst_follow(2,&target)&&!async.cst_exact_goal());
     cst_ai_authority::revoke(); // no fresh authority when the worker completes
     async.cst_expire_follow();
