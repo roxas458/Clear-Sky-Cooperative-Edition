@@ -483,20 +483,6 @@ if "--generated" in sys.argv:
     assert "void CUIMMShniaga::CstPrepareShutdown()" in panel
     assert "m_cst_shutdown_requested=true;" in panel
     assert "CST menu quiesce complete" in panel
-    # Build 87: ensure all focus paths honor the same transient runtime policy.
-    focus_device = (root / "upstream/src/xrEngine/device.cpp").read_text(encoding="utf-8")
-    focus_base = (root / "upstream/src/xrEngine/IGame_Persistent.h").read_text(encoding="utf-8")
-    focus_game = (root / "upstream/src/xrGame/GamePersistent.cpp").read_text(encoding="utf-8")
-    assert "virtual bool CstKeepSimulationActive() const { return false; }" in focus_base
-    assert "return cst_runtime::controller().background_simulation();" in focus_game
-    assert focus_game.count("psDeviceFlags.test(rsAlwaysActive) || CstKeepSimulationActive()") == 2
-    assert "!g_pGamePersistent->CstKeepSimulationActive()" in focus_device
-    assert "b_is_Active = activated || psDeviceFlags.test(rsAlwaysActive) || cst_background;" in focus_device
-    assert "TaskScheduler->Pause(!cst_background_focus_interval);" in focus_device
-    assert "if (!cst_background_focus_interval)\n                app_inactive_time +=" in focus_device
-    assert "pInput->GrabInput(false);" in focus_device
-    assert "[CST focus] lost: background simulation active" in focus_device
-    assert "[CST focus] regained: continuous simulation" in focus_device
     shutdown_trace = (root / "upstream/src/xrCore/cst_shutdown_trace.hpp").read_text(encoding="utf-8")
     shutdown_debug = (root / "upstream/src/xrCore/xrDebug.cpp").read_text(encoding="utf-8")
     shutdown_app = (root / "upstream/src/xrEngine/x_ray.cpp").read_text(encoding="utf-8")

@@ -3500,26 +3500,4 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-# Build 87: effective rs_always_active for a validated cooperative runtime.
-# Do not change or save the user's rs_always_active preference.
-edit(engine/"IGame_Persistent.h","    virtual void OnAppDeactivate();",
-    "    virtual void OnAppDeactivate();\n    // Game-specific, transient focus policy. Default remains single-player.\n    virtual bool CstKeepSimulationActive() const { return false; }")
-edit(root/"GamePersistent.h","    virtual void OnAppDeactivate();",
-    "    virtual void OnAppDeactivate();\n    bool CstKeepSimulationActive() const override;")
-edit(root/"GamePersistent.cpp","#include \"GamePersistent.h\"",
-    "#include \"GamePersistent.h\"\n#ifdef _WIN32\n#include \"cst_runtime_win.hpp\"\n#endif")
-edit(root/"GamePersistent.cpp","void CGamePersistent::OnAppActivate()\n{\n    if (psDeviceFlags.test(rsAlwaysActive))",
-    "bool CGamePersistent::CstKeepSimulationActive() const\n{\n#ifdef _WIN32\n    return cst_runtime::controller().background_simulation();\n#else\n    return false;\n#endif\n}\n\nvoid CGamePersistent::OnAppActivate()\n{\n    if (psDeviceFlags.test(rsAlwaysActive) || CstKeepSimulationActive())")
-edit(root/"GamePersistent.cpp","    if (!bEntryFlag || psDeviceFlags.test(rsAlwaysActive))",
-    "    if (!bEntryFlag || psDeviceFlags.test(rsAlwaysActive) || CstKeepSimulationActive())")
-edit(engine/"device.cpp","if (g_pGamePersistent->GameType() == 1 && !psDeviceFlags.test(rsAlwaysActive)) // haCk",
-    "if (g_pGamePersistent->GameType() == 1 && !psDeviceFlags.test(rsAlwaysActive) &&\n                !g_pGamePersistent->CstKeepSimulationActive()) // haCk")
-edit(engine/"device.cpp","u32 app_inactive_time_start = 0;",
-    "u32 app_inactive_time_start = 0;\n// Record the policy at focus loss, so a change of runtime phase does not\n// retroactively subtract time that the cooperative simulation already ran.\nstatic bool cst_background_focus_interval = false;")
-edit(engine/"device.cpp","    b_is_Active = activated || psDeviceFlags.test(rsAlwaysActive);",
-    "    const bool cst_background = g_pGamePersistent && g_pGamePersistent->CstKeepSimulationActive();\n    b_is_Active = activated || psDeviceFlags.test(rsAlwaysActive) || cst_background;")
-edit(engine/"device.cpp","            app_inactive_time += TimerMM.GetElapsed_ms() - app_inactive_time_start;",
-    "            if (!cst_background_focus_interval)\n                app_inactive_time += TimerMM.GetElapsed_ms() - app_inactive_time_start;\n            if (cst_background_focus_interval)\n                Msg(\"[CST focus] regained: continuous simulation interval_ms=%u\",\n                    TimerMM.GetElapsed_ms() - app_inactive_time_start);\n            cst_background_focus_interval = false;")
-edit(engine/"device.cpp","            app_inactive_time_start = TimerMM.GetElapsed_ms();\n            seqAppDeactivate.Process();\n            TaskScheduler->Pause(true);",
-    "            app_inactive_time_start = TimerMM.GetElapsed_ms();\n            cst_background_focus_interval = cst_background;\n            seqAppDeactivate.Process();\n            // The input grab above is still released on focus loss. Only\n            // simulation/rendering and the worker scheduler remain active.\n            TaskScheduler->Pause(!cst_background_focus_interval);\n            if (cst_background_focus_interval)\n                Msg(\"[CST focus] lost: background simulation active paused=%u\", unsigned(Paused()));")
-print("CST 0.76.8 Shared Quest Execution + background simulation overlay applied")
+print("CST 0.76.8 Shared Quest Execution overlay applied")

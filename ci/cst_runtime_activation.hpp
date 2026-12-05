@@ -44,11 +44,6 @@ class Activation {
 public:
     Phase phase()const{return phase_;}
     bool managed()const{return phase_!=Phase::Legacy;}
-    // Effective always-active behavior is session-local, not a saved video
-    // preference. An isolated/invalid/disabled runtime never opts in.
-    bool background_simulation()const{
-        return phase_==Phase::Armed||phase_==Phase::Claimed||phase_==Phase::Started;
-    }
     bool can_toggle()const{return phase_==Phase::Armed||phase_==Phase::Paused;}
     bool blocked()const{return phase_==Phase::Inactive||phase_==Phase::CleanupFault;}
     bool can_deactivate()const{return managed()&&!blocked();}
