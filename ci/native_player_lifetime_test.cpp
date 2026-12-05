@@ -1,4 +1,5 @@
 #include "../engine/cst_native_player_lifetime.hpp"
+#include "../engine/cst_peer_contacts.hpp"
 #include <cassert>
 #include <iostream>
 #include <limits>
@@ -115,6 +116,19 @@ int main(){
     assert(recognition.nearby(101,{0,0,0,0},4,verify,at).size()==1);
     recognition.clear();
     assert(recognition.nearby(101,{0,0,0,0},4,verify,at).empty());
+    // Value-only contact snapshots must respect scope, lifetime, native
+    // verification, pose and nearest contact without engine pointers.
+    first.scope=100;first.motion=0;second.scope=100;second.motion=4;
+    recognition.publish(first,at);recognition.publish(second,at);
+    auto contacts=recognition.contacts(100,verify,at);
+    assert(contacts.size()==2&&recognition.contacts(101,verify,at).empty());
+    assert(recognition.contacts(100,[](const Presence& p){return p.handle.ticket==9;},at).size()==1);
+    cst_peer_contacts::Hit contact;
+    assert(cst_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},5,contact,at)&&contact.peer.connection==b.connection);
+    assert(cst_peer_contacts::first(contacts,{-1,1.5f,0},{1,0,0},5,contact,at)&&contact.peer.connection==a.connection);
+    assert(!cst_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},.5f,contact,at));
+    assert(!cst_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},5,contact,at+std::chrono::seconds(2)));
+    recognition.clear();assert(recognition.contacts(100,verify,at).empty());
     RetryBook retry;
     assert(retry.allow(a,at));
     assert(!retry.allow(a,at+std::chrono::milliseconds(999)));

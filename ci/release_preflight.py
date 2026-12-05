@@ -94,6 +94,14 @@ if "--generated" in sys.argv:
     assert 'op=="COMBATINFO"' in server and 'op=="COMBATRECENT"' in server and "cst_combat_journal.observe(" in server, "Missing host state journal"
     assert "cst_entity_update(manager,registry,request,census,rows)" in (root / "upstream/src/xrGame/cst_zone_engine.hpp").read_text(encoding="utf-8"), "Missing native entity integration"
     assert 'op=="ACTORLIFE"' in server and "world.actor_registry.hide(id)" in server, "Missing actor lifecycle"
+    assert 'op=="NATIVEGIVECHECK"' in server and "cst_native_transfer::preview(world.actor_registry" in server
+    assert "d2<=9.0" in server
+    contacts = (root / "upstream/src/xrGame/Level_Bullet_Manager.cpp").read_text(encoding="utf-8")
+    assert "recognition.contacts(" in contacts and "CstOwnsPeerId(id,peer.handle.ticket)" in contacts
+    assert "peer_hit?peer_contact.distance:distance" in contacts
+    assert contacts.index("const float query_range=peer_hit?") < contacts.index("if(peer_hit){")
+    assert "return false; // normal workload removal; no damage or native object event" in contacts
+    assert (root / "src/cst_native_transfer.hpp").is_file()
     assert 'access_verb=="PRECOMMIT"' in server, "Missing pre-session commit handler"
     assert 'access_verb=="PRETICKET"' in server and "cst_pre_room.admission(name,handoff)" in server, "Missing handoff admission"
     assert 'std::string(argv[1])!="127.0.0.1"||!slots' in server, "Missing loopback boundary"

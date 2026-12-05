@@ -3517,4 +3517,28 @@ copyfile("ci/NPC_WORLD_STABILIZATION_0770.md","ci-runtime/NPC_WORLD_STABILIZATIO
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.77.0: confirmed NPC identity, bounded snapshot freshness, route jitter suppression, seated presentation recovery, and performance recovery without forced background simulation. See NPC_WORLD_STABILIZATION_0770.md. Windows and gameplay acceptance required.\n")
-print("CST 0.77.0 NPC & World Stabilization overlay applied")
+# Native player interaction foundations. Item checks are read-only until
+# a native mutation/receipt/recovery path exists; never use the lab ledger.
+copyfile("ci/cst_native_transfer.hpp","src/cst_native_transfer.hpp")
+edit("src/server.cpp",'#include "cst_actor_registry.hpp"\n#include "cst_player_equipment.hpp"',
+    '#include "cst_actor_registry.hpp"\n#include "cst_player_equipment.hpp"\n#include "cst_native_transfer.hpp"')
+edit("src/server.cpp",'    if(op=="NATIVEINVCHANGES"&&end(in)){',
+    "    if(op==\"NATIVEGIVECHECK\"){\n        unsigned target=0,item=0;uint64_t sender_binding=0,target_binding=0,revision=0;\n        using cst_native_inventory::number;\n        if(!number(in,target,4294967295ULL)||!number(in,sender_binding,cst_actor_registry::max_incarnation)||\n           !number(in,target_binding,cst_actor_registry::max_incarnation)||!number(in,revision,UINT64_MAX)||\n           !number(in,item,65534)||!end(in))return \"ERR native_give_request\";\n        const auto now=cst_actor_registry::Clock::now();\n        const auto sender=world.players.find(id),recipient=world.players.find(target);\n        bool close=false;\n        if(sender!=world.players.end()&&recipient!=world.players.end()){\n            const auto& a=sender->second;const auto& b=recipient->second;\n            const auto* sa=world.actor_registry.current(id,now);\n            const auto* sb=world.actor_registry.current(target,now);\n            const double dx=double(a.x)-b.x,dy=double(a.y)-b.y,dz=double(a.z)-b.z;\n            const double d2=dx*dx+dy*dy+dz*dz;\n            close=sa&&sb&&a.level==sa->map&&b.level==sb->map&&a.level==b.level&&\n                now>=a.presence_at&&now>=b.presence_at&&\n                now-a.presence_at<=std::chrono::seconds(3)&&now-b.presence_at<=std::chrono::seconds(3)&&\n                std::isfinite(d2)&&d2<=9.0;\n        }\n        return cst_native_transfer::preview(world.actor_registry,id,target,sender_binding,target_binding,revision,item,close,now);\n    }\n    if(op==\"NATIVEINVCHANGES\"&&end(in)){")
+for folder in (Path("engine"),root):
+    copyfile("ci/cst_peer_contacts.hpp",folder/"cst_peer_contacts.hpp")
+    copyfile("ci/cst_player_presence.hpp",folder/"cst_player_presence.hpp")
+bullet_h=root/"Level_Bullet_Manager.h"
+bullet_cpp=root/"Level_Bullet_Manager.cpp"
+edit(bullet_h,"#include \"xrSound/Sound.h\"",
+    "#include \"xrSound/Sound.h\"\n#include \"cst_peer_contacts.hpp\"")
+edit(bullet_h,"    collide::rq_results m_rq_results;",
+    "    collide::rq_results m_rq_results;\n    std::vector<cst_native_player::Contact> m_cst_peer_contacts;\n    u16 m_cst_local_actor=u16(-1);")
+edit(bullet_cpp,"#include \"Level_Bullet_Manager.h\"",
+    "#include \"Level_Bullet_Manager.h\"\n#include \"xrServer.h\"")
+edit(bullet_cpp,"    m_BulletsRendered = m_Bullets;\n    if (g_mt_config.test(mtBullets))",
+    "    m_BulletsRendered = m_Bullets;\n    // Main-thread publication before the existing parallel workload.\n    // The worker receives only immutable peer coordinates and lifetime data.\n    m_cst_peer_contacts.clear();m_cst_local_actor=u16(-1);\n    if(IsGameTypeSingle()&&Level().Server&&Level().game_configured){\n        auto* actor=smart_cast<CActor*>(Level().CurrentControlEntity());\n        if(actor&&actor->g_Alive()){\n            m_cst_local_actor=actor->ID();\n            m_cst_peer_contacts=cst_native_player::recognition.contacts(\n                reinterpret_cast<std::uintptr_t>(&Level()),[&](const cst_native_player::Presence& peer){\n                    const auto id=static_cast<u16>(peer.handle.id);\n                    auto* object=Level().Objects.net_Find(id);\n                    return object&&reinterpret_cast<std::uintptr_t>(object)==peer.handle.instance&&\n                        object!=actor&&!object->getDestroy()&&object->getVisible()&&\n                        !Level().Server->ID_to_entity(id)&&Level().Server->CstOwnsPeerId(id,peer.handle.ticket);\n                });\n        }\n    }\n    if (g_mt_config.test(mtBullets))")
+edit(bullet_cpp,"    collide::ray_defs RD(start, start_to_target, distance, CDB::OPT_FULL_TEST, collide::rqtBoth);",
+    "    // A client-only participant is not an ordinary engine hit target.\n    // Keep stock world/object occlusion first, then consume a local game\n    // contact without sending a native hit event to a reserved peer ID.\n    cst_peer_contacts::Hit peer_contact;\n    const bool peer_hit=m_cst_local_actor!=u16(-1)&&bullet.parent_id==m_cst_local_actor&&\n        cst_peer_contacts::first(m_cst_peer_contacts,{start.x,start.y,start.z},\n            {start_to_target.x,start_to_target.y,start_to_target.z},distance,peer_contact);\n    const float query_range=peer_hit?peer_contact.distance:distance;\n    collide::ray_defs RD(start, start_to_target, query_range, CDB::OPT_FULL_TEST, collide::rqtBoth);")
+edit(bullet_cpp,"    if (!result || (data.collide_time == 0.f))\n    {\n        add_bullet_point(",
+    "    if (!result || (data.collide_time == 0.f))\n    {\n        if(peer_hit){\n            bullet.bullet_pos.mad(start,start_to_target,peer_contact.distance);\n            bullet.speed=0.f;\n            return false; // normal workload removal; no damage or native object event\n        }\n        add_bullet_point(")
+print("CST 0.77.0 NPC & World Stabilization + player interaction candidate applied")

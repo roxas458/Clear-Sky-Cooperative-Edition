@@ -33,3 +33,16 @@ migration, new wire protocol, or changes to the pinned OpenXRay revision.
    lease releases. Verify protected NPCs, dialogue and existing quest behavior.
 6. Verify clean disconnect, reconnect, map change, and normal exit without
    altering production saves. Do not certify multiplayer from compilation alone.
+
+## Player interactions (additional 0.77.0 candidate)
+- Read-only NATIVEGIVECHECK validates the sender/recipient identity, fresh complete
+  native inventory observations, exact item/revision, unequipped state and
+  distance up to 3 game units. It is not a transfer and never edits inventory.
+- Local-player game projectiles can be consumed on a fresh native peer contact
+  after normal world/object occlusion. Contact geometry is approximate and no
+  damage or native server event is sent to the client-only object. Test both
+  standing and crouched peer presentation, occlusion and disappearance.
+- Actual inventory UI, native item state serialization, transactional removal
+  and receipt, save recovery, damage replication and remote action effects
+  remain separate gameplay integration work. Do not enable a fake transfer or
+  infer successful ownership from this diagnostic endpoint.

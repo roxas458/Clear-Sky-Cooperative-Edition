@@ -36,6 +36,8 @@ required.extend([
     "upstream/src/xrGame/cst_stalker_rest_animation.inc",
     "upstream/src/xrGame/cst_npc_rest_animation.hpp",
     "tests/native_route_test.cpp", "ci-runtime/NPC_WORLD_STABILIZATION_0770.md",
+    "src/cst_native_transfer.hpp", "upstream/src/xrGame/cst_peer_contacts.hpp",
+    "upstream/src/xrGame/Level_Bullet_Manager.cpp", "upstream/src/xrGame/Level_Bullet_Manager.h",
 ])
 if len(required) != len(set(required)):
     raise RuntimeError("Duplicate generated-source manifest entry")

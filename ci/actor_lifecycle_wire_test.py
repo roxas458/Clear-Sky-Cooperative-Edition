@@ -28,6 +28,19 @@ with tempfile.TemporaryDirectory() as root:
         with peer("Host") as (h,hid):
             with peer("Guest") as (g,gid):
                 first=pose(g,gid,2);slot=first[1];assert int(slot)>0 and first[-1]=="loaded"
+                host=pose(h,hid,1)
+                assert h("NATIVEINVPUT 0 1 marsh 1 1 1 3 bandage 900 1 0 E 65535 65535")=="OK NATIVEINV"
+                assert g("NATIVEINVPUT 0 2 marsh 0 1 0 E 65535 65535")=="OK NATIVEINV"
+                observed=h(f"NATIVEINVREAD {hid}")
+                revision=observed.split()[4]
+                command=f"NATIVEGIVECHECK {gid} {host[2]} {first[2]} {revision} 3"
+                assert h(command).startswith("NATIVEGIVECHECK 1 "),h(command)
+                assert h(f"NATIVEGIVECHECK {gid} {host[2]} {first[2]} {revision} 99")=="ERR native_give_item"
+                assert h("NATIVEGIVECHECK -1 1 1 1 3")=="ERR native_give_request"
+                assert h(f"NATIVEINVREAD {hid}")==observed
+                assert h("POSEACTOR2 marsh 10 0 0 0 1 0 csky 1 0 1").startswith("STATE ")
+                assert h(command)=="ERR native_give_distance"
+                pose(h,hid,1)
                 assert pose(g,gid,2)[2]==first[2]
                 dead=pose(g,gid,2,0);assert dead[-1]=="dead" and dead[2]!=first[2]
                 alive=pose(g,gid,2);assert alive[-1]=="loaded" and alive[2]!=dead[2]

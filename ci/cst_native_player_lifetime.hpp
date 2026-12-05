@@ -103,6 +103,15 @@ struct Presence {
     Transform transform;
     std::string name,faction;
     Fresh fresh;
+    unsigned motion=0;
+};
+// Value-only frame snapshot for game contact queries. Never retain a
+// native object address or dereference a remote visual on a worker.
+struct Contact {
+    Peer peer;
+    Transform transform;
+    unsigned motion=0;
+    Fresh fresh;
 };
 struct Nearby {Presence presence;float distance=0;};
 class Recognition {
@@ -125,6 +134,18 @@ public:
         }
         if(!rows_.count(row.handle.id)&&rows_.size()>=3)return;
         row.fresh.observe(now);rows_[row.handle.id]=std::move(row);
+    }
+    template<class Verify>
+    std::vector<Contact> contacts(std::uintptr_t scope,Verify verify,
+        Fresh::Clock::time_point now=Fresh::Clock::now())const{
+        std::vector<Contact> result;
+        if(!scope)return result;
+        for(const auto& item:rows_){
+            const auto& row=item.second;
+            if(row.scope==scope&&row.fresh.current(now)&&verify(row))
+                result.push_back({row.peer,row.transform,row.motion,row.fresh});
+        }
+        return result;
     }
     template<class Verify>
     std::vector<Nearby> nearby(std::uintptr_t scope,const Transform& origin,float radius,

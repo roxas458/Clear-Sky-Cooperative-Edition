@@ -329,6 +329,7 @@ class CstRemotePlayerObject final : public CGameObject {
         row.handle={ID(),reinterpret_cast<std::uintptr_t>(static_cast<IGameObject*>(this)),reservation_ticket_};
         row.scope=reinterpret_cast<std::uintptr_t>(reservation_level_);
         row.transform=motion_filter_.current();
+        row.motion=body_motion_;
         row.name=peer_name_;row.faction=peer_faction_;
         cst_native_player::recognition.publish(std::move(row));
     }

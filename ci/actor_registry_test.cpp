@@ -1,4 +1,5 @@
 #include "../src/cst_actor_registry.hpp"
+#include "../src/cst_native_transfer.hpp"
 #include <cassert>
 #include "../src/cst_character_archive.hpp"
 struct CharacterDisk {
@@ -124,6 +125,26 @@ int main(){
     std::istringstream retry_equipment("0 1 marsh 2 1 2 3 detector 1000 2 1 4 outfit 800 2 6 E 65535 4");
     assert(equipment.inventory_submit(1,retry_equipment,t)=="OK NATIVEINV");
     assert(equipment.inventory_view(1,1,t)==changed);
+    Registry give;
+    assert(give.observe(1,1,0,1,"marsh",1,t)&&give.observe(2,2,0,1,"marsh",1,t));
+    std::istringstream source_scan("0 1 marsh 2 1 2 3 bandage 900 1 0 4 detector 1000 2 1 E 4 65535");
+    std::istringstream target_scan("0 1 marsh 0 1 0 E 65535 65535");
+    assert(give.inventory_submit(1,source_scan,t)=="OK NATIVEINV"&&give.inventory_submit(2,target_scan,t)=="OK NATIVEINV");
+    const auto sb=give.current(1,t)->binding,tb=give.current(2,t)->binding;
+    const auto rev=give.inventory_record(1,t)->revision;
+    const auto original_inventory=give.inventory_view(1,1,t);
+    using cst_native_transfer::preview;
+    assert(preview(give,1,2,sb,tb,rev,3,true,t).find("NATIVEGIVECHECK 1 ")==0);
+    assert(preview(give,1,2,sb,tb,rev,3,true,t).find("bandage 900")!=std::string::npos);
+    assert(preview(give,1,2,sb,tb,rev,3,false,t)=="ERR native_give_distance");
+    assert(preview(give,1,2,sb,tb,rev+1,3,true,t)=="ERR native_give_revision");
+    assert(preview(give,1,2,sb,tb,rev,99,true,t)=="ERR native_give_item");
+    assert(preview(give,1,2,sb,tb,rev,4,true,t)=="ERR native_give_equipped");
+    assert(preview(give,1,2,sb,tb+1,rev,3,true,t)=="ERR native_give_identity");
+    assert(preview(give,1,1,sb,sb,rev,3,true,t)=="ERR native_give_identity");
+    assert(preview(give,1,2,sb,tb,rev,3,true,t+std::chrono::seconds(4))=="ERR native_give_identity");
+    assert(give.inventory_view(1,1,t)==original_inventory); // no mutation
+    give.hide(2);assert(preview(give,1,2,sb,tb,rev,3,true,t)=="ERR native_give_identity");
     CharacterDisk disk;
     cst_catalog::Record campaign;campaign.campaign="marsh";campaign.owner="Host";
     campaign.players={{"host",1},{"guest",2}};
