@@ -337,7 +337,8 @@ public:
                 const bool stable_clip=a.kind=="npc"&&
                     cst_rest_animation::specific_rest(binding.rest_cycle)&&
                     cst_rest_animation::confirmed(p.rest_cycle,binding.rest_cycle,p.rest_phase,binding.rest_phase);
-                const bool stable_pose=stable_clip||(p.locomotion==binding.locomotion&&
+                const bool stable_pose=stable_clip||
+                    cst_rest_animation::seated_handover(p.rest_cycle,binding.rest_cycle)||(p.locomotion==binding.locomotion&&
                     (!binding.locomotion||(p.stance==binding.stance&&p.gait==binding.gait)));
                 if(p.stationary&&binding.stationary&&stable_pose&&
                    cst_ai_authority::settled(p.x,p.y,p.z,binding.x,binding.y,binding.z))

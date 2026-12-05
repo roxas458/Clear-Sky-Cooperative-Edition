@@ -37,6 +37,11 @@ public:
     bool fresh(Clock::time_point now)const{
         return owner_&&now>=at_&&now-at_<=std::chrono::milliseconds(route_lease_ms);
     }
+    const char* admission_reason(unsigned owner,const std::string& scope,Clock::time_point now)const{
+        if(!owner_)return "first_observation";
+        if(owner_!=owner||scope_!=scope)return "owner_or_map_changed";
+        return fresh(now)?"continued":"lease_expired";
+    }
     Acceptance accept(unsigned owner,uint64_t revision,const std::string& scope,
                       Clock::time_point now=Clock::now()){
         if(!owner||!revision||scope.empty()||scope=="-")return Acceptance::Rejected;

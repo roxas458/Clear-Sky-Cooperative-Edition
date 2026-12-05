@@ -96,6 +96,17 @@ inline bool posture_transition(const std::string& name){
     return pos!=std::string::npos&&posture_endpoint(name.substr(0,pos))&&
         posture_endpoint(name.substr(pos+4));
 }
+// A pending observation may hold an existing seated pose only when both
+// endpoints are seated. Never bridge a transition to standing or an action.
+inline bool seated_posture(const std::string& name){
+    if(posture_variant(name,false))return true;
+    const auto to=name.find("_to_");
+    return posture_transition(name)&&name.compare(0,4,"sit_")==0&&
+        name.compare(to+4,4,"sit_")==0;
+}
+inline bool seated_handover(const std::string& from,const std::string& to){
+    return seated_posture(from)&&seated_posture(to);
+}
 // Optional one-shot transition names; require an explicitly resting family
 // and a transition marker. A local motion definition must also be stop-at-end.
 inline bool transition_allowed(const std::string& name){

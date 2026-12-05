@@ -1,0 +1,122 @@
+// Exercise the generated movement-manager lease against a two-cell graph.
+// The fixture exposes only the engine calls used by cst_npc_follow.inc.
+#include <cstdint>
+#include <cstdio>
+#include "../upstream/src/xrGame/cst_ai_authority.hpp"
+using u32=std::uint32_t;
+using u64=std::uint64_t;
+#include "../upstream/src/xrGame/movement_manager_space.h"
+using namespace MovementManager;
+
+struct Fvector { float x=0,y=0,z=0; };
+struct Graph {
+    bool loaded=true;
+    const Graph* get_level_graph() const { return loaded?this:nullptr; }
+    const Graph& level_graph() const { return *this; }
+    bool valid_vertex_id(u32 vertex) const { return vertex==1||vertex==2; }
+    bool inside(u32 vertex,Fvector p) const { return valid_vertex_id(vertex)&&p.x>=vertex&&p.x<vertex+1; }
+    Fvector vertex_position(u32 vertex) const { return {float(vertex),0,0}; }
+} graph;
+Graph& ai(){return graph;}
+struct { u32 dwTimeGlobal=100; } Device;
+void Msg(const char*,...) {}
+
+struct CMovementManager {
+    struct Actor {
+        bool safe=true;
+        const Actor& ai_location() const { return *this; }
+        u32 level_vertex_id() const { return 1; }
+        Fvector Position() const { return {1.5f,0,0}; }
+        bool cst_can_follow() const { return safe; }
+        void cst_clear_idle() {}
+        u32 ID() const { return 14401; }
+    } actor;
+    struct Restriction {
+        bool point_allowed=true;
+        bool accessible(u32 v) const { return graph.valid_vertex_id(v); }
+        bool accessible(Fvector p) const { return point_allowed&&p.x>=1; }
+    } restriction;
+    struct Path {
+        u32 vertex=1,changes=0;
+        bool actual() const { return true; }
+        void set_dest_vertex(u32 v){vertex=v;++changes;}
+    } path;
+    struct Detail {
+        Fvector goal{1.25f,0,0};
+        Fvector dest_position() const {return goal;}
+        void set_dest_position(Fvector p){goal=p;}
+    } local_detail;
+    EPathType m_path_type=ePathTypeNoPath,m_cst_local_path=ePathTypeNoPath;
+    bool distributed=false,m_cst_exact=false,m_cst_saved_detail=false,m_path_actuality=true;
+    u32 m_cst_vertex=u32(-1),m_cst_local_vertex=u32(-1),m_cst_until=0;
+    u64 m_cst_epoch=0;
+    Fvector m_cst_goal{},m_cst_local_detail{};
+    bool enabled() const {return true;}
+    const Actor& object() const {return actor;}
+    Actor& object(){return actor;}
+    bool wait_for_distributed_computation() const {return distributed;}
+    const Restriction& restrictions() const {return restriction;}
+    u32 level_dest_vertex_id() const {return path.vertex;}
+    Path& level_path(){return path;}
+    Detail& detail(){return local_detail;}
+    void set_path_type(EPathType type){m_path_type=type;}
+    bool cst_follow(u32 vertex,const Fvector* exact=nullptr);
+    void cst_cancel_follow();
+    void cst_expire_follow();
+    bool cst_follow_active() const;
+    const Fvector* cst_exact_goal() const;
+};
+#include "../upstream/src/xrGame/cst_npc_follow.inc"
+
+#define CHECK(expr) do { if(!(expr)){std::fprintf(stderr,"route check failed on line %d\n",__LINE__);return 1;} } while(false)
+int main(){
+    const Fvector target{2.75f,0,0},moved{2.5f,0,0};
+    for(auto original:{ePathTypeNoPath,ePathTypePatrolPath,ePathTypeGamePath,ePathTypeLevelPath}){
+        CMovementManager move;
+        move.m_path_type=original;
+        CHECK(move.cst_follow(2,&target)&&move.cst_follow_active());
+        CHECK(cst_ai_authority::planner_owned(true,move.cst_follow_active(),false));
+        CHECK(move.m_path_type==ePathTypeLevelPath&&move.path.vertex==2);
+        CHECK(move.cst_exact_goal()->x==target.x);
+        CHECK(move.cst_follow(2,&moved)&&move.cst_exact_goal()->x==moved.x);
+        CHECK(move.path.changes==1);
+        cst_ai_authority::revoke();
+        CHECK(!move.cst_exact_goal());
+        CHECK(!cst_ai_authority::planner_owned(true,move.cst_follow_active(),false));
+        move.cst_expire_follow();
+        CHECK(move.m_path_type==original&&move.path.vertex==1&&move.detail().goal.x==1.25f);
+    }
+    CMovementManager missing;
+    missing.m_path_type=ePathTypeLevelPath;
+    missing.path.vertex=u32(-1);
+    CHECK(missing.cst_follow(2,&target));
+    missing.detail().set_dest_position(target);
+    missing.cst_cancel_follow();
+    CHECK(missing.path.vertex==1&&missing.detail().goal.x==missing.actor.Position().x);
+    CMovementManager move;
+    CHECK(!move.cst_follow(2)); // vertex-only users keep their native path-type guard
+    CHECK(!move.cst_follow(1,&target));
+    move.distributed=true;
+    CHECK(!move.cst_follow(2,&target));
+    move.distributed=false;
+    move.actor.safe=false;
+    CHECK(!move.cst_follow(2,&target));
+    move.actor.safe=true;
+    move.m_path_type=ePathTypeDummy;
+    CHECK(!move.cst_follow(2,&target));
+    move.m_path_type=ePathTypePatrolPath;
+    CHECK(move.cst_follow(2,&target));
+    move.restriction.point_allowed=false;
+    CHECK(!move.cst_exact_goal());
+    move.cst_expire_follow();
+    CHECK(move.m_path_type==ePathTypePatrolPath);
+    move.restriction.point_allowed=true;
+    CHECK(move.cst_follow(2,&target));
+    Device.dwTimeGlobal+=cst_ai_authority::route_lease_ms;
+    move.cst_expire_follow();
+    CHECK(!move.cst_exact_goal()&&move.path.vertex==1);
+    CHECK(move.cst_follow(2,&target));
+    move.set_path_type(ePathTypeGamePath); // a new native owner took the path
+    move.cst_cancel_follow();
+    CHECK(move.m_path_type==ePathTypeGamePath&&!move.cst_exact_goal());
+}

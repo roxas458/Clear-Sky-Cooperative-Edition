@@ -1,9 +1,34 @@
 #include "../src/cst_runtime_activation.hpp"
+#include "../upstream/src/xrGame/cst_hud_world.hpp"
 #include <cassert>
 #include <iostream>
 
 using namespace cst_runtime;
 int main(){
+    CstHudWorld first;
+    first.finish_load();
+    if(first.ready())return 1;
+    first.begin_load();first.finish_load();
+    if(!first.ready())return 1;
+    first.begin_reload();
+    if(first.ready())return 1;
+    first.finish_reload();
+    if(!first.ready())return 1;
+    first.begin_reload();first.stop();
+    first.finish_reload();first.begin_load();first.finish_load();
+    if(first.ready())return 1;
+    CstHudWorld next;
+    next.begin_load();next.finish_load();
+    if(!next.ready())return 1;
+    CstHudWorld pending;
+    pending.begin_load();pending.stop();pending.finish_load();
+    if(pending.ready())return 1;
+    CstHudWorld::end_app();
+    next.begin_reload();next.finish_reload();
+    CstHudWorld late;
+    late.begin_load();late.finish_load();
+    if(next.ready()||late.ready())return 1;
+
     Config c{"lan_host","127.0.0.1","Host",std::string(64,'a')};
     Activation legacy;
     legacy.initialize(false,{});

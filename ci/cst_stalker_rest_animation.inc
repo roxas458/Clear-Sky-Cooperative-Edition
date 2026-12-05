@@ -105,6 +105,16 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
     m_cst_rest_until=Device.dwTimeGlobal+cst_ai_authority::hold_lease_ms;
     return true;
 }
+bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
+    const auto epoch=cst_ai_authority::current();
+    if(!m_cst_rest_playing||m_cst_rest_epoch+1!=epoch||
+       !cst_ai_authority::time_valid(m_cst_rest_until,Device.dwTimeGlobal)||
+       !cst_rest_animation::seated_handover(m_cst_rest_name,next))return false;
+    // Keep only the already playing blend until its original deadline.
+    // The new motion still needs two observations and local validation.
+    m_cst_rest_epoch=epoch;
+    return true;
+}
 void CStalkerAnimationManager::cst_rest_reset(){
     m_cst_rest_replay.clear();
     m_cst_rest_name.clear();m_cst_rest_epoch=0;m_cst_rest_until=0;

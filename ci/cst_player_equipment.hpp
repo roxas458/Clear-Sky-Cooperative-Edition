@@ -159,6 +159,22 @@ struct Presentation {
     std::string held="-";
     bool torch_on=false;
 };
+// A newly allocated or pooled attachment starts with unknown visibility.
+template<class Skeleton>
+void update_torch_trace(Skeleton& model,unsigned short bone,int& visible,bool on){
+    if(visible==int(on))return;
+    model.LL_SetBoneVisible(bone,on,true);
+    model.CalculateBones_Invalidate();
+    model.CalculateBones(true);
+    visible=int(on);
+}
+// CActor::STorsoWpn names are indexed by the installed HUD item's animation_slot.
+inline std::string torso_cycle(unsigned slot,unsigned motion){
+    const std::string base=motion==4?"cr_torso_":"norm_torso_";
+    if(!slot||slot>13)return base+"0_aim_0";
+    const char* action=motion==3?"_escape_0":motion==2?"_aim_3":motion==1?"_aim_2":"_aim_1";
+    return base+std::to_string(slot)+action;
+}
 inline bool valid_held(const std::string& value){
     return value=="-"||valid_section(value);
 }

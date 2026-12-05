@@ -4,6 +4,8 @@
 #include "inventory_item.h"
 #include "HudItem.h"
 #include "Torch.h"
+#include "xrServerEntities/clsid_game.h"
+#include "xrCore/Animation/SkeletonMotions.hpp"
 #include "cst_native_player_lifetime.hpp"
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
@@ -70,6 +72,10 @@ class CstRemotePlayerObject final : public CGameObject {
     cst_native_player::MotionFilter motion_filter_;
     cst_native_player::Fresh interaction_fresh_;
     std::string peer_name_,peer_faction_;
+    std::string torso_section_;
+    unsigned torso_slot_=0,torso_motion_=~0u;
+    MotionID torso_cycle_;
+    bool full_body_phase_=false;
     unsigned previous_motion_=~0u;
     cst_equipment::Grounding previous_grounding_=cst_equipment::Grounding::unknown;
     Fbox fallback_box_{};
@@ -80,6 +86,8 @@ class CstRemotePlayerObject final : public CGameObject {
     struct AttachmentVisual {
         IRenderVisual* visual=nullptr;
         u16 bone=u16(-1);
+        u16 trace_bone=u16(-1);
+        int trace_visible=-1;
         Fmatrix offset{},transform{};
         bool ready=false;
     };
@@ -160,6 +168,39 @@ class CstRemotePlayerObject final : public CGameObject {
     void clear_held(){
         release_attachment(held_);held_section_="-";
     }
+    void update_torso(IKinematicsAnimated& anim,const std::string& section,unsigned motion){
+        if(full_body_phase_){
+            torso_motion_=~0u;
+            torso_cycle_.invalidate();
+            return;
+        }
+        const bool changed=section!=torso_section_;
+        if(!changed&&motion==torso_motion_)return;
+        if(changed){
+            torso_section_=section;
+            torso_slot_=0;
+            if(section!="-"&&pSettings&&pSettings->section_exist(section.c_str()))
+                pSettings->read_if_exists(torso_slot_,section.c_str(),"animation_slot");
+        }
+        torso_motion_=motion;
+        const auto neutral_name=cst_equipment::torso_cycle(0,motion);
+        auto neutral=anim.ID_Cycle_Safe(neutral_name.c_str());
+        if(!neutral.valid())neutral=anim.ID_Cycle_Safe(motion==4?"cr_torso_0_idle_0":"norm_torso_0_idle_0");
+        if(!neutral.valid()&&motion==4)neutral=anim.ID_Cycle_Safe("norm_torso_0_aim_0");
+        const auto* neutral_def=neutral.valid()?anim.LL_GetMotionDef(neutral):nullptr;
+        const auto part=neutral_def?neutral_def->bone_or_part:anim.LL_PartID("torso");
+        if(part>=MAX_PARTS){
+            if(changed)Msg("[CST torso] local=%u section=%s result=no_torso_partition",unsigned(ID()),section.c_str());
+            return;
+        }
+        auto cycle=anim.ID_Cycle_Safe(cst_equipment::torso_cycle(torso_slot_,motion).c_str());
+        const auto* def=cycle.valid()?anim.LL_GetMotionDef(cycle):nullptr;
+        if(!def||def->bone_or_part!=part)cycle=neutral;
+        if(cycle.valid()&&cycle!=torso_cycle_&&anim.PlayCycle(cycle,TRUE))torso_cycle_=cycle;
+        if(changed)Msg("[CST torso] local=%u section=%s slot=%u part=%u result=%s",
+            unsigned(ID()),section.c_str(),torso_slot_,unsigned(part),
+            !cycle.valid()||cycle!=torso_cycle_?"unavailable":cycle==neutral?"neutral":"equipped");
+    }
     void update_held(const std::string& section){
         auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
         if(!skeleton||section=="-"){clear_held();return;}
@@ -194,7 +235,7 @@ class CstRemotePlayerObject final : public CGameObject {
         for(auto& row:attachments_)release_attachment(row.second);
         attachments_.clear();clear_held();
     }
-    void update_attachment(const cst_equipment::Attachments& desired){
+    void update_attachment(const cst_equipment::Attachments& desired,bool torch_on){
         auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
         if(!skeleton){clear_attachment();return;}
         std::set<std::string> wanted(desired.begin(),desired.end());
@@ -228,12 +269,23 @@ class CstRemotePlayerObject final : public CGameObject {
             item.offset.setHPB(angle.x,angle.y,angle.z);
             item.offset.c=offset;
             item.visual=GEnv.Render->model_Create(mesh);
-            Msg("[CST attachment visual] local=%u section=%s bone=%s mesh=%s loaded=%u",
-                unsigned(ID()),name.c_str(),bone,mesh,item.visual?1u:0u);
+            if(item.visual&&pSettings->line_exist(section,"class")&&
+               pSettings->r_clsid(section,"class")==CLSID_DEVICE_TORCH&&pSettings->line_exist(section,"light_trace_bone")){
+                if(auto* model=item.visual->dcast_PKinematics()){
+                    const auto trace=model->LL_BoneID(pSettings->r_string(section,"light_trace_bone"));
+                    if(trace!=model->LL_GetBoneRoot())item.trace_bone=trace;
+                }
+            }
+            Msg("[CST attachment visual] local=%u section=%s bone=%s mesh=%s loaded=%u trace_bone=%d",
+                unsigned(ID()),name.c_str(),bone,mesh,item.visual?1u:0u,
+                item.trace_bone==u16(-1)?-1:int(item.trace_bone));
         }
         for(auto& row:attachments_){
             auto& item=row.second;item.ready=false;
             if(!item.visual||item.bone==u16(-1))continue;
+            if(item.trace_bone!=u16(-1))
+                cst_equipment::update_torch_trace(*item.visual->dcast_PKinematics(),
+                    item.trace_bone,item.trace_visible,torch_on);
             item.transform.mul_43(skeleton->LL_GetTransform(item.bone),item.offset);
             item.transform.mulA_43(XFORM());item.ready=true;
         }
@@ -402,9 +454,17 @@ public:
             grounding==cst_equipment::Grounding::fall||grounding==cst_equipment::Grounding::air||
             grounding==cst_equipment::Grounding::landing;
         if(previous_grounding_!=grounding||(!phase_locked&&previous_motion_!=p.motion)||previous_motion_==~0u){
+            const bool was_full_body=full_body_phase_;
             auto play=[&](const char* name){
                 const auto cycle=anim->ID_Cycle_Safe(name);
-                return cycle.valid()&&anim->PlayCycle(cycle,previous_motion_!=~0u?TRUE:FALSE);
+                if(!cycle.valid())return false;
+                const auto* def=anim->LL_GetMotionDef(cycle);
+                if(!def)return false;
+                // LL_PlayCycle broadcasts BI_NONE to every part and returns nullptr.
+                const bool all=def->bone_or_part==u16(-1);
+                if(!anim->PlayCycle(cycle,previous_motion_!=~0u?TRUE:FALSE)&&!all)return false;
+                full_body_phase_=all;
+                return true;
             };
             const char* legs=p.motion==1?"norm_walk_fwd_0":
                 (p.motion==2||p.motion==3)?"norm_run_fwd_0":p.motion==4?"cr_idle_0":"norm_idle_0";
@@ -417,16 +477,17 @@ public:
                 case G::climb:phase=p.motion?"cl_run_fwd_0":"cl_idle_1";break;
                 default:break;
             }
-            if(previous_motion_==~0u||((previous_motion_==4)!=(p.motion==4))){
-                if(!play(p.motion==4?"cr_torso_0_idle_0":"norm_torso_0_idle_0"))
-                    play("norm_torso_0_aim_0");
-            }
-            if(previous_motion_==~0u)play("head_idle_0");
             // NPC meshes may lack actor-specific cycles. Check locally and
             // keep locomotion fallback rather than destroying the peer.
             if(!(phase&&play(phase))&&!play(legs)&&!play("norm_idle_0"))return false;
+            if(!full_body_phase_&&(was_full_body||previous_motion_==~0u)){
+                const auto head=anim->ID_Cycle_Safe("head_idle_0");
+                const auto* def=head.valid()?anim->LL_GetMotionDef(head):nullptr;
+                if(def&&def->bone_or_part<MAX_PARTS)anim->PlayCycle(head,TRUE);
+            }
             previous_motion_=p.motion;previous_grounding_=grounding;
         }
+        update_torso(*anim,p.alive?observed.held:"-",p.motion);
         anim->UpdateTracks();
         if(auto* bones=Visual()->dcast_PKinematics()){
             bones->CalculateBones_Invalidate();bones->CalculateBones();
@@ -440,7 +501,7 @@ public:
         peer_name_=p.name;peer_faction_=p.faction;
         if(p.alive)interaction_fresh_.observe();else interaction_fresh_.clear();
         if(p.alive){
-            update_attachment(observed.attachments);
+            update_attachment(observed.attachments,observed.torch_on);
             update_held(observed.held);
         }else clear_attachment();
         torch_on_=p.alive&&observed.torch_on;

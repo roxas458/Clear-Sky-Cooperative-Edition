@@ -3038,28 +3038,63 @@ for doc in (new,p):
 for doc in (new,p):
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.74.8 Native Seamless Transition, phase 1: guarded same-process private locator transitions, three profiles, cache refresh and rollback regression. The production lobby still uses the validated 0.74.7 process handoff. See NATIVE_SEAMLESS_TRANSITION_0748.md.\n")
-# Build 81: Level destruction cleared the old HUD font, but a late
-# render callback allocated another one before application teardown.
-# Only a fresh ready level frame may enable the HUD after shutdown.
-edit(hook,'    void render_labels(){',
+# Both HUD render entry points share one allocator. A successful level start
+# or simulator restart grants eligibility; a ready-looking frame cannot.
+copyfile("ci/cst_hud_world.hpp",root/"cst_hud_world.hpp")
+edit(root/"Level.h",'#include "xrEngine/IGame_Level.h"',
+    '#include "cst_hud_world.hpp"\n#include "xrEngine/IGame_Level.h"')
+edit(root/"Level.h","    bool game_configured = false;",
+    "    CstHudWorld cst_hud_world;\n    bool game_configured = false;")
+edit(root/"Level_start.cpp","    net_start_result_total = TRUE;",
+    "    cst_hud_world.begin_load();\n    net_start_result_total = TRUE;")
+edit(root/"Level_start.cpp","    return true;\n}\n\nvoid CLevel::InitializeClientGame",
+    "    cst_hud_world.finish_load();\n    return true;\n}\n\nvoid CLevel::InitializeClientGame")
+edit(root/"Level_network.cpp","void CLevel::net_Stop()\n{",
+    "void CLevel::net_Stop()\n{\n    cst_hud_world.stop();\n    cst_release_hud();")
+edit(root/"GamePersistent.cpp","void CGamePersistent::OnAppEnd()\n{",
+    "void CGamePersistent::OnAppEnd()\n{\n    CstHudWorld::end_app();\n    cst_release_hud();")
+edit(root/"Level.cpp","void cst_before_quick_load() {",
+    '''void cst_release_hud(){
+#if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
+    cst_engine::hook.release_hud();
+#endif
+}
+void cst_before_quick_load() {''')
+edit(root/"Level.cpp","CLevel::~CLevel()\n{","CLevel::~CLevel()\n{\n    cst_hud_world.stop();")
+edit(root/"GamePersistent.cpp","        cst_before_quick_load();",
+    "        Level().cst_hud_world.begin_reload();\n        cst_before_quick_load();")
+edit(root/"GamePersistent.cpp","        game->restart_simulator(saved_name);",
+    "        game->restart_simulator(saved_name);\n        Level().cst_hud_world.finish_reload();")
+edit(hook,'    void native_draw(){\n        if(Device.IsAnselActive||!pSettings||!pSettings->section_exist("hud_font_medium"))return;\n        if(!font)font.reset(new CGameFont("hud_font_medium"));',
     '''    bool cst_hud_frame_live=false;
-    void render_labels(){
-        if(!cst_hud_frame_live||!g_pGameLevel||!cst_runtime::world_ready()){
-            font.reset();
-            return;
-        }''')
-edit(hook,'    void shutdown() {',
-    '''    void shutdown() {
+    void release_hud(){
         cst_hud_frame_live=false;
         font.reset();
+    }
+    bool acquire_hud_font(){
+        if(!cst_hud_frame_live||!g_pGameLevel||!Level().cst_hud_world.ready()||
+           !cst_runtime::world_ready()||Device.IsAnselActive||!GEnv.Render||
+           !pSettings||!pSettings->section_exist("hud_font_medium"))return false;
+        if(!font)font.reset(new CGameFont("hud_font_medium"));
+        return true;
+    }
+    void native_draw(){
+        if(!acquire_hud_font())return;''')
+edit(hook,'''        if(!font){
+            if(!pSettings||!pSettings->section_exist("hud_font_medium"))return;
+            font.reset(new CGameFont("hud_font_medium"));
+        }''','        if(!acquire_hud_font())return;')
+edit(hook,'    void shutdown() {',
+    '''    void shutdown() {
+        release_hud();
         cst_shutdown::write("CST HUD disabled before shutdown");''')
-# The trace header is present in the engine and safe before renderer teardown.
-# Use the generated include as an anchor instead of relying on a PCH.
+edit(hook,'    void before_quick_load() {',
+    '    void before_quick_load() {\n        release_hud();')
 edit(hook,'#include "cst_npc_binding.hpp"',
     '#include "xrCore/cst_shutdown_trace.hpp"\n#include "cst_npc_binding.hpp"')
 edit(hook,'cst_runtime::world_ready()=(gate==0);',
     '''cst_runtime::world_ready()=(gate==0);
-        cst_hud_frame_live=(gate==0);
+        cst_hud_frame_live=(gate==0)&&level.cst_hud_world.ready();
         if(!cst_hud_frame_live)font.reset();''')
 # A valid host graph goal must not require a valid *old* local goal.
 # The existing expire path validates the saved local vertex before restoring.
@@ -3262,6 +3297,130 @@ edit(authority_mail,'reconcile==r.reconcile&&entities==r.entities&&Clock::now()'
 copyfile("ci/authority_mailbox_test.cpp","tests/authority_mailbox_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_authority_mailbox_test tests/authority_mailbox_test.cpp)\nadd_test(NAME authority_mailbox COMMAND cst_authority_mailbox_test)\n")
+# Consume a distinct accepted snapshot on this frame. Duplicate network
+# reads still run through the native revision gate and cannot confirm an NPC.
+edit(hook,"            if(replica.apply(snapshot.data(),map,changes)) {",
+    "            const auto prior_revision=replica.revision;\n            if(replica.apply(snapshot.data(),map,changes)) {")
+edit(hook,"                if(npc_tracks.update(replica,seconds(now)))",
+    "                if(replica.revision!=prior_revision)npc_scan=now;\n                if(npc_tracks.update(replica,seconds(now)))")
+edit(hook,"        const auto admission=unified_authority.accept",
+    "        const auto observed_at=cst_ai_authority::SessionAuthority::Clock::now();\n        const auto reason=unified_authority.admission_reason(replica.owner,map,observed_at);\n        const auto admission=unified_authority.accept")
+edit(hook,"unified_authority.accept(replica.owner,replica.revision,map)","unified_authority.accept(replica.owner,replica.revision,map,observed_at)")
+edit(hook,'[CST A-Life authority] owner=%u map=%s live_revision=%llu",',
+    '[CST A-Life authority] owner=%u map=%s live_revision=%llu reason=%s",')
+edit(hook,"replica.owner,map,static_cast<unsigned long long>(replica.revision));",
+    "replica.owner,map,static_cast<unsigned long long>(replica.revision),reason);")
+edit(hook,"if(n<=0) {replica.clear();clear_npc();return;}",
+    '''if(n<=0) {
+                if(replica.owner)Msg("[CST A-Life authority] cleared reason=world_unavailable");
+                replica.clear();clear_npc();return;
+            }''')
+edit(hook,"else {if(unified_authority.clear())cst_zone::mailbox.reset();cst_spawn_profile",
+    '''else {if(unified_authority.clear()){
+                Msg("[CST A-Life authority] cleared reason=empty_world");cst_zone::mailbox.reset();
+            }cst_spawn_profile''')
+# The exact-point API is used only for confirmed ordinary humans. A
+# suspended local game/patrol/no-path request stays in the stalker's target
+# parameters. The current frame and native level/detail paths follow the lease.
+edit(hook,"                       npc->movement().cst_follow(vertex)){",
+    "                       npc->movement().cst_follow(vertex,&at)){")
+edit(follow,'    else if(m_path_type!=MovementManager::ePathTypeLevelPath)reason="path_type";',
+    '''    else if(m_path_type!=MovementManager::ePathTypeLevelPath&&
+        !(exact&&(m_path_type==MovementManager::ePathTypeNoPath||
+           m_path_type==MovementManager::ePathTypePatrolPath||
+           m_path_type==MovementManager::ePathTypeGamePath)))reason="path_type";''')
+edit(move_header,"    Fvector m_cst_goal{},m_cst_local_detail{};",
+    "    EPathType m_cst_local_path{};\n    Fvector m_cst_goal{},m_cst_local_detail{};")
+edit(move_header,"    void cst_cancel_follow();",
+    "    const Fvector* cst_exact_goal() const;\n    void cst_cancel_follow();")
+edit(follow,"        m_cst_local_vertex = level_dest_vertex_id();",
+    "        m_cst_local_path=m_path_type;\n        m_cst_local_vertex = level_dest_vertex_id();")
+edit(follow,"    if(exact)m_cst_goal=*exact;",
+    '''    if(exact){
+        m_cst_goal=*exact;
+        set_path_type(MovementManager::ePathTypeLevelPath);
+    }''')
+# Keep the entire lease implementation in the native include so the route
+# regression can execute the same acquisition, validity and release paths.
+old_active='''bool CMovementManager::cst_follow_active() const{
+    return m_cst_vertex!=u32(-1)&&cst_ai_authority::valid(m_cst_epoch,m_cst_until,Device.dwTimeGlobal)&&
+        m_path_type==ePathTypeLevelPath&&enabled()&&object().cst_can_follow()&&
+        ai().get_level_graph()&&ai().level_graph().valid_vertex_id(m_cst_vertex)&&restrictions().accessible(m_cst_vertex);
+}'''
+edit(move_source,old_active,"")
+edit(follow,"void CMovementManager::cst_expire_follow()",
+    '''bool CMovementManager::cst_follow_active() const{
+    if(m_cst_vertex==u32(-1)||!cst_ai_authority::valid(m_cst_epoch,m_cst_until,Device.dwTimeGlobal)||
+       m_path_type!=MovementManager::ePathTypeLevelPath||!enabled()||!object().cst_can_follow())return false;
+    const auto* graph=ai().get_level_graph();
+    return graph&&graph->valid_vertex_id(m_cst_vertex)&&restrictions().accessible(m_cst_vertex)&&
+        (!m_cst_exact||(graph->inside(m_cst_vertex,m_cst_goal)&&restrictions().accessible(m_cst_goal)));
+}
+
+void CMovementManager::cst_expire_follow()''')
+edit(follow,'''    if (cst_ai_authority::valid(m_cst_epoch,m_cst_until,Device.dwTimeGlobal) && m_path_type==MovementManager::ePathTypeLevelPath &&
+        object().cst_can_follow() && restrictions().accessible(m_cst_vertex)) return;''',
+    "    if(cst_follow_active())return;")
+edit(follow,"void CMovementManager::cst_cancel_follow()",
+    '''const Fvector* CMovementManager::cst_exact_goal() const
+{
+    return m_cst_exact&&cst_follow_active()?&m_cst_goal:nullptr;
+}
+
+void CMovementManager::cst_cancel_follow()''')
+# If an ordinary stalker originally had a level path without a usable
+# destination, releasing ownership must not leave the host point as its goal.
+edit(follow,"        m_path_actuality = false;\n    }\n}",
+    '''        m_path_actuality = false;
+    }else if(restore&&m_cst_local_path==MovementManager::ePathTypeLevelPath&&
+        object().cst_can_follow()&&ai().get_level_graph()){
+        const auto vertex=object().ai_location().level_vertex_id();
+        const auto& at=object().Position();
+        const auto& graph=ai().level_graph();
+        if(graph.valid_vertex_id(vertex)&&graph.inside(vertex,at)&&
+           restrictions().accessible(vertex)&&restrictions().accessible(at)){
+            level_path().set_dest_vertex(vertex);
+            detail().set_dest_position(at);
+            m_path_actuality=false;
+        }
+    }
+    if(restore)set_path_type(m_cst_local_path);
+}''')
+edit(root/"CustomMonster.cpp","    auto* owner=smart_cast<CInventoryOwner*>(this);\n    return !owner ||",
+    '''    if(auto* stalker=smart_cast<CAI_Stalker*>(this)){
+        auto& move=stalker->movement();
+        if(stalker->wounded()||move.current_params().cover()||move.target_params().cover())return false;
+    }
+    auto* owner=smart_cast<CInventoryOwner*>(this);
+    return !owner ||''')
+stalker_move=root/"stalker_movement_manager_base.cpp"
+edit(stalker_move,'#include "StdAfx.h"','#include "StdAfx.h"\n#include "cst_ai_authority.hpp"')
+edit(stalker_move,"    m_current = m_target;\n    update(m_current);",
+    '''    m_current = m_target;
+    if(const auto* goal=cst_exact_goal()){
+        const auto& at=object().Position();
+        const bool reached=cst_ai_authority::position_aligned(at.x-goal->x,at.y-goal->y,at.z-goal->z,true);
+        m_current.m_path_type=MovementManager::ePathTypeLevelPath;
+        m_current.desired_position(goal);
+        if(reached)m_current.m_movement_type=eMovementTypeStand;
+        else if(m_current.m_movement_type==eMovementTypeStand)m_current.m_movement_type=eMovementTypeWalk;
+    }
+    update(m_current);''')
+edit(manager,"    bool cst_rest_grant(const std::string& name,unsigned phase);",
+    "    bool cst_rest_grant(const std::string& name,unsigned phase);\n    bool cst_rest_continue(const std::string& next);")
+edit(hook,"rest_rejected=0, rest_waiting=0;","rest_rejected=0, rest_waiting=0, rest_continued=0;")
+edit(hook,'rest_rejected=%u rest_waiting=%u",','rest_rejected=%u rest_waiting=%u rest_continued=%u",')
+edit(hook,"rest_braked,rest_granted,rest_rejected,rest_waiting);","rest_braked,rest_granted,rest_rejected,rest_waiting,rest_continued);")
+edit(hook,"                            }else ++rest_waiting;",
+    '''                            }else{
+                                ++rest_waiting;
+                                if(auto* stalker=smart_cast<CAI_Stalker*>(npc))
+                                    if(stalker->animation().cst_rest_continue(host.detail.rest_cycle))++rest_continued;
+                            }''',2)
+
+copyfile("ci/native_route_test.cpp","tests/native_route_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_native_route_test tests/native_route_test.cpp)\nadd_test(NAME native_route_lease COMMAND cst_native_route_test)\n")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")

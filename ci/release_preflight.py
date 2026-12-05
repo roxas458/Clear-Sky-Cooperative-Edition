@@ -47,7 +47,7 @@ if "--generated" in sys.argv:
     assert "population_history.update(local,snapshot,now)" in population_hook
     assert "population_history.clear()" in population_hook
     assert "cst_ai_authority::SessionAuthority unified_authority;" in population_hook
-    assert "unified_authority.accept(replica.owner,replica.revision,map)" in population_hook
+    assert "unified_authority.accept(replica.owner,replica.revision,map,observed_at)" in population_hook
     assert "unified_authority.allows_offline(snapshot.owner,snapshot.census.scope," in population_hook
     assert "mailbox.configure(role,map,unified_offline,snapshot," in population_hook
     assert "unified_offline&&entity_replication,unified_authority.deadline()" in population_hook
@@ -162,11 +162,23 @@ if "--generated" in sys.argv:
     assert "runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop)" in level
     assert "cst_runtime::controller().blocked())return;" in runtime_hook
     assert "cst_runtime::controller().note_shutdown(unloaded);" in runtime_hook
-    assert "if(!cst_hud_frame_live||!g_pGameLevel||!cst_runtime::world_ready())" in runtime_hook
-    assert "cst_hud_frame_live=(gate==0);" in runtime_hook
+    assert "cst_hud_frame_live=(gate==0)&&level.cst_hud_world.ready();" in runtime_hook
     assert 'cst_shutdown::write("CST HUD disabled before shutdown");' in runtime_hook
-    hud_render = runtime_hook.split("void render_labels(){",1)[1]
-    assert hud_render.index("if(!cst_hud_frame_live") < hud_render.index('font.reset(new CGameFont("hud_font_medium"))')
+    assert runtime_hook.count('new CGameFont("hud_font_medium")') == 1
+    acquire = runtime_hook.split("bool acquire_hud_font(){",1)[1].split("void native_draw()",1)[0]
+    assert acquire.index("!cst_hud_frame_live||!g_pGameLevel||!Level().cst_hud_world.ready()") < acquire.index("new CGameFont")
+    for entry in ("void native_draw(){", "void render_labels(){"):
+        draw = runtime_hook.split(entry,1)[1].split("\n    }",1)[0]
+        assert draw.index("if(!acquire_hud_font())return;") < draw.index("font->")
+    game_root = root / "upstream/src/xrGame"
+    level_start = (game_root / "Level_start.cpp").read_text(encoding="utf-8")
+    quick_load = (game_root / "GamePersistent.cpp").read_text(encoding="utf-8")
+    assert level_start.index("cst_hud_world.begin_load()") < level_start.index("cst_hud_world.finish_load()")
+    assert level_start.rindex("DestroyLevel(",0,level_start.index("cst_hud_world.finish_load()")) < level_start.index("CurrentGameUI()->OnConnected()") < level_start.index("cst_hud_world.finish_load()")
+    assert "CLevel::net_Stop()\n{\n    cst_hud_world.stop();" in (game_root / "Level_network.cpp").read_text(encoding="utf-8")
+    assert "CLevel::~CLevel()\n{\n    cst_hud_world.stop();" in level
+    assert "CGamePersistent::OnAppEnd()\n{\n    CstHudWorld::end_app();\n    cst_release_hud();" in quick_load
+    assert quick_load.index("cst_hud_world.begin_reload()") < quick_load.index("game->restart_simulator(saved_name)") < quick_load.index("cst_hud_world.finish_reload()")
     follow_source=(root / "upstream/src/xrGame/cst_npc_follow.inc").read_text(encoding="utf-8")
     assert "m_cst_local_vertex=u32(-1); // no stale destination to restore" in follow_source
     assert '[CST NPC route reject]' in follow_source
@@ -179,6 +191,13 @@ if "--generated" in sys.argv:
     assert "if(m_cst_exact&&cst_follow_active())" in movement_source
     assert "detail().set_dest_position(m_cst_goal)" in movement_source
     assert movement_source.index('#include "cst_ai_authority.hpp"') < movement_source.index("cst_ai_authority::precise_goal_changed("), "AI authority header must precede its first use"
+    current_move = (game_root / "stalker_movement_manager_base.cpp").read_text(encoding="utf-8")
+    update = current_move.split("    m_current = m_target;",1)[1].split("    update(m_current);",1)[0]
+    assert "if(const auto* goal=cst_exact_goal())" in update and "m_current.desired_position(goal)" in update
+    assert "m_current.m_movement_type=eMovementTypeWalk" in update and "m_target." not in update
+    assert "if(restore)set_path_type(m_cst_local_path)" in follow_source and "cst_follow(vertex,&at)" in movement_hook
+    assert "if(replica.revision!=prior_revision)npc_scan=now;" in movement_hook
+    assert "cst_rest_continue(host.detail.rest_cycle))++rest_continued" in movement_hook
     assert "[CST NPC position]" in movement_hook
     assert runtime_hook.index("if(stop) stop();") < runtime_hook.index("FreeLibrary(module)")
     assert "CstAction::ConfirmDeactivate" in page and "cst_runtime_deactivate()" in page
@@ -286,6 +305,12 @@ if "--generated" in sys.argv:
     assert "torch_fill_->set_type(IRender_Light::POINT)" in remote_visual
     assert "torch_fill_->set_active(true)" in remote_visual
     assert "torch_fill_->set_active(false)" in remote_visual and "torch_fill_.destroy()" in remote_visual
+    assert "update_attachment(observed.attachments,observed.torch_on)" in apply_pose
+    assert 'LL_BoneID(pSettings->r_string(section,"light_trace_bone"))' in remote_visual
+    assert "item.trace_bone,item.trace_visible,torch_on)" in remote_visual
+    assert "torch_light_->set_active(false)" in remote_visual and "torch_light_.destroy()" in remote_visual
+    assert apply_pose.index("previous_motion_=p.motion;previous_grounding_=grounding;\n        }") < apply_pose.index("update_torso(") < apply_pose.index("anim->UpdateTracks()")
+    assert "def->bone_or_part!=part" in remote_visual and "cycle!=torso_cycle_" in remote_visual
     assert "[CST remote torch]" in remote_visual
     assert "clear_torch();remove_recognition();" in remote_visual
     assert "clear_torch();clear_attachment();actor_state_={};" in remote_visual

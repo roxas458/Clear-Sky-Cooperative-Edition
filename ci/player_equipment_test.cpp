@@ -2,7 +2,30 @@
 #include <cassert>
 #include <iostream>
 using namespace cst_equipment;
+struct TorchMesh {
+    bool shell_visible=true, trace_visible=true;
+    unsigned changes=0,invalidations=0,calculations=0;
+    void LL_SetBoneVisible(unsigned short bone,bool on,bool recursive){
+        if(bone==0)shell_visible=on;
+        if(bone==3&&recursive)trace_visible=on;
+        ++changes;
+    }
+    void CalculateBones_Invalidate(){++invalidations;}
+    void CalculateBones(bool force){if(force)++calculations;}
+};
 int main(){
+    TorchMesh mesh;
+    int visible=-1;
+    for(bool on:{false,false,true,true,false})
+        cst_equipment::update_torch_trace(mesh,3,visible,on);
+    if(mesh.trace_visible||!mesh.shell_visible||mesh.changes!=3||
+       mesh.invalidations!=3||mesh.calculations!=3)return 1;
+    using cst_equipment::torso_cycle;
+    if(torso_cycle(1,0)!="norm_torso_1_aim_1"||torso_cycle(2,0)!="norm_torso_2_aim_1"||
+       torso_cycle(2,1)!="norm_torso_2_aim_2"||torso_cycle(2,2)!="norm_torso_2_aim_3"||
+       torso_cycle(2,3)!="norm_torso_2_escape_0"||torso_cycle(1,4)!="cr_torso_1_aim_1"||
+       torso_cycle(0,0)!="norm_torso_0_aim_0"||torso_cycle(14,4)!="cr_torso_0_aim_0")return 1;
+
     const std::array<std::string,2> models{{"actors\\stalker_neutral\\stalker_neutral_1.ogf","actors\\stalker_nebo\\stalker_nebo_1.ogf"}};
     std::array<bool,2> available{{true,true}};
     auto a=choose("ACTORS/Stalker_Neutral/Stalker_Neutral_1",models,available);

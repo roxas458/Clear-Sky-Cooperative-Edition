@@ -484,6 +484,17 @@ int main(){
     assert(walking.stationary.empty()&&!walking.plan(7)->animation);
     ah.detail.speed=0;ah.detail.rest_cycle="norm_idle_0";
     assert(frame(5).stationary.empty()&&frame(6).stationary.empty());
+    life.clear();
+    ah.detail.rest_cycle="sit_1_idle_3";ah.detail.gait=1;
+    assert(frame(1).stationary.empty()&&frame(2).rest_confirmed.count(7));
+    ah.detail.rest_cycle="sit_2_idle_1";ah.detail.gait=2;
+    auto pending_seat=frame(3);
+    assert(pending_seat.stationary.count(7)&&!pending_seat.plan(7)->animation);
+    assert(frame(4).rest_confirmed.count(7));
+    assert(cst_rest_animation::seated_handover("sit_1_idle_3","sit_idle_1_to_sit_idle_2"));
+    assert(!cst_rest_animation::seated_handover("sit_1_idle_3","sit_1_to_idle_0"));
+    assert(!cst_rest_animation::seated_handover("sit_1_idle_3",""));
+    assert(!cst_rest_animation::seated_handover("sit_1_idle_3","norm_run_0"));
     // NoMix is permitted for stationary specific loops only.
     using cst_rest_animation::definition_allowed;
     assert(definition_allowed("sit_idle_0",false,false,false,true));

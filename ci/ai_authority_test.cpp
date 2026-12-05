@@ -44,11 +44,15 @@ int main(){
     using A=SessionAuthority::Acceptance;
     const auto at=SessionAuthority::Clock::now();
     const auto ms=[](int n){return std::chrono::milliseconds(n);};
-    if(authority.allows_offline(1,"marsh",at)||
+    if(std::string(authority.admission_reason(1,"marsh",at))!="first_observation"||
+       authority.allows_offline(1,"marsh",at)||
        authority.accept(0,1,"marsh",at)!=A::Rejected||
        authority.accept(1,0,"marsh",at)!=A::Rejected||
        authority.accept(1,1,"-",at)!=A::Rejected||
        authority.accept(1,1,"marsh",at)!=A::Changed||
+       std::string(authority.admission_reason(1,"marsh",at+ms(2500)))!="continued"||
+       std::string(authority.admission_reason(1,"marsh",at+ms(2501)))!="lease_expired"||
+       std::string(authority.admission_reason(2,"marsh",at))!="owner_or_map_changed"||
        !authority.allows_offline(1,"marsh",at)||
        authority.deadline()!=at+ms(2500)||
        authority.allows_offline(2,"marsh",at)||
