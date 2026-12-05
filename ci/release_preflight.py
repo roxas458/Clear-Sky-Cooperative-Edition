@@ -339,6 +339,12 @@ if "--generated" in sys.argv:
     assert "->LL_MotionDefName_dbg(" not in animation
     assert "cst_rest_animation::correction" in animation and "m_cst_rest_phase_pending=false" in animation
     assert "cst_rest_animation::definition_allowed" in animation
+    assert "cst_rest_animation::native_seated_agreement" in animation
+    assert "cst_rest_animation::terminal_seated_hold" in animation
+    assert "result=native_seated_agreement" in animation
+    assert "result=terminal_seated_hold" in animation
+    assert "result=released reason=%s" in animation
+    assert "local_script_owner" in animation and "local_global_selector" in animation
     assert "m_cst_rest_replay.finish();" in animation and "m_cst_rest_replay.blocked()" in animation
     assert "if(new_occurrence&&m_cst_rest_playing)" in animation
     assert "m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);" in animation

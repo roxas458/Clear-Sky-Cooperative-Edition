@@ -107,6 +107,16 @@ inline bool seated_posture(const std::string& name){
 inline bool seated_handover(const std::string& from,const std::string& to){
     return seated_posture(from)&&seated_posture(to);
 }
+// Build 86: compatible native seated playback is already a valid visual
+// posture. Never replace a live script callback or a movement controller.
+inline bool native_seated_agreement(const std::string& local,const std::string& host){
+    return posture_variant(local,false)&&posture_variant(host,false);
+}
+// Only a finite seated idle or seated-to-seated transition may retain its
+// last visual frame. No hold for standing, activity, or root-motion clips.
+inline bool terminal_seated_hold(const std::string& clip,bool finite,bool already_complete){
+    return finite&&!already_complete&&seated_posture(clip);
+}
 // Optional one-shot transition names; require an explicitly resting family
 // and a transition marker. A local motion definition must also be stop-at-end.
 inline bool transition_allowed(const std::string& name){

@@ -80,14 +80,35 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
         return false;
     };
     if(!m_skeleton_animated||!object().cst_can_follow())return reject("native_guard");
-    if(!m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier)
-        return reject("local_animation_owner");
+    if(object().animation_movement_controlled())return reject("root_controller");
     if(!cst_rest_animation::clip_allowed(name)||!cst_rest_animation::phase_valid(phase))return reject("invalid_clip");
+    if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return reject("moving");
+    // A native seated script that is already presenting a compatible idle
+    // must keep its own callback and queue. Acknowledge only observed
+    // posture agreement; do not pretend its exact clip or phase is replicated.
+    if(!m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier){
+        unsigned native_phase=cst_rest_animation::unknown_phase;
+        const auto native=cst_rest_sample(native_phase);
+        if(cst_rest_animation::native_seated_agreement(native,name)){
+            const auto now=Device.dwTimeGlobal;
+            if(!m_cst_rest_grant_log_at||now-m_cst_rest_grant_log_at>=8000){
+                m_cst_rest_grant_log_at=now;
+                Msg("[CST NPC rest receive] native=%u name=%s clip=%s local=%s result=native_seated_agreement",
+                    object().ID(),object().cName().c_str(),name.c_str(),native.c_str());
+            }
+            cst_rest_reset();
+            return true;
+        }
+        // Keep script/global owner protection, but distinguish the cause
+        // rather than folding all four ownership cases into one message.
+        return reject(!m_script_animations.empty()?"local_script_owner":
+            m_global_selector?"local_global_selector":
+            m_global_callback?"local_global_callback":"local_global_modifier");
+    }
     const auto motion=m_skeleton_animated->ID_Cycle_Safe(name.c_str());
     if(!motion)return reject("missing_local_motion");
     const auto* def=m_skeleton_animated->LL_GetMotionDef(motion);
     if(!cst_rest_definition(name,def))return reject("definition_rejected");
-    if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return reject("moving");
     if((def->flags&esmStopAtEnd)&&phase==cst_rest_animation::unknown_phase)return reject("unknown_finite_phase");
     const bool new_occurrence=m_cst_rest_replay.observe(name,phase,(def->flags&esmStopAtEnd)!=0);
     if(new_occurrence&&m_cst_rest_playing){
@@ -109,6 +130,9 @@ bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
     const auto epoch=cst_ai_authority::current();
     if(!m_cst_rest_playing||m_cst_rest_epoch+1!=epoch||
        !cst_ai_authority::time_valid(m_cst_rest_until,Device.dwTimeGlobal)||
+       !object().cst_can_follow()||object().animation_movement_controlled()||
+       !m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier||
+       !cst_rest_animation::stationary(std::abs(object().movement().speed()))||
        !cst_rest_animation::seated_handover(m_cst_rest_name,next))return false;
     // Keep only the already playing blend until its original deadline.
     // The new motion still needs two observations and local validation.
@@ -125,15 +149,27 @@ void CStalkerAnimationManager::cst_rest_reset(){
 bool CStalkerAnimationManager::cst_rest_play(){
     const bool ready=m_skeleton_animated&&!m_cst_rest_name.empty()&&
         cst_ai_authority::valid(m_cst_rest_epoch,m_cst_rest_until,Device.dwTimeGlobal)&&
-        object().cst_can_follow()&&m_script_animations.empty()&&
+        object().cst_can_follow()&&!object().animation_movement_controlled()&&m_script_animations.empty()&&
         !m_global_selector&&!m_global_callback&&!m_global_modifier&&
         cst_rest_animation::stationary(std::abs(object().movement().speed()));
     if(ready){
-        if(m_cst_rest_replay.blocked())return false;
+        // A completed seated occurrence may keep its own live terminal
+        // frame until the same lease expires or a fresh occurrence arrives.
+        if(m_cst_rest_replay.blocked()){
+            if(m_cst_rest_playing&&cst_rest_animation::seated_posture(m_cst_rest_name)&&
+               cst_live_rest_blend(*m_skeleton_animated,m_cst_rest_pair))return true;
+            if(m_cst_rest_playing){
+                global().reset();head().reset();torso().reset();legs().reset();
+                m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
+                m_cst_rest_playing=false;
+            }
+            return false;
+        }
         const auto motion=m_skeleton_animated->ID_Cycle_Safe(m_cst_rest_name.c_str());
         const auto* def=motion?m_skeleton_animated->LL_GetMotionDef(motion):nullptr;
         if(cst_rest_definition(m_cst_rest_name,def)){
             bool first=!m_cst_rest_playing||m_cst_rest_pair.animation()!=motion;
+            bool terminal_hold=false;
             if(!m_cst_rest_playing){
                 global().reset();head().reset();torso().reset();legs().reset();
                 m_cst_rest_playing=true;
@@ -142,13 +178,16 @@ bool CStalkerAnimationManager::cst_rest_play(){
             // Never restart a finite transition just because its blend ended.
             if(!first&&!cst_live_rest_blend(*m_skeleton_animated,m_cst_rest_pair)){
                 if(def->flags&esmStopAtEnd){
-                    global().reset();head().reset();torso().reset();legs().reset();
+                    terminal_hold=cst_rest_animation::terminal_seated_hold(m_cst_rest_name,true,m_cst_rest_replay.blocked());
                     m_cst_rest_replay.finish();
-                    m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
-                    m_cst_rest_playing=false;
-                    // Keep the completed occurrence until a new clip, clear
-                    // phase wrap, or expiry. Do not replay on each snapshot.
-                    return false;
+                    if(!terminal_hold){
+                        global().reset();head().reset();torso().reset();legs().reset();
+                        m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
+                        m_cst_rest_playing=false;
+                        return false;
+                    }
+                    // Restore only the final visual frame, once per finite
+                    // seated occurrence. Never replay a completed transition.
                 }
                 m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
                 first=true;
@@ -173,13 +212,20 @@ bool CStalkerAnimationManager::cst_rest_play(){
                 global().reset();head().reset();torso().reset();legs().reset();
                 cst_rest_reset();return false;
             }
-            if(first||m_cst_rest_phase_pending){
+            if(first||m_cst_rest_phase_pending||terminal_hold){
                 const bool once=(def->flags&esmStopAtEnd)!=0;
                 for(u16 part=0;part<MAX_PARTS;++part)
                     for(u32 n=0;n<m_skeleton_animated->LL_PartBlendsCount(part);++n){
                         auto* blend=m_skeleton_animated->LL_PartBlend(part,n);
                         if(!blend||blend->motionID!=motion||blend->channel!=0||blend->Callback||
                            blend->blend_state()!=CBlend::eAccrue)continue;
+                        if(terminal_hold){
+                            // Only our callback-free channel-0 blends can be
+                            // frozen. Native script callbacks remain untouched.
+                            blend->timeCurrent=(std::max)(0.f,blend->timeTotal-SAMPLE_SPF-EPS);
+                            blend->playing=false;
+                            continue;
+                        }
                         const auto phase=cst_rest_animation::sample_phase(blend->timeCurrent,blend->timeTotal,once);
                         if(phase==cst_rest_animation::unknown_phase)continue;
                         const float local=static_cast<float>(phase)/1000.f;
@@ -190,6 +236,9 @@ bool CStalkerAnimationManager::cst_rest_play(){
                     }
                 m_cst_rest_phase_pending=false;
             }
+            if(terminal_hold)
+                Msg("[CST NPC playback] native=%u clip=%s result=terminal_seated_hold",
+                    unsigned(object().ID()),m_cst_rest_name.c_str());
             // This reports the actual live renderer blend, not merely
             // receipt of the host animation name.
             const auto now=Device.dwTimeGlobal;
@@ -208,7 +257,16 @@ bool CStalkerAnimationManager::cst_rest_play(){
         const auto now=Device.dwTimeGlobal;
         if(!m_cst_rest_play_log_at||now-m_cst_rest_play_log_at>=1000){
             m_cst_rest_play_log_at=now;
-            Msg("[CST NPC playback] native=%u clip=%s result=released",unsigned(object().ID()),m_cst_rest_name.c_str());
+            const char* reason=!m_skeleton_animated?"missing_model":
+                !cst_ai_authority::valid(m_cst_rest_epoch,m_cst_rest_until,now)?"lease_invalid":
+                !object().cst_can_follow()?"native_guard":
+                object().animation_movement_controlled()?"root_controller":
+                !m_script_animations.empty()?"local_script_owner":
+                m_global_selector?"local_global_selector":
+                m_global_callback?"local_global_callback":
+                m_global_modifier?"local_global_modifier":
+                !cst_rest_animation::stationary(std::abs(object().movement().speed()))?"moving":"definition_or_clip";
+            Msg("[CST NPC playback] native=%u clip=%s result=released reason=%s",unsigned(object().ID()),m_cst_rest_name.c_str(),reason);
         }
         global().reset();head().reset();torso().reset();legs().reset();
     }

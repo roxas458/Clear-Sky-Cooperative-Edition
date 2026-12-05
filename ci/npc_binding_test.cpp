@@ -495,6 +495,22 @@ int main(){
     assert(!cst_rest_animation::seated_handover("sit_1_idle_3","sit_1_to_idle_0"));
     assert(!cst_rest_animation::seated_handover("sit_1_idle_3",""));
     assert(!cst_rest_animation::seated_handover("sit_1_idle_3","norm_run_0"));
+    // Build 86: native callbacks are never replaced just to replicate
+    // another seated idle; completed non-seated actions cannot be frozen.
+    using cst_rest_animation::native_seated_agreement;
+    using cst_rest_animation::terminal_seated_hold;
+    assert(native_seated_agreement("sit_0_lazy_idle_0","sit_2_idle_1"));
+    assert(!native_seated_agreement("idle_0","sit_2_idle_1"));
+    assert(!native_seated_agreement("sit_0_idle_1","sit_1_to_idle_0"));
+    assert(!native_seated_agreement("sit_0_idle_1","idle_0_to_sit_2"));
+    assert(!native_seated_agreement("sit_attack_0","sit_2_idle_1"));
+    assert(terminal_seated_hold("sit_0_lazy_idle_0",true,false));
+    assert(terminal_seated_hold("sit_idle_1_to_sit_idle_2",true,false));
+    assert(!terminal_seated_hold("sit_0_idle_1",true,true));
+    assert(!terminal_seated_hold("sit_0_idle_1",false,false));
+    assert(!terminal_seated_hold("sit_1_to_idle_0",true,false));
+    assert(!terminal_seated_hold("idle_0_to_sit_2",true,false));
+    assert(!terminal_seated_hold("guitar_begin_0",true,false));
     // NoMix is permitted for stationary specific loops only.
     using cst_rest_animation::definition_allowed;
     assert(definition_allowed("sit_idle_0",false,false,false,true));
