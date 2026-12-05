@@ -71,13 +71,6 @@ inline bool precise_goal_changed(float dx,float dy,float dz){
     const float d2=dx*dx+dy*dy+dz*dz;
     return std::isfinite(d2)&&d2>=.1f*.1f;
 }
-// A stationary remote destination is still a movement goal until aligned.
-inline unsigned convergence_gait(bool parked,bool aligned,float host_speed,unsigned host_gait){
-    if(parked)return 1;
-    if(!std::isfinite(host_speed))return 0;
-    if(!aligned)return host_speed>.15f&&host_gait==3?3u:2u;
-    return host_speed>.15f?(host_gait>=2&&host_gait<=3?host_gait:2u):0u;
-}
 inline bool destination_changed(uint32_t current_vertex,uint32_t target_vertex){
     return current_vertex!=target_vertex;
 }

@@ -3040,37 +3040,26 @@ for doc in (new,p):
         f.write("\n0.74.8 Native Seamless Transition, phase 1: guarded same-process private locator transitions, three profiles, cache refresh and rollback regression. The production lobby still uses the validated 0.74.7 process handoff. See NATIVE_SEAMLESS_TRANSITION_0748.md.\n")
 # Build 81: Level destruction cleared the old HUD font, but a late
 # render callback allocated another one before application teardown.
-# A frame cannot reopen a closed level lifetime. Only CLevel construction
-# opens the next lifetime; net_Stop closes it before object teardown.
-copyfile("ci/cst_hud_lifecycle.hpp",root/"cst_hud_lifecycle.hpp")
-edit(root/"Level.cpp",'#include "pch_script.h"',
-    '#include "pch_script.h"\n#include "cst_hud_lifecycle.hpp"')
-edit(root/"Level.cpp",'    g_bDebugEvents = strstr(Core.Params, "-debug_ge") != nullptr;',
-    '    cst_hud_lifecycle::level.begin_level();\n    g_bDebugEvents = strstr(Core.Params, "-debug_ge") != nullptr;')
-edit(root/"Level_network.cpp",'#include "pch_script.h"',
-    '#include "pch_script.h"\n#include "cst_hud_lifecycle.hpp"')
-edit(root/"Level_network.cpp",'void CLevel::net_Stop()\n{',
-    'void CLevel::net_Stop()\n{\n    cst_hud_lifecycle::level.end_level();')
+# Only a fresh ready level frame may enable the HUD after shutdown.
 edit(hook,'    void render_labels(){',
     '''    bool cst_hud_frame_live=false;
     void render_labels(){
-        if(!cst_hud_lifecycle::level.allows_frame(cst_hud_frame_live)||!g_pGameLevel||!cst_runtime::world_ready()){
+        if(!cst_hud_frame_live||!g_pGameLevel||!cst_runtime::world_ready()){
             font.reset();
             return;
         }''')
 edit(hook,'    void shutdown() {',
     '''    void shutdown() {
         cst_hud_frame_live=false;
-        cst_hud_lifecycle::level.end_level();
         font.reset();
         cst_shutdown::write("CST HUD disabled before shutdown");''')
 # The trace header is present in the engine and safe before renderer teardown.
 # Use the generated include as an anchor instead of relying on a PCH.
 edit(hook,'#include "cst_npc_binding.hpp"',
-    '#include "xrCore/cst_shutdown_trace.hpp"\n#include "cst_hud_lifecycle.hpp"\n#include "cst_npc_binding.hpp"')
+    '#include "xrCore/cst_shutdown_trace.hpp"\n#include "cst_npc_binding.hpp"')
 edit(hook,'cst_runtime::world_ready()=(gate==0);',
     '''cst_runtime::world_ready()=(gate==0);
-        cst_hud_frame_live=cst_hud_lifecycle::level.allows_frame(gate==0);
+        cst_hud_frame_live=(gate==0);
         if(!cst_hud_frame_live)font.reset();''')
 # A valid host graph goal must not require a valid *old* local goal.
 # The existing expire path validates the saved local vertex before restoring.
@@ -3273,21 +3262,6 @@ edit(authority_mail,'reconcile==r.reconcile&&entities==r.entities&&Clock::now()'
 copyfile("ci/authority_mailbox_test.cpp","tests/authority_mailbox_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_authority_mailbox_test tests/authority_mailbox_test.cpp)\nadd_test(NAME authority_mailbox COMMAND cst_authority_mailbox_test)\n")
-# Build 84: a guest can have a valid route but still stand when the
-# host is stationary. Request a native walking gait until position agrees.
-edit(hook,'''                        if(parked||host.detail.speed>.15f)
-                            npc->cst_apply_pose(host.detail.yaw,
-                                host.detail.locomotion?host.detail.stance:0,
-                                parked?1u:(host.detail.locomotion?host.detail.gait:0),parked);''',
-    '''                        const unsigned gait=cst_ai_authority::convergence_gait(
-                            parked,cst_npc_binding::position_aligned(here,host),
-                            host.detail.speed,host.detail.locomotion?host.detail.gait:0);
-                        if(gait)
-                            npc->cst_apply_pose(host.detail.yaw,
-                                host.detail.locomotion?host.detail.stance:0,gait,parked);''')
-copyfile("ci/hud_lifecycle_test.cpp","tests/hud_lifecycle_test.cpp")
-with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
-    f.write("\nadd_executable(cst_hud_lifecycle_test tests/hud_lifecycle_test.cpp)\nadd_test(NAME hud_lifecycle COMMAND cst_hud_lifecycle_test)\n")
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")

@@ -162,16 +162,11 @@ if "--generated" in sys.argv:
     assert "runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop)" in level
     assert "cst_runtime::controller().blocked())return;" in runtime_hook
     assert "cst_runtime::controller().note_shutdown(unloaded);" in runtime_hook
-    assert "if(!cst_hud_lifecycle::level.allows_frame(cst_hud_frame_live)||!g_pGameLevel||!cst_runtime::world_ready())" in runtime_hook
-    assert "cst_hud_frame_live=cst_hud_lifecycle::level.allows_frame(gate==0);" in runtime_hook
-    assert "cst_hud_lifecycle::level.begin_level();" in level
-    level_network=(root / "upstream/src/xrGame/Level_network.cpp").read_text(encoding="utf-8")
-    assert "void CLevel::net_Stop()\n{\n    cst_hud_lifecycle::level.end_level();" in level_network
-    assert "cst_hud_lifecycle::level.end_level();" in runtime_hook
-    assert "cst_ai_authority::convergence_gait(" in movement_hook
+    assert "if(!cst_hud_frame_live||!g_pGameLevel||!cst_runtime::world_ready())" in runtime_hook
+    assert "cst_hud_frame_live=(gate==0);" in runtime_hook
     assert 'cst_shutdown::write("CST HUD disabled before shutdown");' in runtime_hook
     hud_render = runtime_hook.split("void render_labels(){",1)[1]
-    assert hud_render.index("if(!cst_hud_lifecycle::level.allows_frame") < hud_render.index('font.reset(new CGameFont("hud_font_medium"))')
+    assert hud_render.index("if(!cst_hud_frame_live") < hud_render.index('font.reset(new CGameFont("hud_font_medium"))')
     follow_source=(root / "upstream/src/xrGame/cst_npc_follow.inc").read_text(encoding="utf-8")
     assert "m_cst_local_vertex=u32(-1); // no stale destination to restore" in follow_source
     assert '[CST NPC route reject]' in follow_source

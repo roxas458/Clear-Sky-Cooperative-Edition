@@ -38,15 +38,6 @@ int main(){
        planner_owned(false,true,true)||planner_owned(true,false,false)){
         std::cerr<<"FAIL unified NPC ownership policy\n";return 1;
     }
-    if(convergence_gait(false,false,0.f,1)!=2||
-       convergence_gait(false,false,.05f,0)!=2||
-       convergence_gait(false,false,1.f,3)!=3||
-       convergence_gait(false,true,0.f,1)!=0||
-       convergence_gait(false,true,1.f,0)!=2||
-       convergence_gait(true,true,0.f,1)!=1||
-       convergence_gait(false,false,std::numeric_limits<float>::quiet_NaN(),0)!=0){
-        std::cerr<<"FAIL stationary host route convergence\n";return 1;
-    }
     // Offline authority is scoped to fresh accepted native observations.
     // Repeated/older revisions never extend its lifetime.
     SessionAuthority authority;
