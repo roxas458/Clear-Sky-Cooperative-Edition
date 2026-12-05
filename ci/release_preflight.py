@@ -96,6 +96,12 @@ if "--generated" in sys.argv:
     assert 'op=="ACTORLIFE"' in server and "world.actor_registry.hide(id)" in server, "Missing actor lifecycle"
     assert 'op=="NATIVEGIVECHECK"' in server and "cst_native_transfer::preview(world.actor_registry" in server
     assert "d2<=9.0" in server
+    assert "cst_native_transfer::Book native_give;" in server
+    for op in ("NATIVEGIVEREQUEST","NATIVEGIVEDECIDE","NATIVEGIVEINBOX"):
+        assert op in server
+    transfer = (root / "src/cst_native_transfer.hpp").read_text(encoding="utf-8")
+    assert "approval is not delivery" in transfer and "native_give_nonce_conflict" in transfer
+    assert "Phase::Invalidated" in transfer and "Phase::Expired" in transfer
     contacts = (root / "upstream/src/xrGame/Level_Bullet_Manager.cpp").read_text(encoding="utf-8")
     assert "recognition.contacts(" in contacts and "CstOwnsPeerId(id,peer.handle.ticket)" in contacts
     assert "peer_hit?peer_contact.distance:distance" in contacts

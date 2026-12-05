@@ -38,7 +38,21 @@ with tempfile.TemporaryDirectory() as root:
                 assert h(f"NATIVEGIVECHECK {gid} {host[2]} {first[2]} {revision} 99")=="ERR native_give_item"
                 assert h("NATIVEGIVECHECK -1 1 1 1 3")=="ERR native_give_request"
                 assert h(f"NATIVEINVREAD {hid}")==observed
+                request=command.replace("NATIVEGIVECHECK","NATIVEGIVEREQUEST")+" 1"
+                pending=h(request)
+                assert " pending bandage 900" in pending,pending
+                assert h(request)==pending
+                assert g("NATIVEGIVEINBOX").startswith("NATIVEGIVEINBOX 1 1 | ")
+                decision=f"NATIVEGIVEDECIDE {hid} {host[2]} 1 "
+                assert h(decision+"accept")=="ERR native_give_recipient"
+                approved=g(decision+"accept")
+                assert " approved bandage 900" in approved,approved
+                assert g(decision+"accept")==approved
+                assert h(request)==approved
+                assert h(f"NATIVEINVREAD {hid}")==observed
                 assert h("POSEACTOR2 marsh 10 0 0 0 1 0 csky 1 0 1").startswith("STATE ")
+                assert " invalidated " in h(decision+"status")
+                assert g(decision+"accept")=="ERR native_give_not_pending"
                 assert h(command)=="ERR native_give_distance"
                 pose(h,hid,1)
                 assert pose(g,gid,2)[2]==first[2]

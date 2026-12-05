@@ -28,4 +28,127 @@ inline std::string preview(const cst_actor_registry::Registry& registry,
         <<row.section<<' '<<row.condition;
     return out.str();
 }
+
+// Negotiation only: approval is not delivery, escrow, or a mutation permit.
+// A sender has one bounded request per live binding. Retain its nonce
+// watermark even after cancellation/expiry, until the binding is retired.
+enum class Phase { Pending, Approved, Declined, Cancelled, Expired, Invalidated };
+inline const char* phase_name(Phase p){
+    switch(p){
+    case Phase::Pending:return "pending";
+    case Phase::Approved:return "approved";
+    case Phase::Declined:return "declined";
+    case Phase::Cancelled:return "cancelled";
+    case Phase::Expired:return "expired";
+    default:return "invalidated";
+    }
+}
+inline bool live(Phase p){return p==Phase::Pending||p==Phase::Approved;}
+using Clock=cst_actor_registry::Clock;
+struct Request {
+    unsigned from=0,to=0,item=0;
+    uint64_t from_binding=0,to_binding=0,revision=0,nonce=0;
+    cst_native_inventory::Item observation;
+    Phase phase=Phase::Pending;
+    Clock::time_point deadline{};
+};
+class Book {
+    std::map<unsigned,Request> rows_;
+    static bool bound(const cst_actor_registry::Registry& registry,
+        unsigned id,uint64_t binding,Clock::time_point now){
+        const auto* actor=registry.current(id,now);
+        return actor&&actor->alive&&actor->binding==binding;
+    }
+    static bool same_request(const Request& a,const Request& b){
+        return a.from==b.from&&a.to==b.to&&a.item==b.item&&a.from_binding==b.from_binding&&
+            a.to_binding==b.to_binding&&a.revision==b.revision&&a.nonce==b.nonce;
+    }
+    static void write(std::ostream& out,const Request& r){
+        out<<r.from<<' '<<r.from_binding<<' '<<r.to<<' '<<r.to_binding<<' '
+           <<r.nonce<<' '<<r.revision<<' '<<r.item<<' '<<phase_name(r.phase)<<' '
+           <<r.observation.section<<' '<<r.observation.condition;
+    }
+    static std::string response(const Request& r){
+        std::ostringstream out;out<<"NATIVEGIVESTATE 1 ";write(out,r);return out.str();
+    }
+public:
+    template<class Nearby> void refresh(const cst_actor_registry::Registry& registry,
+        Nearby nearby,Clock::time_point now){
+        for(auto it=rows_.begin();it!=rows_.end();){
+            auto& r=it->second;
+            if(!bound(registry,r.from,r.from_binding,now)){
+                it=rows_.erase(it);continue;
+            }
+            if(live(r.phase)){
+                if(now>=r.deadline)r.phase=Phase::Expired;
+                else if(preview(registry,r.from,r.to,r.from_binding,r.to_binding,r.revision,
+                    r.item,nearby(r.from,r.to),now).rfind("NATIVEGIVECHECK 1 ",0)!=0)
+                    r.phase=Phase::Invalidated;
+            }
+            ++it;
+        }
+    }
+    template<class Nearby> std::string request(const cst_actor_registry::Registry& registry,
+        Request r,Nearby nearby,Clock::time_point now){
+        refresh(registry,nearby,now);
+        if(!r.nonce||r.nonce>cst_actor_registry::max_incarnation)return "ERR native_give_nonce";
+        if(!bound(registry,r.from,r.from_binding,now))return "ERR native_give_identity";
+        auto old=rows_.find(r.from);
+        if(old!=rows_.end()){
+            if(r.nonce==old->second.nonce)
+                return same_request(r,old->second)?response(old->second):"ERR native_give_nonce_conflict";
+            if(r.nonce<old->second.nonce)return "ERR native_give_nonce_stale";
+            if(live(old->second.phase))return "ERR native_give_busy";
+        }
+        const auto checked=preview(registry,r.from,r.to,r.from_binding,r.to_binding,
+            r.revision,r.item,nearby(r.from,r.to),now);
+        if(checked.rfind("NATIVEGIVECHECK 1 ",0)!=0)return checked;
+        if(old==rows_.end()&&rows_.size()>=cst_actor_registry::limit)return "ERR native_give_capacity";
+        const auto* source=registry.inventory_record(r.from,now);
+        r.observation=source->snapshot.items.at(r.item);
+        r.phase=Phase::Pending;r.deadline=now+std::chrono::seconds(30);
+        rows_[r.from]=r;return response(r);
+    }
+    template<class Nearby> std::string decide(const cst_actor_registry::Registry& registry,
+        unsigned caller,unsigned from,uint64_t binding,uint64_t nonce,const std::string& action,
+        Nearby nearby,Clock::time_point now){
+        refresh(registry,nearby,now);
+        const auto it=rows_.find(from);
+        if(it==rows_.end()||it->second.from_binding!=binding||it->second.nonce!=nonce)
+            return "ERR native_give_missing";
+        auto& r=it->second;
+        const bool sender=caller==r.from&&bound(registry,caller,r.from_binding,now);
+        const bool recipient=caller==r.to&&bound(registry,caller,r.to_binding,now);
+        if(!sender&&!recipient)return "ERR native_give_identity";
+        if(action=="status")return response(r);
+        if(action=="accept"||action=="decline"){
+            if(!recipient)return "ERR native_give_recipient";
+            const Phase wanted=action=="accept"?Phase::Approved:Phase::Declined;
+            if(r.phase==wanted)return response(r);
+            if(r.phase!=Phase::Pending)return "ERR native_give_not_pending";
+            r.phase=wanted;
+            if(wanted==Phase::Approved)r.deadline=now+std::chrono::seconds(10);
+        }else if(action=="cancel"){
+            if(r.phase==Phase::Cancelled)return response(r);
+            if(!live(r.phase))return "ERR native_give_not_pending";
+            r.phase=Phase::Cancelled;
+        }else return "ERR native_give_action";
+        return response(r);
+    }
+    template<class Nearby> std::string inbox(const cst_actor_registry::Registry& registry,
+        unsigned caller,Nearby nearby,Clock::time_point now){
+        refresh(registry,nearby,now);
+        const auto* actor=registry.current(caller,now);
+        if(!actor||!actor->alive)return "ERR native_give_identity";
+        std::ostringstream payload;unsigned count=0;
+        for(const auto& item:rows_){
+            const auto& r=item.second;
+            if((r.from==caller&&r.from_binding==actor->binding)||
+               (r.to==caller&&r.to_binding==actor->binding)){
+                ++count;payload<<" | ";write(payload,r);
+            }
+        }
+        return "NATIVEGIVEINBOX 1 "+std::to_string(count)+payload.str();
+    }
+};
 }

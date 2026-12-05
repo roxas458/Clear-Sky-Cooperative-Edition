@@ -46,3 +46,14 @@ migration, new wire protocol, or changes to the pinned OpenXRay revision.
   and receipt, save recovery, damage replication and remote action effects
   remain separate gameplay integration work. Do not enable a fake transfer or
   infer successful ownership from this diagnostic endpoint.
+
+## Native inventory negotiation
+- NATIVEGIVEREQUEST, NATIVEGIVEINBOX and NATIVEGIVEDECIDE add a session-local,
+  bounded proposal/approval/decline/cancel workflow. Repeated request nonces
+  are idempotent and conflicting retries are rejected. Only the exact live
+  recipient can approve. Distance, identity and inventory revision changes
+  invalidate pending/approved requests. Pending requests expire after 30 s;
+  approval expires after 10 s if not otherwise invalidated. No state persists
+  across server restarts because no item mutation occurs.
+- Approval is not a transfer receipt. Native item serialization, durable
+  commit/recovery and the in-game inventory UI remain unimplemented.
