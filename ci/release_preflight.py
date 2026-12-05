@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.76.8",
-        "src/server.cpp": "Clear Sky Together 0.76.8",
-        "src/cst_gui.cpp": "0.76.8",
-        "src/cst_launcher.cpp": "0.76.8",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.76.8] frame hook active:",
-        "ci-runtime/CST_0.76.8_README.txt": "0.76.8",
+        "CMakeLists.txt": "VERSION 0.77.0",
+        "src/server.cpp": "Clear Sky Together 0.77.0",
+        "src/cst_gui.cpp": "0.77.0",
+        "src/cst_launcher.cpp": "0.77.0",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.77.0] frame hook active:",
+        "ci-runtime/CST_0.77.0_README.txt": "0.77.0",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -101,7 +101,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.76.8"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.77.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -382,7 +382,9 @@ if "--generated" in sys.argv:
     binding_header = (root / "upstream/src/xrGame/cst_npc_binding.hpp").read_text(encoding="utf-8")
     assert "rev-revision>3||now-sampled>std::chrono::milliseconds(cst_ai_authority::route_lease_ms)" in binding_header
     assert "gap_history_cleared" in binding_header and "gap=%llu age_ms=%lld history_reset=%u" in movement_hook
-    assert "!it->second.host_instance||!it->second.local_instance||!it->second.host_alive" in binding_header
+    assert "!it->second.human||!it->second.host_instance||!it->second.local_instance||!it->second.host_alive" in binding_header
+    assert binding_header.index("if(owner&&rev<=revision)return result;") < binding_header.index("if(owner&&(rev-revision>3")
+    assert (root / "ci-runtime/NPC_WORLD_STABILIZATION_0770.md").is_file()
     monster_native = (root / "upstream/src/xrGame/CustomMonster.cpp").read_text(encoding="utf-8")
     assert "cst_instance_=cst_ai_authority::next_instance();" in monster_native
     assert "cst_instance_=0;" in monster_native

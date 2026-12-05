@@ -472,6 +472,18 @@ int main(){
     life.clear();assert(frame(199).states.empty()&&frame(200).activated==1);
     auto absent_gap=life.update(1,203,"marsh",{}, {al},now+std::chrono::milliseconds(2400));
     assert(absent_gap.states.empty()&&absent_gap.retired==1);
+    // 0.77.0: stale consecutive samples and old duplicate revisions
+    // must not regain authorization just because the sequence is contiguous.
+    life.clear();assert(frame(1).states.empty()&&frame(2).activated==1);
+    auto stale_duplicate=life.update(1,2,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(4000));
+    assert(stale_duplicate.states.empty());
+    auto delayed_next=life.update(1,3,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(4001));
+    assert(delayed_next.states.empty()&&delayed_next.retired==1&&delayed_next.gap_history_cleared);
+    assert(life.update(1,2,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(4100)).states.empty());
+    assert(life.update(1,4,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(4200)).activated==1);
+    life.clear();assert(frame(1).states.empty()&&frame(2).activated==1);
+    auto boundary=life.update(1,3,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(cst_ai_authority::route_lease_ms));
+    assert(boundary.plan(7)&&!boundary.gap_history_cleared);
     life.clear();ah.detail.instance=0;
     assert(frame(1).states.empty()&&frame(2).activated==1);
     assert(frame(4).states.empty());

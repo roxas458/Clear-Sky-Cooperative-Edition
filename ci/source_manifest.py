@@ -32,6 +32,10 @@ required.extend([
     "tests/native_player_lifetime_test.cpp", "tests/player_equipment_test.cpp",
     "tests/door_confirmations_test.cpp", "tests/cst_quest_journal_test.cpp",
     "tests/actor_registry_test.cpp", "tests/netopt_test.cpp",
+    "upstream/src/xrGame/cst_npc_follow.inc",
+    "upstream/src/xrGame/cst_stalker_rest_animation.inc",
+    "upstream/src/xrGame/cst_npc_rest_animation.hpp",
+    "tests/native_route_test.cpp", "ci-runtime/NPC_WORLD_STABILIZATION_0770.md",
 ])
 if len(required) != len(set(required)):
     raise RuntimeError("Duplicate generated-source manifest entry")

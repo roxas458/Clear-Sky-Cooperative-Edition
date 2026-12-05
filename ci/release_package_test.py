@@ -4,7 +4,7 @@ import struct
 import tempfile
 import zipfile
 from pathlib import Path
-from release_package import REQUIRED, MANIFEST, create, inventory, sha256
+from release_package import VERSION, REQUIRED, MANIFEST, create, inventory, sha256
 from verify_beta_zip import verify, safe_name
 
 def pe(machine=0x8664):
@@ -64,6 +64,9 @@ with tempfile.TemporaryDirectory() as td:
     path = create(root, out, "b" * 40)
     with zipfile.ZipFile(path) as z:
         manifest = json.loads(z.read(MANIFEST))
+        assert VERSION == "0.77.0" and manifest["version"] == VERSION
+        assert path.name == "CST-0.77.0-Windows-x64-EXPERIMENTAL.zip"
+        assert "NPC_WORLD_STABILIZATION_0770.md" in manifest["files"]
         assert manifest["channel"] == "experimental"
         assert not manifest["gameplay_validated"]
         assert manifest["source_commit"] == "b" * 40

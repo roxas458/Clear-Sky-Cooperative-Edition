@@ -154,6 +154,7 @@ struct Binding {
     std::string props;
     State state=State::Local;
     uint64_t host_instance=0,local_instance=0;
+    bool human=false;
 };
 inline bool same_instance(const Binding& a,const Binding& b){
     return a.host_instance==b.host_instance&&a.local_instance==b.local_instance;
@@ -211,10 +212,9 @@ public:
             result.revision_gap=rev-revision;
             result.gap_age_ms=std::chrono::duration_cast<std::chrono::milliseconds>(now-sampled).count();
         }
-        if(h!=owner||scope!=map||now<sampled||now-sampled>std::chrono::seconds(3)){
-            result.gap_history_cleared=result.revision_gap>1;
-            clear();
-        }
+        // A delayed duplicate must never reset the revision watermark.
+        // New owner/map or a monotonic-clock reset starts a new identity scope.
+        if(h!=owner||scope!=map||now<sampled)clear();
         if(owner&&rev<=revision)return result;
         // The live bridge coalesces snapshots. Build 79's guest log shows
         // 90 gaps of two revisions and one gap of three; every gap dropped
@@ -223,23 +223,21 @@ public:
         // against the new snapshot below. Legacy/mutant bindings still need
         // contiguous revisions. Observed absence, ambiguity or instance
         // reuse continues to retire authority immediately.
-        if(owner&&rev-revision!=1){
-            // Build 88: revision 200 -> 203 retired all fifteen bindings.
-            // Retain identity evidence within the existing session freshness
-            // window; fresh snapshots must still pass every identity guard.
-            if(rev-revision>3||now-sampled>std::chrono::milliseconds(cst_ai_authority::route_lease_ms)){
-                result.gap_history_cleared=true;
-                prior.clear();prior_visual.clear();
-            }else{
-                const auto retain=[](auto& entries){
-                    for(auto it=entries.begin();it!=entries.end();){
-                        if(!it->second.host_instance||!it->second.local_instance||!it->second.host_alive)
-                            it=entries.erase(it);
-                        else ++it;
-                    }
-                };
-                retain(prior);retain(prior_visual);
-            }
+        // The same freshness bound applies even to a contiguous but
+        // delayed observation. Preserve active_ solely to count retirements;
+        // it cannot supply evidence for a new plan.
+        if(owner&&(rev-revision>3||now-sampled>std::chrono::milliseconds(cst_ai_authority::route_lease_ms))){
+            result.gap_history_cleared=true;
+            prior.clear();prior_visual.clear();
+        }else if(owner&&rev-revision!=1){
+            const auto retain=[](auto& entries){
+                for(auto it=entries.begin();it!=entries.end();){
+                    if(!it->second.human||!it->second.host_instance||!it->second.local_instance||!it->second.host_alive)
+                        it=entries.erase(it);
+                    else ++it;
+                }
+            };
+            retain(prior);retain(prior_visual);
         }
         // Count ambiguity across all groups, including dead and excluded NPCs.
         // Never bind two local objects to one host ID or use proximity as identity.
@@ -296,7 +294,7 @@ public:
             }
             const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
                 a.detail.health,a.detail.display_name,a.detail.profile,
-                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props,observed_state(a),a.detail.instance,b->detail.instance};
+                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props,observed_state(a),a.detail.instance,b->detail.instance,a.kind=="npc"};
             if(activity_eligible(*b,a)){
                 next_visual.emplace(key,binding);
                 const auto old_visual=prior_visual.find(key);

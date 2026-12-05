@@ -2870,19 +2870,19 @@ edit(hook,'            story_apply_focus(level,j,h->second.journal);',
 copyfile("ci/shared_quest_execution_test.cpp","tests/shared_quest_execution_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_shared_quest_execution_test tests/shared_quest_execution_test.cpp)\nadd_test(NAME shared_quest_execution COMMAND cst_shared_quest_execution_test)\n")
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.76.8"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.76.8",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.76.8",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.76.8] frame hook active:")
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.77.0"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.77.0",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.77.0",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.77.0] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.76.8")
+    edit(path,"0.65.5","0.77.0")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.76.8_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.76.8 - Shared Quest Execution",1)+"""
+new=old.with_name("CST_0.77.0_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.77.0 - NPC & World Stabilization",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2950,7 +2950,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.76.8",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.77.0",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -3512,4 +3512,9 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
 # Bound every generated CTest case, without skipping any regression.
 with Path("CMakeLists.txt").open("a", encoding="utf-8") as f:
     f.write("\n# CST unattended validation: no indefinitely hanging tests.\nget_property(CST_REGISTERED_TESTS DIRECTORY PROPERTY TESTS)\nif(CST_REGISTERED_TESTS)\n    set_tests_properties(${CST_REGISTERED_TESTS} PROPERTIES TIMEOUT 120)\nendif()\n")
-print("CST 0.76.8 Shared Quest Execution overlay applied")
+# 0.77.0: release notes and generated validation instructions.
+copyfile("ci/NPC_WORLD_STABILIZATION_0770.md","ci-runtime/NPC_WORLD_STABILIZATION_0770.md")
+for doc in (new,p):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.77.0: confirmed NPC identity, bounded snapshot freshness, route jitter suppression, seated presentation recovery, and performance recovery without forced background simulation. See NPC_WORLD_STABILIZATION_0770.md. Windows and gameplay acceptance required.\n")
+print("CST 0.77.0 NPC & World Stabilization overlay applied")
