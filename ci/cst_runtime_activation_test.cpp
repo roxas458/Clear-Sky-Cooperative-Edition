@@ -82,5 +82,24 @@ int main(){
     Activation env;env.initialize(true,c);assert(env.deactivate(false,true));
     env.environment_cleanup_failed();assert(env.phase()==Phase::CleanupFault&&env.blocked());
 
+    // Build 87: both validated runtime roles keep background simulation
+    // only during a live/armed cooperative activation.
+    assert(!legacy.background_simulation());
+    for(const char* role:{"lan_host","lan_guest"}){
+        auto config=c;config.role=role;
+        Activation bg;bg.initialize(true,config);
+        assert(bg.background_simulation());
+        assert(bg.toggle()&&!bg.background_simulation());
+        assert(bg.toggle()&&bg.background_simulation());
+        assert(bg.permit(config,true)&&bg.background_simulation());
+        bg.bridge_started();assert(bg.background_simulation());
+        assert(bg.deactivate(false,true)&&!bg.background_simulation());
+    }
+    assert(!runtime.background_simulation()); // invalid identity
+    assert(!unload.background_simulation()); // cleanup fault
+    assert(!env.background_simulation()); // environment cleanup fault
+    Activation bad;bad.initialize(true,{});
+    assert(!bad.background_simulation());
+
     std::cout<<"PASS runtime activation and deactivation: legacy, readiness, identity, clean teardown and restart lockout\n";
 }
