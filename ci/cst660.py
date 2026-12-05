@@ -623,6 +623,7 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
 # Dedicated native remote-player object factory. This candidate is compiled
 # with the engine, but not called by the presentation loop until local ID
 # reservation/release across ALife reload is verified.
+copyfile("ci/cst_held_transform.hpp",root/"cst_held_transform.hpp")
 copyfile("ci/cst_native_remote_object.inc",root/"cst_native_remote_object.inc")
 edit(root/"GameObject.h",'    virtual ~CGameObject();',
     '''    virtual ~CGameObject();
@@ -3096,6 +3097,38 @@ edit(hook,'cst_runtime::world_ready()=(gate==0);',
     '''cst_runtime::world_ready()=(gate==0);
         cst_hud_frame_live=(gate==0)&&level.cst_hud_world.ready();
         if(!cst_hud_frame_live)font.reset();''')
+# In the pinned engine a throttled level-path retry set the shared pending
+# flag without queuing a delegate. Only successful submission has a callback.
+builder=root/"level_path_builder.h"
+copyfile("ci/cst_level_path_retry.hpp",root/"cst_level_path_retry.hpp")
+edit(builder,'#include "level_path_manager.h"','#include "level_path_manager.h"\n#include "cst_level_path_retry.hpp"')
+edit(builder,"    u32 m_last_fail_time;","    CstLevelPathRetry m_retry;")
+edit(builder,": inherited(object), m_last_fail_time(0), m_use_delay_after_fail(true)",
+     ": inherited(object), m_use_delay_after_fail(true)")
+edit(builder,"m_use_delay_after_fail = value;","m_use_delay_after_fail = value; if(!value)m_retry.clear();")
+edit(builder,'''        m_object->m_wait_for_distributed_computation = true;
+        if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
+            return;
+
+        Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));''',
+    '''        m_retry.enqueue(Device.dwTimeGlobal,time_to_wait_after_fail,m_object->m_wait_for_distributed_computation,[this]{
+            Device.seqParallel.push_back(fastdelegate::FastDelegate0<>(this, &CLevelPathBuilder::process));
+        });''')
+edit(builder,"m_last_fail_time = Device.dwTimeGlobal;","m_retry.failed(Device.dwTimeGlobal);")
+edit(builder,"        m_object->level_path().select_intermediate_vertex();",
+     "        m_retry.clear();\n        m_object->level_path().select_intermediate_vertex();")
+edit(builder,'''        if (Device.dwTimeGlobal < m_last_fail_time + time_to_wait_after_fail)
+            return;
+
+        m_object->build_level_path();''',"        m_object->build_level_path();")
+# Completion covers both the graph search and its nested detail path.
+# Synchronous process_impl calls never need to clear a queued-job flag.
+edit(builder,"        m_object->m_wait_for_distributed_computation = false;\n        m_object->level_path().build_path",
+    "        m_object->level_path().build_path")
+edit(builder,"        m_object->build_level_path();","        m_object->build_level_path();\n        m_object->m_wait_for_distributed_computation = false;")
+detail_builder=root/"detail_path_builder.h"
+edit(detail_builder,"        if (separate_computing)\n            m_object->m_wait_for_distributed_computation = false;\n\n","")
+edit(detail_builder,"            m_object->m_path_state = CMovementManager::ePathStatePathVerification;","            m_object->m_path_state = CMovementManager::ePathStatePathVerification;\n\n        if (separate_computing)\n            m_object->m_wait_for_distributed_computation = false;")
 # A valid host graph goal must not require a valid *old* local goal.
 # The existing expire path validates the saved local vertex before restoring.
 follow=root/"cst_npc_follow.inc"
@@ -3111,10 +3144,12 @@ edit(follow,'''    if (!enabled() || m_path_type != MovementManager::ePathTypeLe
         wait_for_distributed_computation() || !object().cst_can_follow() ||
         !ai().level_graph().valid_vertex_id(vertex) || !restrictions().accessible(vertex))
         return false;''',
-    '''    const char* reason=nullptr;
+    '''    m_cst_pending_vertex=u32(-1);
+    const bool building=wait_for_distributed_computation();
+    const char* reason=nullptr;
     if(!enabled())reason="disabled";
     else if(m_path_type!=MovementManager::ePathTypeLevelPath)reason="path_type";
-    else if(wait_for_distributed_computation())reason="distributed_pending";
+    else if(!exact&&building)reason="distributed_pending";
     else if(!object().cst_can_follow())reason="native_guard";
     else if(!ai().get_level_graph()||!ai().level_graph().valid_vertex_id(vertex))reason="invalid_vertex";
     else if(!restrictions().accessible(vertex))reason="inaccessible";
@@ -3144,6 +3179,9 @@ edit(move_header,'    bool cst_follow(u32 vertex);',
 edit(move_header,'    u64 m_cst_epoch=0;',
     '''    u64 m_cst_epoch=0;
     bool m_cst_exact=false,m_cst_saved_detail=false;
+    u32 m_cst_pending_vertex=u32(-1),m_cst_pending_until=0;
+    u64 m_cst_pending_epoch=0;
+    Fvector m_cst_pending_goal{};
     Fvector m_cst_goal{},m_cst_local_detail{};''')
 edit(follow,'bool CMovementManager::cst_follow(u32 vertex)',
     'bool CMovementManager::cst_follow(u32 vertex,const Fvector* exact)')
@@ -3153,7 +3191,25 @@ edit(follow,'    else if(!restrictions().accessible(vertex))reason="inaccessible
         !ai().level_graph().inside(vertex,*exact)||!restrictions().accessible(*exact)))reason="inaccessible_exact";''')
 edit(follow,'''    if (m_cst_vertex == u32(-1))
         m_cst_local_vertex = level_dest_vertex_id();''',
-    '''    if (m_cst_vertex == u32(-1)){
+    '''    if(building){
+        // An identical live request only renews its observation. A new point
+        // must wait until the native builder no longer owns the path.
+        const auto now=Device.dwTimeGlobal;
+        const auto epoch=cst_ai_authority::current();
+        const auto deadline=now+cst_ai_authority::route_lease_ms;
+        if(m_path_type==MovementManager::ePathTypeLevelPath&&m_cst_vertex==vertex&&m_cst_exact&&
+           (m_cst_epoch==epoch||m_cst_epoch+1==epoch)&&cst_ai_authority::time_valid(m_cst_until,now)&&
+           exact->x==m_cst_goal.x&&exact->y==m_cst_goal.y&&exact->z==m_cst_goal.z){
+            m_cst_epoch=epoch;m_cst_until=deadline;
+            return true;
+        }
+        m_cst_pending_vertex=vertex;m_cst_pending_goal=*exact;
+        m_cst_pending_epoch=epoch;m_cst_pending_until=deadline;
+        m_cst_until=now;
+        return false;
+    }
+    if (m_cst_vertex == u32(-1)||m_path_type!=MovementManager::ePathTypeLevelPath||
+        level_dest_vertex_id()!=m_cst_vertex){
         m_cst_local_vertex = level_dest_vertex_id();
         m_cst_local_detail=detail().dest_position();
         m_cst_saved_detail=true;
@@ -3205,7 +3261,7 @@ edit(follow,'''        level_path().set_dest_vertex(m_cst_local_vertex);
         m_path_actuality = false;''')
 # A newly initialized movement manager cannot retain a previous actor's goal.
 edit(move_source,'    m_cst_vertex=u32(-1);\n    m_path_type = ePathTypeNoPath;',
-    '    m_cst_vertex=u32(-1);\n    m_cst_exact=false;m_cst_saved_detail=false;\n    m_path_type = ePathTypeNoPath;')
+    '    m_cst_vertex=u32(-1);\n    m_cst_exact=false;m_cst_saved_detail=false;m_cst_pending_vertex=u32(-1);\n    m_path_type = ePathTypeNoPath;')
 # Only the confirmed ordinary-human path uses the host's precise target.
 # The earlier script/dialogue path remains unchanged.
 edit(hook,'''                    if(graph.valid_vertex_id(vertex)&&graph.inside(vertex,goal)&&
@@ -3368,6 +3424,26 @@ edit(follow,"void CMovementManager::cst_cancel_follow()",
 }
 
 void CMovementManager::cst_cancel_follow()''')
+edit(follow,"    if (m_cst_vertex == u32(-1)) return;",
+    '''    if(wait_for_distributed_computation())return;
+    if(m_cst_pending_vertex!=u32(-1)){
+        const auto vertex=m_cst_pending_vertex;
+        m_cst_pending_vertex=u32(-1);
+        if(cst_ai_authority::valid(m_cst_pending_epoch,m_cst_pending_until,Device.dwTimeGlobal)&&
+           cst_follow(vertex,&m_cst_pending_goal))
+            m_cst_until=m_cst_pending_until; // expiry belongs to the original observation
+    }
+    if (m_cst_vertex == u32(-1)) return;''')
+edit(follow,"    m_cst_until=Device.dwTimeGlobal;","    m_cst_pending_vertex=u32(-1);\n    m_cst_until=Device.dwTimeGlobal;")
+edit(move_source,"    m_cst_local_vertex=level_vertex_id;\n    cst_expire_follow();",
+    '''    if(wait_for_distributed_computation()&&m_cst_vertex!=u32(-1)){
+        m_cst_local_vertex=level_vertex_id;
+        return;
+    }
+    cst_expire_follow();
+    m_cst_local_vertex=level_vertex_id;''')
+edit(move_source,"void CMovementManager::on_frame(CPHMovementControl* movement_control, Fvector& dest_position)\n{",
+    "void CMovementManager::on_frame(CPHMovementControl* movement_control, Fvector& dest_position)\n{\n    if(m_cst_pending_vertex!=u32(-1)||m_cst_vertex!=u32(-1))cst_expire_follow();")
 # If an ordinary stalker originally had a level path without a usable
 # destination, releasing ownership must not leave the host point as its goal.
 edit(follow,"        m_path_actuality = false;\n    }\n}",

@@ -2,6 +2,49 @@
 #include <cassert>
 #include <iostream>
 using namespace cst_equipment;
+#include "../upstream/src/xrGame/cst_held_transform.hpp"
+namespace {
+struct Vec {
+    float x=0,y=0,z=0;
+    void sub(const Vec& v){x-=v.x;y-=v.y;z-=v.z;}
+    float square_magnitude()const{return x*x+y*y+z*z;}
+    void normalize(){const auto n=std::sqrt(square_magnitude());x/=n;y/=n;z/=n;}
+    void crossproduct(const Vec& a,const Vec& b){
+        *this={a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
+    }
+};
+struct Matrix {
+    Vec i{1,0,0},j{0,1,0},k{0,0,1},c{};
+    void set(const Matrix& m){*this=m;}
+    void set(Vec r,Vec u,Vec f,Vec p){i=r;j=u;k=f;c=p;}
+    Vec rotate(Vec p)const{
+        return {p.x*i.x+p.y*j.x+p.z*k.x,p.x*i.y+p.y*j.y+p.z*k.y,p.x*i.z+p.y*j.z+p.z*k.z};
+    }
+    void mulA_43(const Matrix& a){
+        auto t=a.rotate(c);
+        set(a.rotate(i),a.rotate(j),a.rotate(k),{t.x+a.c.x,t.y+a.c.y,t.z+a.c.z});
+    }
+    void mulB_43(Matrix b){b.mulA_43(*this);set(b);}
+};
+bool test_held_transform(){
+    Matrix hand,guide,actor,offset,out;
+    hand.c={1,0,0};guide.c={2,0,0};
+    actor.set({0,0,-1},{0,1,0},{1,0,0},{10,0,20});
+    offset.c={0,0,2};
+    cst_equipment::held_transform(out,hand,&guide,actor,offset);
+    if(out.c.x!=10||out.c.z!=17||out.k.z!=-1)return false;
+    const Matrix* no_guide=nullptr;
+    cst_equipment::held_transform(out,hand,no_guide,actor,offset);
+    if(out.c.x!=12||out.c.z!=19||out.k.x!=1)return false;
+    for(const Vec p:{hand.c,Vec{1,1,0},Vec{NAN,0,0}}){
+        guide.c=p;
+        cst_equipment::held_transform(out,hand,&guide,actor,offset);
+        if(out.c.x!=12||out.c.z!=19||out.k.x!=1)return false;
+    }
+    return true;
+}
+}
+
 struct TorchMesh {
     bool shell_visible=true, trace_visible=true;
     unsigned changes=0,invalidations=0,calculations=0;
@@ -14,6 +57,7 @@ struct TorchMesh {
     void CalculateBones(bool force){if(force)++calculations;}
 };
 int main(){
+    if(!test_held_transform())return 1;
     TorchMesh mesh;
     int visible=-1;
     for(bool on:{false,false,true,true,false})
@@ -145,5 +189,12 @@ int main(){
     assert(!valid_presentation("-%1+item")&&!valid_presentation("-%2"));
     const auto light_bounded=actor_presentation(long_mesh,"torch,detector,pda",actor,std::string(80,'a'),true);
     assert(light_bounded.size()<=160&&parse_presentation(light_bounded,state)&&state.torch_on&&state.actor.present&&state.held==std::string(80,'a'));
+    for(bool on:{false,true}){
+        for(const auto& observed:{actor,ActorState{}}){
+            const auto payload=actor_presentation(long_mesh,"torch,detector,pda",observed,std::string(80,'a'),on);
+            if(payload.size()>160||!parse_presentation(payload,state)||state.mesh!="-"||
+               state.attachment!="torch"||state.torch_on!=on||state.held!=std::string(80,'a'))return 1;
+        }
+    }
     std::cout<<"PASS appearance, active item, multi-attachment visuals, torch and native condition observations\n";
 }

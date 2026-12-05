@@ -207,27 +207,22 @@ inline bool parse_presentation(const std::string& value,Presentation& output){
 inline bool valid_presentation(const std::string& value){
     Presentation parsed;return parse_presentation(value,parsed);
 }
-inline std::string presentation(const std::string& mesh,const std::string& section){
-    const auto base=valid_wire(mesh)?mesh:std::string("-");
+inline std::string presentation(const std::string& mesh,const std::string& section,std::size_t budget=160){
+    const auto base=valid_wire(mesh)&&mesh.size()<=budget?mesh:std::string("-");
     Attachments attachments;
     if(section=="-"||!parse_attachments(section,attachments))return base;
     auto result=base;
     for(const auto& item:attachments){
-        if(result.size()+1+item.size()>160)break;
+        if(result.size()+1+item.size()>budget)break;
         result+=(result==base?"@":",")+item;
     }
     return result;
 }
 inline std::string actor_presentation(const std::string& mesh,const std::string& section,const ActorState& s,
                                       const std::string& held="-",bool torch_on=false){
-    const auto visual=presentation(mesh,section);
     const std::string active=(valid_held(held)&&held!="-"?"+"+held:std::string{})+
         (torch_on?"%1":"");
-    if(!valid_state(s)){
-        if(visual.size()+active.size()<=160)return visual+active;
-        const auto model=presentation(mesh,"-");
-        return model.size()+active.size()<=160?model+active:"-"+active;
-    }
+    if(!valid_state(s))return presentation(mesh,section,160-active.size())+active;
     const auto suffix="~"+std::to_string(s.health)+":"+std::to_string(s.power)+":"+
         std::to_string(s.radiation)+":"+std::to_string(s.items)+":"+std::to_string(s.money)+
         (s.grounding==Grounding::unknown?std::string{}:":"+std::to_string(static_cast<unsigned>(s.grounding)));
@@ -245,17 +240,7 @@ inline std::string actor_presentation(const std::string& mesh,const std::string&
         if(out.size()+look.size()<=160)return out+look;
         return out;
     };
-    if(visual.size()+active.size()+suffix.size()<=160)return finish(visual+active);
-    // Keep the active item before optional trailing accessories. Never
-    // truncate a section identifier or exceed the existing ABI capacity.
-    auto reduced=visual;
-    while(reduced.find('@')!=std::string::npos){
-        reduced.resize(reduced.find_last_of("@,"));
-        if(reduced.size()+active.size()+suffix.size()<=160)return finish(reduced+active);
-    }
-    const auto base=presentation(mesh,"-");
-    if(base.size()+active.size()+suffix.size()<=160)return finish(base+active);
-    return finish("-"+active);
+    return finish(presentation(mesh,section,160-active.size()-suffix.size())+active);
 }
 class Catalog {
     std::map<std::string,std::string> meshes_;

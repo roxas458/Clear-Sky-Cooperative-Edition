@@ -1,5 +1,6 @@
 // Included in the Windows xrGame frame integration after engine headers.
 #include "cst_player_equipment.hpp"
+#include "cst_held_transform.hpp"
 #include "Inventory.h"
 #include "inventory_item.h"
 #include "HudItem.h"
@@ -93,6 +94,7 @@ class CstRemotePlayerObject final : public CGameObject {
     };
     std::map<std::string,AttachmentVisual> attachments_;
     AttachmentVisual held_;
+    u16 held_guide_=u16(-1);
     std::string held_section_="-";
     ref_light torch_light_,torch_fill_;
     bool torch_on_=false,torch_reported_=false;
@@ -166,7 +168,10 @@ class CstRemotePlayerObject final : public CGameObject {
         }
     }
     void clear_held(){
-        release_attachment(held_);held_section_="-";
+        release_attachment(held_);
+        held_.offset.identity();
+        held_section_="-";
+        held_guide_=u16(-1);
     }
     void update_torso(IKinematicsAnimated& anim,const std::string& section,unsigned motion){
         if(full_body_phase_){
@@ -201,6 +206,11 @@ class CstRemotePlayerObject final : public CGameObject {
             unsigned(ID()),section.c_str(),torso_slot_,unsigned(part),
             !cycle.valid()||cycle!=torso_cycle_?"unavailable":cycle==neutral?"neutral":"equipped");
     }
+    static u16 actor_bone(IKinematics& skeleton,const char* key){
+        if(!pSettings->section_exist("actor")||!pSettings->line_exist("actor",key))return u16(-1);
+        const auto* name=pSettings->r_string("actor",key);
+        return name&&*name?skeleton.LL_BoneID(name):u16(-1);
+    }
     void update_held(const std::string& section){
         auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
         if(!skeleton||section=="-"){clear_held();return;}
@@ -213,19 +223,32 @@ class CstRemotePlayerObject final : public CGameObject {
                !pSettings->line_exist(section.c_str(),"visual"))return;
             const auto* mesh=pSettings->r_string(section.c_str(),"visual");
             if(!mesh||!*mesh||!FS.exist("$game_meshes$",mesh))return;
-            const char* bone="bip01_r_hand";
-            if(pSettings->section_exist("actor")&&pSettings->line_exist("actor","weapon_bone0"))
-                bone=pSettings->r_string("actor","weapon_bone0");
-            if(!bone||!*bone)return;
-            held_.bone=skeleton->LL_BoneID(bone);
+            held_.bone=actor_bone(*skeleton,"weapon_bone0");
+            if(held_.bone==u16(-1))held_.bone=skeleton->LL_BoneID("bip01_r_hand");
             if(held_.bone==u16(-1))return;
+            const auto* local=section.c_str();
+            if(pSettings->line_exist(local,"hand_dependence")){
+                const auto one_hand=pSettings->r_s32(local,"hand_dependence")==hd1Hand;
+                held_guide_=actor_bone(*skeleton,one_hand?"weapon_bone2":"weapon_bone1");
+                if(pSettings->line_exist(local,"position")&&pSettings->line_exist(local,"orientation")){
+                    const auto pos=pSettings->r_fvector3(local,"position");
+                    const auto rot=pSettings->r_fvector3(local,"orientation");
+                    if(cst_equipment::finite_vector(pos)&&cst_equipment::finite_vector(rot)){
+                        held_.offset.setHPB(deg2rad(rot.x),deg2rad(rot.y),deg2rad(rot.z));
+                        held_.offset.translate_over(pos);
+                    }
+                }
+            }
             held_.visual=GEnv.Render->model_Create(mesh);
-            Msg("[CST held visual] peer=%u section=%s loaded=%u",ID(),section.c_str(),held_.visual?1u:0u);
+            Msg("[CST held visual] peer=%u section=%s loaded=%u guide=%d",ID(),section.c_str(),held_.visual?1u:0u,
+                held_guide_==u16(-1)?-1:int(held_guide_));
         }
         held_.ready=false;
         if(!held_.visual||held_.bone==u16(-1))return;
-        held_.transform.set(skeleton->LL_GetTransform(held_.bone));
-        held_.transform.mulA_43(XFORM());held_.ready=true;
+        const auto& hand=skeleton->LL_GetTransform(held_.bone);
+        const auto* guide=held_guide_==u16(-1)?nullptr:&skeleton->LL_GetTransform(held_guide_);
+        cst_equipment::held_transform(held_.transform,hand,guide,XFORM(),held_.offset);
+        held_.ready=true;
     }
     static void release_attachment(AttachmentVisual& item){
         if(item.visual)GEnv.Render->model_Delete(item.visual);

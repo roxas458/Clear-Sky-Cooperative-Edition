@@ -2,6 +2,7 @@
 // The fixture exposes only the engine calls used by cst_npc_follow.inc.
 #include <cstdint>
 #include <cstdio>
+#include "../upstream/src/xrGame/cst_level_path_retry.hpp"
 #include "../upstream/src/xrGame/cst_ai_authority.hpp"
 using u32=std::uint32_t;
 using u64=std::uint64_t;
@@ -49,7 +50,9 @@ struct CMovementManager {
     EPathType m_path_type=ePathTypeNoPath,m_cst_local_path=ePathTypeNoPath;
     bool distributed=false,m_cst_exact=false,m_cst_saved_detail=false,m_path_actuality=true;
     u32 m_cst_vertex=u32(-1),m_cst_local_vertex=u32(-1),m_cst_until=0;
-    u64 m_cst_epoch=0;
+    u32 m_cst_pending_vertex=u32(-1),m_cst_pending_until=0;
+    u64 m_cst_epoch=0,m_cst_pending_epoch=0;
+    Fvector m_cst_pending_goal{};
     Fvector m_cst_goal{},m_cst_local_detail{};
     bool enabled() const {return true;}
     const Actor& object() const {return actor;}
@@ -86,6 +89,55 @@ int main(){
         move.cst_expire_follow();
         CHECK(move.m_path_type==original&&move.path.vertex==1&&move.detail().goal.x==1.25f);
     }
+    CstLevelPathRetry retry;
+    bool pending=false;
+    unsigned submitted=0;
+    const auto queue=[&](u32 now){
+        retry.enqueue(now,2000,pending,[&]{++submitted;});
+    };
+    queue(0);queue(1);
+    CHECK(submitted==1&&pending);
+    pending=false;retry.failed(0);
+    queue(1999);CHECK(!pending&&submitted==1);
+    queue(2000);CHECK(pending&&submitted==2);
+    pending=false;retry.failed(0xfffffff0u);
+    queue(1000);CHECK(!pending&&submitted==2);
+    queue(1984);CHECK(pending&&submitted==3);
+    pending=false;retry.failed(10);retry.clear();queue(11);
+    CHECK(pending&&submitted==4);
+
+    CMovementManager async;
+    async.distributed=true;
+    const auto received=Device.dwTimeGlobal;
+    CHECK(!async.cst_follow(2,&target)&&!async.cst_exact_goal());
+    cst_ai_authority::revoke();
+    CHECK(!async.cst_follow(2,&moved));
+    async.cst_expire_follow();
+    CHECK(async.path.changes==0);
+    async.distributed=false;
+    Device.dwTimeGlobal+=25;
+    async.cst_expire_follow();
+    CHECK(async.cst_exact_goal()&&async.cst_exact_goal()->x==moved.x);
+    CHECK(async.m_cst_until==received+cst_ai_authority::route_lease_ms);
+    async.distributed=true;
+    cst_ai_authority::revoke();
+    CHECK(async.cst_follow(2,&moved)&&async.path.changes==1);
+    CHECK(!async.cst_follow(2,&target)&&!async.cst_exact_goal());
+    cst_ai_authority::revoke(); // no fresh authority when the worker completes
+    async.cst_expire_follow();
+    CHECK(async.path.vertex==2);
+    async.distributed=false;async.cst_expire_follow();
+    CHECK(!async.cst_exact_goal()&&async.path.vertex==1);
+    async.distributed=true;CHECK(!async.cst_follow(2,&target));
+    async.cst_cancel_follow();async.distributed=false;async.cst_expire_follow();
+    CHECK(!async.cst_exact_goal()&&async.path.vertex==1);
+    async.distributed=true;CHECK(!async.cst_follow(2,&target));
+    async.distributed=false;async.actor.safe=false;async.cst_expire_follow();
+    CHECK(!async.cst_exact_goal()&&async.path.vertex==1);
+    async.actor.safe=true;async.distributed=true;CHECK(!async.cst_follow(2,&target));
+    Device.dwTimeGlobal+=cst_ai_authority::route_lease_ms;
+    async.distributed=false;async.cst_expire_follow();
+    CHECK(!async.cst_exact_goal()&&async.path.vertex==1);
     CMovementManager missing;
     missing.m_path_type=ePathTypeLevelPath;
     missing.path.vertex=u32(-1);

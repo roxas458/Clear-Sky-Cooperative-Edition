@@ -191,6 +191,16 @@ if "--generated" in sys.argv:
     assert "if(m_cst_exact&&cst_follow_active())" in movement_source
     assert "detail().set_dest_position(m_cst_goal)" in movement_source
     assert movement_source.index('#include "cst_ai_authority.hpp"') < movement_source.index("cst_ai_authority::precise_goal_changed("), "AI authority header must precede its first use"
+    builder = (game_root / "level_path_builder.h").read_text(encoding="utf-8")
+    submit = builder.split("void register_to_process()",1)[1].split("void process_impl()",1)[0]
+    assert "m_retry.enqueue(Device.dwTimeGlobal,time_to_wait_after_fail,m_object->m_wait_for_distributed_computation" in submit
+    assert "Device.seqParallel.push_back(" in submit and " = true;" not in submit
+    callback = builder.split("    void process()",1)[1].split("    IC void remove()",1)[0]
+    assert callback.index("m_object->build_level_path();") < callback.index("m_object->m_wait_for_distributed_computation = false;")
+    detail_builder = (game_root / "detail_path_builder.h").read_text(encoding="utf-8")
+    detail_job = detail_builder.split("void process_impl(",1)[1].split("    void process()",1)[0]
+    assert detail_job.index("m_object->on_build_path();") < detail_job.index("m_object->m_wait_for_distributed_computation = false;")
+    assert "if(m_cst_pending_vertex!=u32(-1)||m_cst_vertex!=u32(-1))cst_expire_follow();" in movement_source
     current_move = (game_root / "stalker_movement_manager_base.cpp").read_text(encoding="utf-8")
     update = current_move.split("    m_current = m_target;",1)[1].split("    update(m_current);",1)[0]
     assert "if(const auto* goal=cst_exact_goal())" in update and "m_current.desired_position(goal)" in update
@@ -310,6 +320,8 @@ if "--generated" in sys.argv:
     assert "item.trace_bone,item.trace_visible,torch_on)" in remote_visual
     assert "torch_light_->set_active(false)" in remote_visual and "torch_light_.destroy()" in remote_visual
     assert apply_pose.index("previous_motion_=p.motion;previous_grounding_=grounding;\n        }") < apply_pose.index("update_torso(") < apply_pose.index("anim->UpdateTracks()")
+    assert 'actor_bone(*skeleton,one_hand?"weapon_bone2":"weapon_bone1")' in remote_visual
+    assert "cst_equipment::held_transform(held_.transform,hand,guide,XFORM(),held_.offset)" in remote_visual
     assert "def->bone_or_part!=part" in remote_visual and "cycle!=torso_cycle_" in remote_visual
     assert "[CST remote torch]" in remote_visual
     assert "clear_torch();remove_recognition();" in remote_visual
