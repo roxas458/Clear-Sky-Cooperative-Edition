@@ -3204,12 +3204,11 @@ edit(manager_update,'''        /* avo: prevent game from crashing */
         head().reset();''')
 # Spawn & Despawn Authority: keep creation receipts across a temporary
 # missing remote census, but discard authorization windows immediately.
-entity_engine=root/"cst_entity_engine.inc"
-edit(entity_engine,'    if(generation!=request.gen||authority!=request.remote.owner){',
+edit(root/"cst_entity_engine.inc",'    if(generation!=request.gen||authority!=request.remote.owner){',
     '    if(generation!=request.gen||(request.remote.owner&&authority!=request.remote.owner)){')
-edit(entity_engine,'    if(!request.remote.owner){tracker.clear();return 0;}',
+edit(root/"cst_entity_engine.inc",'    if(!request.remote.owner){tracker.clear();return 0;}',
     '    if(!request.remote.owner){tracker.invalidate();return 0;}')
-edit(entity_engine,'    const auto decisions=tracker.update(local,request.remote,keys);',
+edit(root/"cst_entity_engine.inc",'    const auto decisions=tracker.update(local,request.remote,keys);',
     '''    const auto decisions=tracker.update(local,request.remote,keys);
     for(const auto& key:decisions.retire_humans){
         const auto found=owned.find(key);
@@ -3219,9 +3218,9 @@ edit(entity_engine,'    const auto decisions=tracker.update(local,request.remote
     }''')
 # Even if a future planner erroneously puts a human in withdraw, the
 # native release path has an independent explicit type guard.
-edit(entity_engine,'        if(!o||o!=it->second.address||!cst_zone_free(m)||',
+edit(root/"cst_entity_engine.inc",'        if(!o||o!=it->second.address||!cst_zone_free(m)||',
     '        if(!o||o!=it->second.address||smart_cast<CSE_ALifeHumanStalker*>(o)||!cst_zone_free(m)||')
-edit(entity_engine,'        manager.release(o,true);owned.erase(it);tracker.mark_withdrawn(key);return 1;',
+edit(root/"cst_entity_engine.inc",'        manager.release(o,true);owned.erase(it);tracker.mark_withdrawn(key);return 1;',
     '''        Msg("[CST entity lifecycle] withdrawing owned offline replica name=%s native=%u",
             it->second.name.c_str(),unsigned(it->second.id));
         manager.release(o,true);owned.erase(it);tracker.mark_withdrawn(key);return 1;''')

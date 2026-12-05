@@ -139,9 +139,9 @@ def audit():
         "src/cst_actor_registry.hpp": ("ci/cst_actor_registry.hpp", 7),
         "src/cst_unified_alife.hpp": ("ci/cst_unified_alife.hpp", 1),
         "src/cst_world_archive.hpp": ("ci/cst_world_archive.hpp", 1),
-        "engine/cst_entity_replication.hpp": ("ci/cst_entity_replication.hpp", 3),
-        "upstream/src/xrGame/cst_entity_replication.hpp": ("ci/cst_entity_replication.hpp", 3),
-        "upstream/src/xrGame/cst_entity_engine.inc": ("ci/cst_entity_engine.inc", 2),
+        "engine/cst_entity_replication.hpp": ("ci/cst_entity_replication.hpp", 2),
+        "upstream/src/xrGame/cst_entity_replication.hpp": ("ci/cst_entity_replication.hpp", 2),
+        "upstream/src/xrGame/cst_entity_engine.inc": ("ci/cst_entity_engine.inc", 7),
     }
     for target, (source, count) in patched.items():
         require(read(target) == expected_patched_header(source, target, count),
