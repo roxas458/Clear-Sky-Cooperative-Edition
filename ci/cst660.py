@@ -3770,4 +3770,7 @@ edit(server,"            return world.native_give.request(world.actor_registry,r
     "            if(op==\"NATIVEGIVESELECT3\"){\n                const auto before=world.delivery.count();\n                const auto result=world.native_give.request_direct(world.actor_registry,request,nearby,now,\n                    world.delivery,[&](unsigned who){return world.campaign.player(who);},ready);\n                if(world.delivery.count()>before)\n                    std::cout<<\"[NATIVE GIVE] serial=\"<<world.delivery.count()<<\" stage=queued section=\"<<selection.payload.section<<std::endl;\n                return result;\n            }\n            return world.native_give.request(world.actor_registry,request,nearby,now);")
 edit(bridge,"command.rfind(\"NATIVEGIVESELECT2 \",0)==0)command+=",
     "command.rfind(\"NATIVEGIVESELECT2 \",0)==0||command.rfind(\"NATIVEGIVESELECT3 \",0)==0)command+=")
-print("CST 0.77.0 Build 92 direct native delivery candidate applied")
+# Build 92: never play CST rest while native locomotion is pending.
+edit(manager,'    bool cst_rest_play(bool native_priority);',
+    '    bool cst_rest_motion_ready() const;\n    bool cst_rest_play(bool native_priority);')
+print("CST 0.77.0 Build 92 locomotion and direct native delivery candidate applied")

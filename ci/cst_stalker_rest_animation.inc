@@ -83,6 +83,16 @@ std::string CStalkerAnimationManager::cst_rest_sample(unsigned& phase) const{
     }
     return {};
 }
+bool CStalkerAnimationManager::cst_rest_motion_ready() const{
+    auto& movement=object().movement();
+    const auto* goal=movement.cst_exact_goal();
+    const auto& at=object().Position();
+    const bool reached=!goal||cst_ai_authority::position_aligned(at.x-goal->x,at.y-goal->y,at.z-goal->z,true);
+    return cst_rest_animation::rest_motion_ready(
+        movement.movement_type()==MonsterSpace::eMovementTypeStand,
+        movement.target_movement_type()==MonsterSpace::eMovementTypeStand,
+        reached,std::abs(movement.speed()));
+}
 bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned phase){
     const auto reject=[&](const char* reason){
         const auto now=Device.dwTimeGlobal;
@@ -96,7 +106,7 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
     if(!m_skeleton_animated||!object().cst_can_follow())return reject("native_guard");
     if(object().animation_movement_controlled())return reject("root_controller");
     if(!cst_rest_animation::clip_allowed(name)||!cst_rest_animation::phase_valid(phase))return reject("invalid_clip");
-    if(!cst_rest_animation::stationary(std::abs(object().movement().speed())))return reject("moving");
+    if(!cst_rest_motion_ready())return reject("locomotion_pending");
     // A native seated script that is already presenting a compatible idle
     // must keep its own callback and queue. Acknowledge only observed
     // posture agreement; do not pretend its exact clip or phase is replicated.
@@ -149,7 +159,7 @@ bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
         cst_native_transition_pending()?"native_transition":
         !object().cst_can_follow()||object().animation_movement_controlled()?"native_guard":
         !m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier?"native_owner":
-        !cst_rest_animation::stationary(std::abs(object().movement().speed()))?"moving":
+        !cst_rest_motion_ready()?"locomotion_pending":
         !cst_rest_animation::seated_handover(m_cst_rest_name,next)?"posture_changed":nullptr;
     if(reason){
         if(!m_cst_rest_grant_log_at||now-m_cst_rest_grant_log_at>=8000){
@@ -182,7 +192,7 @@ bool CStalkerAnimationManager::cst_rest_play(bool native_priority){
         cst_ai_authority::valid(m_cst_rest_epoch,m_cst_rest_until,Device.dwTimeGlobal)&&
         object().cst_can_follow()&&!object().animation_movement_controlled()&&m_script_animations.empty()&&
         !m_global_selector&&!m_global_callback&&!m_global_modifier&&
-        cst_rest_animation::stationary(std::abs(object().movement().speed()));
+        cst_rest_motion_ready();
     if(ready){
         // A completed seated occurrence may keep its own live terminal
         // frame until the same lease expires or a fresh occurrence arrives.
@@ -297,7 +307,7 @@ bool CStalkerAnimationManager::cst_rest_play(bool native_priority){
                 m_global_selector?"local_global_selector":
                 m_global_callback?"local_global_callback":
                 m_global_modifier?"local_global_modifier":
-                !cst_rest_animation::stationary(std::abs(object().movement().speed()))?"moving":"definition_or_clip";
+                !cst_rest_motion_ready()?"locomotion_pending":"definition_or_clip";
             Msg("[CST NPC playback] native=%u clip=%s result=released reason=%s lease_time_valid=%u generation_current=%u",
                 unsigned(object().ID()),m_cst_rest_name.c_str(),reason,
                 unsigned(cst_ai_authority::time_valid(m_cst_rest_until,now)),

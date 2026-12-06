@@ -62,6 +62,11 @@ inline bool allowed(const std::string& name){
            part("campfire")||part("idle")||activity(name)!=Activity::None;
 }
 inline bool stationary(float speed){return std::isfinite(speed)&&speed>=0&&speed<.1f;}
+// A zero sampled speed alone cannot authorize full-body idle playback:
+// the native scheduler can already be preparing the next walking route.
+inline bool rest_motion_ready(bool current_stand,bool target_stand,bool goal_reached,float speed){
+    return current_stand&&target_stand&&goal_reached&&stationary(speed);
+}
 // Do not suppress native planner progress while a queued transition is
 // starting/finishing, or while a native callback/controller owns the pose.
 // A live, non-finite, callback-free stationary loop is not a transition.

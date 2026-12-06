@@ -94,3 +94,14 @@ observations, not proof of a single root cause.
   success before receipts. F8 can inspect status. Supported supplies unchanged.
 - User reports initial transfer worked, but no transaction receipts in supplied
   logs. Windows validation and live repeat tests required.
+
+## Build 92 — native locomotion/rest arbitration
+- Build 91 guest log: 540 reconciliation samples, 508 with 15 matches, 31 with
+  14 and one initial zero; no history reset or state_mgr_locked. 54 position
+  samples, median 2.0325 m, max 14.620 m. Eighteen rest playback releases;
+  transition_deferred stayed zero. Visual sliding reported by tester.
+- Rest playback now requires both native current and target Stand, a reached
+  checked exact goal (if present), and stationary speed. This does not change
+  route goals, NPC binding policy or the existing authority deadlines.
+- Reject and release inconsistent rest with locomotion_pending diagnostics.
+  This is a conservative candidate, not confirmation of the sliding root cause.

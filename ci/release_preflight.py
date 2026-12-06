@@ -369,6 +369,8 @@ if "--generated" in sys.argv:
     assert "->LL_MotionDefName_dbg(" not in animation
     assert "cst_rest_animation::correction" in animation and "m_cst_rest_phase_pending=false" in animation
     assert "cst_rest_animation::definition_allowed" in animation
+    assert "cst_rest_animation::rest_motion_ready(" in animation
+    assert "movement.target_movement_type()==MonsterSpace::eMovementTypeStand" in animation
     assert "cst_rest_animation::native_seated_agreement" in animation
     assert "cst_rest_animation::terminal_seated_hold" in animation
     assert "result=native_seated_agreement" in animation

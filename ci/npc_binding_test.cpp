@@ -519,6 +519,12 @@ int main(){
     assert(!cst_rest_animation::seated_handover("sit_1_idle_3","norm_run_0"));
     // Build 86: native callbacks are never replaced just to replicate
     // another seated idle; completed non-seated actions cannot be frozen.
+    using cst_rest_animation::rest_motion_ready;
+    assert(rest_motion_ready(true,true,true,0.f));
+    assert(!rest_motion_ready(false,true,true,0.f));
+    assert(!rest_motion_ready(true,false,true,0.f));
+    assert(!rest_motion_ready(true,true,false,0.f));
+    assert(!rest_motion_ready(true,true,true,.15f));
     using cst_rest_animation::native_transition_pending;
     using cst_rest_animation::native_release_preserves_pairs;
     // Build 90: local state-manager locks while a host route holds the
