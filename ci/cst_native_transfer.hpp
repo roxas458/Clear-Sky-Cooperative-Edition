@@ -70,7 +70,7 @@ class Book {
     }
     static void write(std::ostream& out,const Request& r){
         out<<r.from<<' '<<r.from_binding<<' '<<r.to<<' '<<r.to_binding<<' '
-           <<r.nonce<<' '<<r.revision<<' '<<r.item<<' '<<phase_name(r.phase)<<' '
+           <<r.nonce<<' '<<r.revision<<' '<<r.item<<' '<<(r.phase==Phase::Pending&&r.payload.valid()?"offered":phase_name(r.phase))<<' '
            <<r.observation.section<<' '<<r.observation.condition;
     }
     static std::string response(const Request& r){
@@ -103,7 +103,7 @@ public:
             if(r.nonce==old->second.nonce)
                 return same_request(r,old->second)?response(old->second):"ERR native_give_nonce_conflict";
             if(r.nonce<old->second.nonce)return "ERR native_give_nonce_stale";
-            if(live(old->second.phase))return "ERR native_give_busy";
+            if(live(old->second.phase)||old->second.phase==Phase::Queued)return "ERR native_give_busy";
         }
         const auto checked=preview(registry,r.from,r.to,r.from_binding,r.to_binding,
             r.revision,r.item,nearby(r.from,r.to),now);
@@ -144,21 +144,21 @@ public:
     std::string decide_native(const cst_actor_registry::Registry& registry,unsigned caller,unsigned from,
         uint64_t binding,uint64_t nonce,const std::string& action,Nearby nearby,Clock::time_point now,
         Journal& journal,Slot slot,Ready ready){
-        const auto result=decide(registry,caller,from,binding,nonce,action,nearby,now);
+        auto result=decide(registry,caller,from,binding,nonce,"status",nearby,now);
+        if(result.rfind("NATIVEGIVESTATE 1 ",0)!=0)return result;
         auto it=rows_.find(from);
         if(it==rows_.end())return result;
         auto& r=it->second;
-        if(r.from_binding!=binding||r.nonce!=nonce||!r.payload.valid())return result;
+        if(action!="accept"||!r.payload.valid())return decide(registry,caller,from,binding,nonce,action,nearby,now);
+        if(caller!=r.to)return "ERR native_give_recipient";
         if(r.transaction){
-            if((action=="accept"&&caller==r.to&&bound(registry,caller,r.to_binding,now))||
-               result.rfind("NATIVEGIVESTATE 1 ",0)==0){
-                if(journal.delivered(r.transaction))r.phase=Phase::Delivered;
-                return response(r);
-            }
-            return result;
+            if(journal.delivered(r.transaction))r.phase=Phase::Delivered;
+            return response(r);
         }
-        if(action!="accept"||r.phase!=Phase::Approved||result.rfind("NATIVEGIVESTATE 1 ",0)!=0)return result;
+        if(r.phase!=Phase::Pending)return "ERR native_give_not_pending";
         if(!ready(from,r.from_binding)||!ready(r.to,r.to_binding))return "ERR native_give_clients_not_ready";
+        const auto* target=registry.inventory_record(r.to,now);
+        if(!target||target->snapshot.total>=cst_native_inventory::limit)return "ERR native_give_inventory_full";
         const auto started=journal.begin(slot(from),slot(r.to),r.item,r.payload);
         if(started!="OK")return started;
         r.phase=Phase::Queued;r.transaction=journal.count();

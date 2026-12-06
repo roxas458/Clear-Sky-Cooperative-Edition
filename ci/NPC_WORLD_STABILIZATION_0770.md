@@ -42,33 +42,27 @@ migration, new wire protocol, or changes to the pinned OpenXRay revision.
   after normal world/object occlusion. Contact geometry is approximate and no
   damage or native server event is sent to the client-only object. Test both
   standing and crouched peer presentation, occlusion and disappearance.
-- Actual inventory UI, native item state serialization, transactional removal
-  and receipt, save recovery, damage replication and remote action effects
-  remain separate gameplay integration work. Do not enable a fake transfer or
-  infer successful ownership from this diagnostic endpoint.
+- Remote damage replication and remote action effects still require gameplay integration.
 
-## Native inventory negotiation
-- NATIVEGIVEREQUEST, NATIVEGIVEINBOX and NATIVEGIVEDECIDE add a session-local,
-  bounded proposal/approval/decline/cancel workflow. Repeated request nonces
-  are idempotent and conflicting retries are rejected. Only the exact live
-  recipient can approve. Distance, identity and inventory revision changes
-  invalidate pending/approved requests. Pending requests expire after 30 s;
-  approval expires after 10 s if not otherwise invalidated. No state persists
-  across server restarts because no item mutation occurs.
-- Approval is not a transfer receipt. Native item serialization, durable
-  commit/recovery and the in-game inventory UI remain unimplemented.
+## Native supply transfers in 0.77.0
 
-## Native inventory offer UI (candidate)
-- Right-click an unequipped, owned, non-quest item in the ordinary inventory
-  near a verified native peer and choose `CST: Offer to <name>`.
-- F8 in the ordinary inventory requests the current offers, including when
-  the inventory is empty. The nearest verified peer is selected; the exact
-  selection is rechecked on click. An incoming offer can be approved or
-  declined, and an outgoing active offer can be cancelled.
-- The bridge sends one bounded request on its existing worker connection,
-  invalidates results on session reset, and never opens a second connection.
-  The server compares the selected item metadata against its fresh native
-  inventory observation before creating a request. No native item mutation,
-  item payload migration or durable delivery is implemented; the UI states
-  this explicitly. Equipped and quest items are excluded at the UI boundary.
-- Windows validation and two-client UI testing remain required.
+In a named cooperative campaign, open the normal inventory, right-click a single-use
+bread, bandage or standard medkit in the backpack, and choose a nearby player by name.
+The recipient can open the inventory and press F8 to accept or decline. Each menu
+entry retains its original peer binding. English and Russian prompts distinguish
+the older negotiation protocol from an offer that moves an item.
+
+The game thread verifies ownership, native object name, unused portion, condition,
+upgrades and story identity before destruction. The server requires evidence of
+removal before it releases the credit. The recipient creates a marked native item
+under its local actor, restores the condition and acknowledges the observed item.
+The named campaign keeps the ordered journal in `native_give.cst`. Actor saves
+carry the campaign identifier and the pending or completed operation. Reloading an
+earlier save can replay its own side of a transaction. An ambiguous operation can
+remain pending when its item can no longer be identified.
+
+Validation still requires two Windows game clients. Check both directions, multiple
+nearby recipients, repeated clicks, condition after quicksave/quickload, and
+disconnection before debit, between debit and credit, and before the final
+acknowledgement. Include a second transfer after recovery and an old unmodified
+actor save. Examine both native inventories after consuming a delivered item.

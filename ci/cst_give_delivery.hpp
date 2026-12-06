@@ -31,7 +31,9 @@ struct Entry {
 struct Cursor {
     Id scope=0;
     unsigned slot=0,last=0,pending=0,object=65535;
+    bool observed=false;
     bool valid()const{
+        if(observed&&(!pending||object==65535))return false;
         if(!scope)return !slot&&!last&&!pending&&object==65535;
         return scope<=max_scope&&slot&&slot<=256&&last<=capacity&&object<=65535&&
             (pending?(pending>last&&pending<=capacity):object==65535);
@@ -42,10 +44,12 @@ struct Work {
     Id incarnation=0,scope=0;
     bool debit=false;
     Entry entry;
+    bool recorded=false;
     std::string encode()const{
         std::ostringstream s;
         s<<"NATIVEGIVEWORK 1 "<<actor<<' '<<incarnation<<' '<<scope<<' '<<slot<<' '<<serial<<' '
          <<(debit?"debit":"credit")<<' '<<entry.native<<' '<<entry.item.section<<' '<<entry.item.name<<' '<<entry.item.bits;
+        if(recorded)s<<" recorded";
         return s.str();
     }
     static bool decode(const std::string& value,Work& w){
@@ -56,7 +60,12 @@ struct Work {
            !number(s,v.slot,256)||!v.slot||!number(s,v.serial,capacity)||!v.serial||
            !(s>>action)||(action!="debit"&&action!="credit")||!number(s,v.entry.native,65534)||
            !(s>>v.entry.item.section>>v.entry.item.name)||!number(s,v.entry.item.bits,0x3f800000u)||
-           !v.entry.item.valid()||!(s>>std::ws).eof())return false;
+           !v.entry.item.valid())return false;
+        if(!(s>>std::ws).eof()){
+            std::string flag;
+            if(!(s>>flag)||flag!="recorded"||!(s>>std::ws).eof())return false;
+            v.recorded=true;
+        }
         v.debit=action=="debit";w=std::move(v);return true;
     }
 };
@@ -131,7 +140,7 @@ public:
             // unfinished transfer or release the recipient by polling.
             if(i<last&&r.stage>=(debit?1u:2u))continue;
             if(!debit&&!r.stage)return "NATIVEGIVEWAIT";
-            return Work{actor,slot,i+1,incarnation,scope_,debit,r}.encode();
+            return Work{actor,slot,i+1,incarnation,scope_,debit,r,r.stage>=(debit?1u:2u)}.encode();
         }
         return "NATIVEGIVEIDLE";
     }

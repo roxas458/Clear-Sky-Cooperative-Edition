@@ -58,7 +58,7 @@ inline bool read_row(std::istream& in,Row& r){
         number(in,r.item,65534)&&(in>>r.phase>>r.section)&&number(in,r.condition,1000)&&
         r.from&&r.to&&r.from!=r.to&&r.from_binding&&r.to_binding&&r.nonce&&r.revision&&
         cst_native_inventory::token(r.section)&&
-        (r.phase=="pending"||r.phase=="approved"||r.phase=="declined"||
+        (r.phase=="pending"||r.phase=="offered"||r.phase=="approved"||r.phase=="declined"||
          r.phase=="cancelled"||r.phase=="expired"||r.phase=="invalidated"||r.phase=="queued"||r.phase=="delivered");
 }
 inline bool state(const std::string& value,Row& row){

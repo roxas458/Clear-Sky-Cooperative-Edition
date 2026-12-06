@@ -3672,4 +3672,70 @@ int cst_give_work(const char* request,char* output,unsigned capacity){
     }catch(...){return -1;}
 }
 ''')
+# The actor owns its native transfer progress across quickload and reconnect.
+for folder in (Path("src"),root):
+    copyfile("ci/cst_give_save.hpp",folder/"cst_give_save.hpp")
+for filename in ("cst_give_item.hpp","cst_give_native.inc","cst_give_spawn.inc"):
+    copyfile(Path("ci")/filename,root/filename)
+edit(root/"Actor.h",'#include "actor_defs.h"','#include "actor_defs.h"\n#include "cst_give_save.hpp"')
+edit(root/"Actor.h","    u64 cst_incarnation() const", "    cst_delivery::Cursor cst_give_cursor;\n    u64 cst_incarnation() const")
+edit(root/"Actor_Network.cpp","bool CActor::net_Spawn(CSE_Abstract* DC)\n{",
+    "bool CActor::net_Spawn(CSE_Abstract* DC)\n{\n    cst_give_cursor={};")
+game_object=root/"GameObject.cpp"
+edit(game_object,'#include "GameObject.h"','#include "GameObject.h"\n#include "Actor.h"')
+edit(game_object,"    scriptBinder.save(net_packet);",'''    scriptBinder.save(net_packet);
+    if(auto* actor=smart_cast<CActor*>(this)){
+        if(actor->cst_give_cursor.scope){
+            const auto footer=cst_delivery::encode_footer(actor->cst_give_cursor);
+            R_ASSERT2(net_packet.w_tell()+footer.size()<NET_PacketSizeLimit,"CST actor receipt exceeds save packet");
+            net_packet.w(footer.data(),static_cast<u32>(footer.size()));
+        }
+    }''')
+edit(game_object,"void CGameObject::net_Load(IReader& ireader)\n{\n    load(ireader);",
+    '''void CGameObject::net_Load(IReader& original)
+{
+    const auto size=original.elapsed();
+    auto* actor=smart_cast<CActor*>(this);
+    const auto prefix=actor?cst_delivery::load_footer(original.pointer(),size,actor->cst_give_cursor):size;
+    IReader limited(original.pointer(),prefix);
+    IReader& ireader=prefix==size?original:limited;
+    if(prefix!=size)original.advance(size);
+    load(ireader);''')
+with (root/"Level_network_spawn.cpp").open("a",encoding="utf-8") as f:
+    f.write('\n#include "cst_give_spawn.inc"\n')
+edit(hook,'#include "cst_native_remote_object.inc"','''#include "cst_native_remote_object.inc"
+#include "cst_give_item.hpp"
+u16 cst_give_spawn(CLevel&,const cst_delivery::Item&,const char*,const Fvector&,u32,u16);''')
+edit(ui_inventory,'#include "cst_give_ui.inc"','#include "cst_give_item.hpp"\n#include "cst_give_ui.inc"')
+edit(hook,'#include "cst_native_stash_hook.inc"','#include "cst_native_stash_hook.inc"\n#include "cst_give_native.inc"')
+edit(hook,'        auto start=reinterpret_cast<Start>(GetProcAddress(module,"cst_start"));',
+    '''        give_exchange=reinterpret_cast<GiveExchange>(GetProcAddress(module,"cst_give_work"));
+        auto start=reinterpret_cast<Start>(GetProcAddress(module,"cst_start"));''')
+edit(hook,"        module=nullptr; tick=nullptr;", "        give_exchange=nullptr;give_receipt.clear();give_incarnation=0;next_give={};\n        module=nullptr; tick=nullptr;")
+edit(hook,"                native_inventory_frame(*actor,map.c_str(),incarnation,now);",
+    '''            {
+                native_inventory_frame(*actor,map.c_str(),incarnation,now);
+                give_frame(level,*actor,now);
+            }''')
+edit(bridge,"std::string delivery_request,delivery_reply;", "std::string delivery_request,delivery_reply;\nClock::time_point delivery_reply_at{};")
+edit(bridge,"if(inv_generation==inventory_generation&&!hide_pending&&response.size()<=512)\n                        delivery_reply=std::move(response);",
+    '''if(inv_generation==inventory_generation&&!hide_pending&&response.size()<=512){
+                        delivery_reply=response=="OK NATIVEGIVERECEIPT"?"ACK "+work:std::move(response);
+                        delivery_reply_at=Clock::now();
+                    }''')
+edit(bridge,"        const int n=copy_world(delivery_reply,output,capacity);",
+    '''        if(Clock::now()-delivery_reply_at>std::chrono::seconds(3))delivery_reply.clear();
+        const int n=copy_world(delivery_reply,output,capacity);''')
+# Start a fresh save packet for actors that carry the optional receipt.
+# Objects_net_Save returns the first unprocessed index to ClientSave.
+edit(root/"Level_network.cpp","            Packet.w_u16(u16(P->ID()));",'''            auto* saving_actor=smart_cast<CActor*>(P);
+            if(saving_actor&&saving_actor->cst_give_cursor.scope&&Packet.w_tell()>sizeof(u16))
+                return start;
+            Packet.w_u16(u16(P->ID()));''')
+edit(root/"Level_network.cpp",'#include "Level.h"','#include "Level.h"\n#include "Actor.h"')
+copyfile("ci/give_native_test.cpp","tests/give_native_test.cpp")
+edit("CMakeLists.txt","add_executable(cst_actor_registry_test tests/actor_registry_test.cpp)",
+    """add_executable(cst_give_native_test tests/give_native_test.cpp)
+add_test(NAME give_native COMMAND cst_give_native_test)
+add_executable(cst_actor_registry_test tests/actor_registry_test.cpp)""")
 print("CST 0.77.0 NPC & World Stabilization + native item offer UI candidate applied")

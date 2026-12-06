@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as campaign:
         assert h(offer) == "ERR native_give_clients_not_ready"
         assert h("NATIVEGIVEWORK 0 1 0 0 0") == g("NATIVEGIVEWORK 0 2 0 0 0") == "NATIVEGIVEIDLE"
         assert h(offer.replace(str(bits), "0")) == "ERR native_give_request"
-        assert " pending bandage 750" in h(offer)
+        assert " offered bandage 750" in h(offer)
         decide = f"NATIVEGIVEDECIDE {hid} {hb} 1 accept"
         assert h(decide) == "ERR native_give_recipient"
         queued = g(decide)
