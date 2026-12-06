@@ -434,7 +434,9 @@ if "--generated" in sys.argv:
     assert "cst_ai_authority::valid" in animation
     animation_update=(root / "upstream/src/xrGame/stalker_animation_manager_update.cpp").read_text(encoding="utf-8")
     assert "cst_rest_play(native_priority)" in animation_update
-    assert "native_priority=native_priority||cst_native_transition_pending();" in animation_update
+    assert "const bool cst_has_rest=m_cst_rest_playing||!m_cst_rest_name.empty();" in animation_update
+    assert animation_update.count("native_priority=native_priority||(cst_has_rest&&cst_native_transition_pending());")==2
+    assert "if(!m_cst_rest_playing&&m_cst_rest_name.empty())return false;" in animation
     assert "native_release_preserves_pairs(native_owner,native_priority)" in animation
     assert "cst_native_transition_pending())return false;" in (root / "upstream/src/xrGame/CustomMonster.cpp").read_text(encoding="utf-8")
     assert "transition_deferred=%u" in movement_hook

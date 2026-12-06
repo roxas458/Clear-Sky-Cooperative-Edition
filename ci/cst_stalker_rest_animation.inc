@@ -172,6 +172,7 @@ void CStalkerAnimationManager::cst_rest_reset(){
     m_cst_rest_playing=false;
 }
 bool CStalkerAnimationManager::cst_rest_play(bool native_priority){
+    if(!m_cst_rest_playing&&m_cst_rest_name.empty())return false;
     // Native callbacks are dispatched before this method. A callback which
     // completed this frame still owns the handover for this update.
     const bool native_owner=!m_script_animations.empty()||m_global_selector||

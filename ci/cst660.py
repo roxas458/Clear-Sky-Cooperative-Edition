@@ -3744,7 +3744,7 @@ edit(manager,"    bool cst_rest_play();",
 edit(manager,"    bool cst_rest_continue(const std::string& next);",
     "    bool cst_rest_continue(const std::string& next);\n    bool cst_native_transition_pending() const;")
 edit(manager_update,"    update_tracks();\n    play_delayed_callbacks();\n\n    if (cst_rest_play())\n        return;",
-    "    bool native_priority=cst_native_transition_pending();\n    update_tracks();\n    native_priority=native_priority||cst_native_transition_pending();\n    play_delayed_callbacks();\n    native_priority=native_priority||cst_native_transition_pending();\n\n    if (cst_rest_play(native_priority))\n        return;")
+    "    const bool cst_has_rest=m_cst_rest_playing||!m_cst_rest_name.empty();\n    bool native_priority=cst_has_rest&&cst_native_transition_pending();\n    update_tracks();\n    native_priority=native_priority||(cst_has_rest&&cst_native_transition_pending());\n    play_delayed_callbacks();\n    native_priority=native_priority||(cst_has_rest&&cst_native_transition_pending());\n\n    if (cst_rest_play(native_priority))\n        return;")
 edit(root/"CustomMonster.cpp","#include \"CustomMonster.h\"",
     "#include \"CustomMonster.h\"\n#include \"ai/stalker/ai_stalker.h\"\n#include \"stalker_animation_manager.h\"")
 edit(root/"CustomMonster.cpp","    auto* owner=smart_cast<CInventoryOwner*>(this);\n    return !owner || (!owner->IsTalking() && !owner->IsTrading());",
