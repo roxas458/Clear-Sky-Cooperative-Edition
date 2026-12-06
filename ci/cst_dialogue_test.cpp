@@ -61,5 +61,18 @@ int main(){
     assert(hold.update(2,1,release,now)&&!hold.read(1,"marsh",now).host);
     assert(!hold.update(2,1,request,now));
     assert(hold.update(3,1,request,now));
-    std::cout<<"PASS dialogue snapshot, host ownership, map, revision and expiry\n";
+    ChoiceFeed feed;Choice first{1,"marsh","st_dialogue_choice"};
+    auto live=[](unsigned id,const std::string& map){return id>=1&&id<=3&&map=="marsh";};
+    assert(!feed.exchange(1,"marsh",first,live,now).sender);
+    auto got=feed.exchange(2,"marsh",{},live,now);
+    assert(got.sender==1&&got.choice.text==first.text);
+    ChoiceView visible;assert(choice_decode(choice_encode(got),visible)&&visible.sender==1);
+    assert(!feed.exchange(3,"other",{},live,now).sender);
+    assert(!feed.exchange(1,"marsh",first,live,now+choice_lease).sender);
+    assert(!feed.exchange(2,"marsh",{},live,now+choice_lease).sender);
+    Choice second{1,"marsh","guest_reply"};
+    feed.exchange(2,"marsh",second,live,now+choice_lease);
+    assert(feed.exchange(1,"marsh",{},live,now+choice_lease).sender==2);
+    assert(!choice_decode("DIALOGCHOICE1 1 1 marsh bad key",visible));
+    std::cout<<"PASS dialogue snapshot, host ownership, map, revision, expiry and choice feed\n";
 }

@@ -3,6 +3,9 @@
 #include "cst_dialogue.hpp"
 namespace {
 cst_dialogue::Capture cst_talk_capture;
+cst_dialogue::Choice cst_clicked_choice;
+cst_dialogue::Clock::time_point cst_clicked_at{};
+uint64_t cst_clicked_serial=0;
 }
 void cst_talk_begin(unsigned npc){
     cst_talk_capture.close();
@@ -15,6 +18,21 @@ void cst_talk_line(unsigned speaker,const char* dialog,const char* text){
 void cst_talk_choice(const char* dialog,const char* choice){
     if(dialog&&choice)cst_talk_capture.choose(dialog,choice);
 }
+void cst_talk_clicked(const char* key){
+    if(!key||!g_pGameLevel||!Actor()||!Actor()->IsTalking())return;
+    cst_dialogue::Choice next{++cst_clicked_serial,Level().name().c_str(),key};
+    if(!next.valid())return;
+    cst_clicked_choice=std::move(next);cst_clicked_at=cst_dialogue::Clock::now();
+}
+cst_dialogue::Choice cst_talk_clicked_sample(){
+    if(!g_pGameLevel||!Actor()||cst_clicked_choice.map!=Level().name().c_str()||
+       cst_dialogue::Clock::now()-cst_clicked_at>=cst_dialogue::choice_lease)return {};
+    return cst_clicked_choice;
+}
+std::string cst_talk_choice_text(const std::string& key){
+    return StringTable().translate(key.c_str()).c_str();
+}
+void cst_talk_choice_reset(){cst_clicked_choice={};cst_clicked_at={};}
 void cst_talk_close(){cst_talk_capture.close();}
 cst_dialogue::Sample cst_talk_sample(){
     if(!g_pGameLevel||!Actor()||!Actor()->IsTalking()||

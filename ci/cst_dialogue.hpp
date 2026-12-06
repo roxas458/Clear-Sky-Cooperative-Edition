@@ -4,6 +4,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <map>
 
 namespace cst_dialogue {
 using Clock=std::chrono::steady_clock;
@@ -36,6 +37,56 @@ struct Sample {
         return revision&&npc<=65535&&speaker<=2&&token(map,64)&&map!="-"&&
             token(dialog)&&token(phrase)&&((speaker==0)==(phrase=="-"))&&
             token(choice_dialog,64)&&token(choice,48)&&((choice_dialog=="-")== (choice=="-"));
+    }
+};
+// Independent visual notification: actual clicked localization key, not
+// a remote action or a command to advance the native dialogue graph.
+constexpr auto choice_lease=std::chrono::seconds(8);
+struct Choice {
+    uint64_t serial=0;
+    std::string map="-",text="-";
+    bool valid()const{
+        return serial?token(map,64)&&map!="-"&&token(text,96)&&text!="-":map=="-"&&text=="-";
+    }
+};
+inline std::string choice_fields(const Choice& c){
+    return std::to_string(c.serial)+" "+c.map+" "+c.text;
+}
+inline bool choice_parse(std::istream& in,Choice& out){
+    Choice c;std::string serial;
+    if(!(in>>serial>>c.map>>c.text)||!number(serial,c.serial)||!(in>>std::ws).eof()||!c.valid())return false;
+    out=std::move(c);return true;
+}
+struct ChoiceView {unsigned sender=0;Choice choice;};
+inline std::string choice_encode(const ChoiceView& v){
+    return "DIALOGCHOICE1 "+std::to_string(v.sender)+" "+choice_fields(v.choice);
+}
+inline bool choice_decode(const std::string& line,ChoiceView& out){
+    if(line.size()>wire_limit)return false;
+    std::istringstream in(line);std::string op,id;uint64_t sender=0;ChoiceView v;
+    if(!(in>>op>>id)||op!="DIALOGCHOICE1"||!number(id,sender)||sender>(std::numeric_limits<unsigned>::max)()||
+       !choice_parse(in,v.choice)||bool(sender)!=bool(v.choice.serial))return false;
+    v.sender=static_cast<unsigned>(sender);out=std::move(v);return true;
+}
+class ChoiceFeed {
+    struct Row{Choice choice;Clock::time_point at;};
+    std::map<unsigned,Row> rows_;
+public:
+    template<class Live> ChoiceView exchange(unsigned self,const std::string& map,const Choice& c,Live live,Clock::time_point now=Clock::now()){
+        for(auto it=rows_.begin();it!=rows_.end();){
+            if(!live(it->first,it->second.choice.map))it=rows_.erase(it);else ++it;
+        }
+        if(!self||!live(self,map)||!c.valid())return {};
+        if(c.serial&&c.map==map){
+            auto it=rows_.find(self);
+            if(it==rows_.end()||c.serial>it->second.choice.serial)rows_[self]={c,now};
+        }
+        ChoiceView result;Clock::time_point newest{};
+        for(const auto& row:rows_){
+            if(row.first==self||row.second.choice.map!=map||now<row.second.at||now-row.second.at>=choice_lease)continue;
+            if(!result.sender||row.second.at>newest){result={row.first,row.second.choice};newest=row.second.at;}
+        }
+        return result;
     }
 };
 struct View {unsigned host=0;Sample talk;};

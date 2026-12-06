@@ -16,3 +16,21 @@ int cst_dialogue_read(char* output,unsigned capacity){
         return copy_world(cst_dialogue::encode({}),output,capacity);
     return copy_world(cst_dialogue::encode(cst_dialogue_box.remote),output,capacity);
 }
+
+int cst_dialogue_choice_submit(const char* fields){
+    if(!fields)return 0;
+    const std::string text(fields);if(text.size()>cst_dialogue::wire_limit)return 0;
+    std::istringstream in(text);cst_dialogue::Choice choice;
+    if(!cst_dialogue::choice_parse(in,choice))return 0;
+    std::lock_guard<std::mutex> l(data);
+    if(stop)return 0;
+    cst_dialogue_box.clicked=choice;cst_dialogue_box.clicked_at=Clock::now();
+    return 1;
+}
+int cst_dialogue_choice_read(char* output,unsigned capacity){
+    std::lock_guard<std::mutex> l(data);
+    if(!cst_dialogue_box.enabled||cst_dialogue_box.self!=current_self||cst_dialogue_box.host!=current_host||
+       Clock::now()-cst_dialogue_box.choice_received>=cst_dialogue::lease)
+        return copy_world(cst_dialogue::choice_encode({}),output,capacity);
+    return copy_world(cst_dialogue::choice_encode(cst_dialogue_box.remote_choice),output,capacity);
+}

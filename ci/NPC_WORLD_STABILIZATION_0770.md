@@ -105,3 +105,10 @@ observations, not proof of a single root cause.
   route goals, NPC binding policy or the existing authority deadlines.
 - Reject and release inconsistent rest with locomotion_pending diagnostics.
   This is a conservative candidate, not confirmation of the sliding root cause.
+
+## Build 93 — dialogue choice HUD, quest evidence continuity, seated handover
+- Build 92 logs confirm one bandage transfer (queued, debited, delivered and both native receipts). 49/52 NPC snapshots matched 15; 110 transition deferrals; five generation-invalid rest releases; eight position samples, median 2.586 m, max 6.193 m. Three initial/renewed zero-match samples; no history reset or state_mgr_locked.
+- Both host and guest publish the actual selected localization key, independently of the existing NPC dialogue hold. The latest recent same-map peer choice appears at the right side of the native HUD. This is observation only, not dialogue execution or quest progress. A rapid sequence can supersede an older choice before polling.
+- Quest fallback cache retains identical existing evidence without extending timestamps or counting as a second observation. Changed identity/revision/journal clears evidence. This repairs a potential continuity failure only; missing task creation and scripted campaign progression remain unsupported.
+- A confirmed near-terminal transition into seated posture may bridge the next seated clip within the original deadline. Preserve route checks and generation boundaries. No guarantees of perfect NPC synchronization.
+- Compile and live-test the HUD in normal and dialogue views, host/guest both directions, task progression, and seated/moving NPCs; no CI run requested yet.

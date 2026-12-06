@@ -22,7 +22,12 @@ int main(){
         done("120",now+std::chrono::milliseconds(100))||
         done("222",now+std::chrono::milliseconds(100)))return 3;
     if(g.completed("marsh","task",0,3,0,{"missing"},now+std::chrono::milliseconds(100),"122"))return 4;
+    g.retain_cached(s,"marsh");
+    if(!done("122",now+std::chrono::milliseconds(200)))return 17;
     if(done("122",now+std::chrono::seconds(3)))return 5;
+    auto changed=s;changed.revision++;
+    g.retain_cached(changed,"marsh");
+    if(done("122",now+std::chrono::milliseconds(200)))return 18;
     g.clear();if(done("122",now))return 6;
     s.members[1].journal.tasks["task"].goals="122";
     g.publish(s,"marsh",now,3);

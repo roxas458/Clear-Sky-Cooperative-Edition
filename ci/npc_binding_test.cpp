@@ -517,6 +517,10 @@ int main(){
     assert(!cst_rest_animation::seated_handover("sit_1_idle_3","sit_1_to_idle_0"));
     assert(!cst_rest_animation::seated_handover("sit_1_idle_3",""));
     assert(!cst_rest_animation::seated_handover("sit_1_idle_3","norm_run_0"));
+    assert(cst_rest_animation::seated_arrival_handover("idle_0_to_sit_2","sit_2_idle_0",970));
+    assert(!cst_rest_animation::seated_arrival_handover("idle_0_to_sit_2","sit_2_idle_0",500));
+    assert(!cst_rest_animation::seated_arrival_handover("sit_1_to_idle_0","sit_2_idle_0",970));
+    assert(!cst_rest_animation::seated_arrival_handover("idle_0_to_sit_2","norm_run_0",970));
     // Build 86: native callbacks are never replaced just to replicate
     // another seated idle; completed non-seated actions cannot be frozen.
     using cst_rest_animation::rest_motion_ready;

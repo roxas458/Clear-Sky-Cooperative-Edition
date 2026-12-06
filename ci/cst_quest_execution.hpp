@@ -50,6 +50,13 @@ public:
         }else if(!sample){previous_={};sample_=0;sampled_=previous_at_={};}
         host_=snapshot.host;revision_=snapshot.revision;journal_=h->second.journal;at_=now;
     }
+    // The fallback cache is allowed only to retain identical evidence;
+    // it cannot refresh either timestamp or establish a second proof.
+    void retain_cached(const cst_story::Snapshot& snapshot,const std::string& map){
+        const auto h=snapshot.members.find(snapshot.host);
+        if(!host_||snapshot.host!=host_||snapshot.revision!=revision_||h==snapshot.members.end()||
+           journal_.map!=map||!(h->second.journal==journal_))clear();
+    }
     bool permits(const std::string& map,const std::string& id,unsigned type,
                  unsigned size,unsigned index,
                  cst_story::Clock::time_point now=cst_story::Clock::now())const{

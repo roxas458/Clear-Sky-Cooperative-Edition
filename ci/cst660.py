@@ -3773,4 +3773,27 @@ edit(bridge,"command.rfind(\"NATIVEGIVESELECT2 \",0)==0)command+=",
 # Build 92: never play CST rest while native locomotion is pending.
 edit(manager,'    bool cst_rest_play(bool native_priority);',
     '    bool cst_rest_motion_ready() const;\n    bool cst_rest_play(bool native_priority);')
-print("CST 0.77.0 Build 92 locomotion and direct native delivery candidate applied")
+# Build 93: bidirectional selected dialogue notifications and cached quest evidence.
+edit(server,"    if(op==\"DIALOGUE\"||op==\"DIALOGUEREAD\"||op==\"DIALOGUEGUEST\"){",
+    "    if(op==\"DIALOGCHOICE\"){\n        static cst_dialogue::ChoiceFeed choices;\n        if(!id||!world.players.count(id)||line.size()>cst_dialogue::wire_limit)return \"ERR dialogue_arguments\";\n        cst_dialogue::Choice clicked;\n        if(!cst_dialogue::choice_parse(in,clicked))return \"ERR dialogue_arguments\";\n        const auto live=[&](unsigned who,const std::string& map){\n            const auto it=world.players.find(who);\n            return it!=world.players.end()&&it->second.level==map;\n        };\n        return cst_dialogue::choice_encode(choices.exchange(id,world.players.at(id).level,clicked,live));\n    }\n    if(op==\"DIALOGUE\"||op==\"DIALOGUEREAD\"||op==\"DIALOGUEGUEST\"){")
+edit("src/bridge.h","CST_API int cst_dialogue_read(char* output,unsigned capacity);",
+    "CST_API int cst_dialogue_read(char* output,unsigned capacity);\nCST_API int cst_dialogue_choice_submit(const char* fields);\nCST_API int cst_dialogue_choice_read(char* output,unsigned capacity);")
+edit(root/"ui/UITalkWnd.cpp","    if(m_pCurrentDialog)\n        cst_talk_choice(m_pCurrentDialog->GetDialogID().c_str(),phrase_id.c_str());",
+    "    if(m_pCurrentDialog){\n        cst_talk_choice(m_pCurrentDialog->GetDialogID().c_str(),phrase_id.c_str());\n        cst_talk_clicked(m_pCurrentDialog->GetPhraseText(phrase_id).c_str());\n    }")
+edit(hook,"void cst_talk_display(const cst_dialogue::Sample& s);",
+    "void cst_talk_display(const cst_dialogue::Sample& s);\ncst_dialogue::Choice cst_talk_clicked_sample();\nstd::string cst_talk_choice_text(const std::string& key);\nvoid cst_talk_choice_reset();")
+edit(hook,"    Status dialogue_read=nullptr;",
+    "    Status dialogue_read=nullptr;\n    SceneSubmit dialogue_choice_submit=nullptr;\n    Status dialogue_choice_read=nullptr;\n    cst_dialogue::ChoiceView peer_choice;")
+edit(hook,"        if(world_role()==2)dialogue_submit(cst_dialogue::fields(::cst_talk_sample()).c_str());",
+    "        peer_choice={};\n        if(dialogue_choice_submit&&dialogue_choice_read){\n            dialogue_choice_submit(cst_dialogue::choice_fields(::cst_talk_clicked_sample()).c_str());\n            char selected[cst_dialogue::wire_limit+1]{};\n            cst_dialogue::ChoiceView received;\n            if(dialogue_choice_read(selected,sizeof(selected))>0&&cst_dialogue::choice_decode(selected,received)&&\n               received.sender&&g_pGameLevel&&received.choice.map==Level().name().c_str())peer_choice=received;\n        }\n        if(world_role()==2)dialogue_submit(cst_dialogue::fields(::cst_talk_sample()).c_str());")
+edit(hook,"        dialogue_read=reinterpret_cast<Status>(GetProcAddress(module,\"cst_dialogue_read\"));",
+    "        dialogue_read=reinterpret_cast<Status>(GetProcAddress(module,\"cst_dialogue_read\"));\n        dialogue_choice_submit=reinterpret_cast<SceneSubmit>(GetProcAddress(module,\"cst_dialogue_choice_submit\"));\n        dialogue_choice_read=reinterpret_cast<Status>(GetProcAddress(module,\"cst_dialogue_choice_read\"));")
+edit(hook,"::cst_talk_close();dialogue_submit=nullptr;dialogue_read=nullptr;",
+    "::cst_talk_close();::cst_talk_choice_reset();peer_choice={};dialogue_choice_submit=nullptr;dialogue_choice_read=nullptr;dialogue_submit=nullptr;dialogue_read=nullptr;")
+edit(hook,"    void native_draw(){\n        if(!acquire_hud_font())return;",
+    "    void native_draw(){\n        if(!acquire_hud_font())return;\n        if(peer_choice.sender&&g_pGameLevel&&world_role&&world_role()&&\n           peer_choice.choice.map==Level().name().c_str()){\n            const auto text=::cst_talk_choice_text(peer_choice.choice.text);\n            const float edge=static_cast<float>(Device.dwWidth)-24.f;\n            const float max_width=static_cast<float>(Device.dwWidth)*.38f;\n            font->SetColor(0xffe6d9a8u);\n            const std::string heading=\"CST | Player #\"+std::to_string(peer_choice.sender);\n            font->Out((std::max)(16.f,edge-font->SizeOf_(heading.c_str())),108.f,\"%s\",heading.c_str());\n            std::istringstream words(text);std::string word,line;float y=132.f;unsigned lines=0;\n            while(words>>word){\n                auto next=line.empty()?word:line+\" \"+word;\n                if(!line.empty()&&font->SizeOf_(next.c_str())>max_width){\n                    font->Out((std::max)(16.f,edge-font->SizeOf_(line.c_str())),y,\"%s\",line.c_str());\n                    y+=20.f;line=word;if(++lines>=4){line.clear();break;}\n                }else line=std::move(next);\n            }\n            if(!line.empty())font->Out((std::max)(16.f,edge-font->SizeOf_(line.c_str())),y,\"%s\",line.c_str());\n        }")
+edit(hook,"            quest_sample=0;\n            cst_quest_execution::gate.clear();\n            read_result=story_read(buf.data(),capacity);",
+    "            quest_sample=0;\n            read_result=story_read(buf.data(),capacity);")
+edit(hook,"            else cst_quest_execution::gate.clear();}",
+    "            else cst_quest_execution::gate.retain_cached(v,map);}")
+print("CST 0.77.0 Build 93 dialogue, quest evidence and seated recovery candidate applied")

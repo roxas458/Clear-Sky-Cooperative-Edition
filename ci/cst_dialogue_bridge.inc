@@ -2,6 +2,9 @@
 struct CstDialogueMailbox {
     cst_dialogue::Sample local;
     cst_dialogue::View remote;
+    cst_dialogue::Choice clicked;
+    cst_dialogue::ChoiceView remote_choice;
+    Clock::time_point clicked_at{},choice_received{};
     Clock::time_point sampled{},received{},next{};
     unsigned self=0,host=0;
     bool enabled=false;
@@ -10,6 +13,7 @@ struct CstDialogueMailbox {
 } cst_dialogue_box;
 bool cst_dialogue_exchange(Sock fd){
     cst_dialogue::Sample sample;
+    cst_dialogue::Choice clicked;
     unsigned self=0,host=0;
     std::uint64_t generation=0;
     bool fresh=false;
@@ -18,15 +22,26 @@ bool cst_dialogue_exchange(Sock fd){
         const auto now=Clock::now();
         if(!cst_dialogue_box.enabled||!current_self||!current_host)return true;
         if(cst_dialogue_box.self!=current_self||cst_dialogue_box.host!=current_host){
-            cst_dialogue_box.remote={};cst_dialogue_box.received={};cst_dialogue_box.next={};
+            cst_dialogue_box.remote={};cst_dialogue_box.remote_choice={};cst_dialogue_box.choice_received={};cst_dialogue_box.received={};cst_dialogue_box.next={};
             cst_dialogue_box.self=current_self;cst_dialogue_box.host=current_host;
         }
         if(now<cst_dialogue_box.next)return true;
         cst_dialogue_box.next=now+std::chrono::milliseconds(1200);
         self=current_self;host=current_host;generation=cst_dialogue_box.generation;
         sample=cst_dialogue_box.local;fresh=now-cst_dialogue_box.sampled<cst_dialogue::lease;
+        if(now-cst_dialogue_box.clicked_at<cst_dialogue::choice_lease)clicked=cst_dialogue_box.clicked;
     }
     std::string reply;
+    // One bounded exchange in the existing worker; no additional socket.
+    if(!exchange(fd,"DIALOGCHOICE "+cst_dialogue::choice_fields(clicked),reply))return false;
+    cst_dialogue::ChoiceView choice_view;
+    {
+        std::lock_guard<std::mutex> l(data);
+        if(generation==cst_dialogue_box.generation&&self==current_self&&host==current_host&&cst_dialogue_box.enabled){
+            cst_dialogue_box.remote_choice=cst_dialogue::choice_decode(reply,choice_view)&&choice_view.sender!=self?choice_view:cst_dialogue::ChoiceView{};
+            cst_dialogue_box.choice_received=Clock::now();
+        }
+    }
     if(fresh){
         const std::string op=self==host?"DIALOGUE ":"DIALOGUEGUEST ";
         if(!exchange(fd,op+cst_dialogue::fields(sample),reply))return false;

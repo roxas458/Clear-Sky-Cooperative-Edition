@@ -122,6 +122,13 @@ inline bool seated_posture(const std::string& name){
 inline bool seated_handover(const std::string& from,const std::string& to){
     return seated_posture(from)&&seated_posture(to);
 }
+// A completed transition into a seated pose may bridge the next seated
+// observation, but never a standing exit or an unfinished root motion.
+inline bool seated_arrival_handover(const std::string& from,const std::string& to,unsigned phase){
+    const auto split=from.find("_to_");
+    return phase>=950&&phase<=1000&&posture_transition(from)&&split!=std::string::npos&&
+        from.compare(split+4,4,"sit_")==0&&seated_posture(to);
+}
 // Build 86: compatible native seated playback is already a valid visual
 // posture. Never replace a live script callback or a movement controller.
 inline bool native_seated_agreement(const std::string& local,const std::string& host){

@@ -160,7 +160,8 @@ bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
         !object().cst_can_follow()||object().animation_movement_controlled()?"native_guard":
         !m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier?"native_owner":
         !cst_rest_motion_ready()?"locomotion_pending":
-        !cst_rest_animation::seated_handover(m_cst_rest_name,next)?"posture_changed":nullptr;
+        !(cst_rest_animation::seated_handover(m_cst_rest_name,next)||
+          cst_rest_animation::seated_arrival_handover(m_cst_rest_name,next,m_cst_rest_phase))?"posture_changed":nullptr;
     if(reason){
         if(!m_cst_rest_grant_log_at||now-m_cst_rest_grant_log_at>=8000){
             m_cst_rest_grant_log_at=now;

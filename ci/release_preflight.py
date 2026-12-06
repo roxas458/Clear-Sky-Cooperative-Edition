@@ -321,6 +321,10 @@ if "--generated" in sys.argv:
     assert 'op=="DIALOGUE"||op=="DIALOGUEREAD"||op=="DIALOGUEGUEST"' in server
     assert "guest_hold.update(id,world.host,sample)" in server
     assert "guest_dialogue_request()" in scene_hook and "guest_dialogue_hold(view.talk)" in scene_hook
+    assert 'if(op=="DIALOGCHOICE")' in server
+    assert "cst_dialogue::choice_fields(clicked)" in talk_bridge
+    assert "peer_choice.choice.text" in scene_hook and "Device.dwWidth" in scene_hook
+    assert "cst_talk_clicked(m_pCurrentDialog->GetPhraseText(phrase_id).c_str());" in (root/"upstream/src/xrGame/ui/UITalkWnd.cpp").read_text(encoding="utf-8")
     assert "if(settled&&ai().get_level_graph())" in movement_hook
     assert "++rest_braked;" in movement_hook and "++rest_rejected;" in movement_hook
     assert "host.detail.locomotion?host.detail.stance:0,1,true);" in movement_hook
@@ -487,6 +491,7 @@ if "--generated" in sys.argv:
     assert (root / "tests/shared_quest_execution_test.cpp").is_file()
     assert 'if(host.kind!="npc"&&confirmed.stationary.count(match.host_id)' in movement_hook
     assert "if(quest_sample)cst_quest_execution::gate.publish(v,map,now,quest_sample)" in scene_hook
+    assert "cst_quest_execution::gate.retain_cached(v,map)" in scene_hook
     assert "quest_sample=0;" in scene_hook
     assert (root / "ci-runtime/COOPERATIVE_STABILIZATION_0745.md").is_file()
     assert 'access_verb=="PRELIVE"' in server
