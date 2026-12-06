@@ -3779,7 +3779,7 @@ edit(server,"    if(op==\"DIALOGUE\"||op==\"DIALOGUEREAD\"||op==\"DIALOGUEGUEST\
 edit("src/bridge.h","CST_API int cst_dialogue_read(char* output,unsigned capacity);",
     "CST_API int cst_dialogue_read(char* output,unsigned capacity);\nCST_API int cst_dialogue_choice_submit(const char* fields);\nCST_API int cst_dialogue_choice_read(char* output,unsigned capacity);")
 edit(root/"ui/UITalkWnd.cpp","    if(m_pCurrentDialog)\n        cst_talk_choice(m_pCurrentDialog->GetDialogID().c_str(),phrase_id.c_str());",
-    "    if(m_pCurrentDialog){\n        cst_talk_choice(m_pCurrentDialog->GetDialogID().c_str(),phrase_id.c_str());\n        cst_talk_clicked(m_pCurrentDialog->GetPhraseText(phrase_id).c_str());\n    }")
+    "    if(m_pCurrentDialog){\n        cst_talk_choice(m_pCurrentDialog->GetDialogID().c_str(),phrase_id.c_str());\n        cst_talk_clicked(m_pCurrentDialog->GetPhraseText(phrase_id));\n    }")
 edit(hook,"void cst_talk_display(const cst_dialogue::Sample& s);",
     "void cst_talk_display(const cst_dialogue::Sample& s);\ncst_dialogue::Choice cst_talk_clicked_sample();\nstd::string cst_talk_choice_text(const std::string& key);\nvoid cst_talk_choice_reset();")
 edit(hook,"    Status dialogue_read=nullptr;",

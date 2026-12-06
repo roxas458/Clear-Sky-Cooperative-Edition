@@ -324,7 +324,7 @@ if "--generated" in sys.argv:
     assert 'if(op=="DIALOGCHOICE")' in server
     assert "cst_dialogue::choice_fields(clicked)" in talk_bridge
     assert "peer_choice.choice.text" in scene_hook and "Device.dwWidth" in scene_hook
-    assert "cst_talk_clicked(m_pCurrentDialog->GetPhraseText(phrase_id).c_str());" in (root/"upstream/src/xrGame/ui/UITalkWnd.cpp").read_text(encoding="utf-8")
+    assert "cst_talk_clicked(m_pCurrentDialog->GetPhraseText(phrase_id));" in (root/"upstream/src/xrGame/ui/UITalkWnd.cpp").read_text(encoding="utf-8")
     assert "if(settled&&ai().get_level_graph())" in movement_hook
     assert "++rest_braked;" in movement_hook and "++rest_rejected;" in movement_hook
     assert "host.detail.locomotion?host.detail.stance:0,1,true);" in movement_hook
