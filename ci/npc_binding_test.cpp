@@ -519,6 +519,21 @@ int main(){
     assert(!cst_rest_animation::seated_handover("sit_1_idle_3","norm_run_0"));
     // Build 86: native callbacks are never replaced just to replicate
     // another seated idle; completed non-seated actions cannot be frozen.
+    using cst_rest_animation::native_transition_pending;
+    using cst_rest_animation::native_release_preserves_pairs;
+    // Build 90: local state-manager locks while a host route holds the
+    // ordinary planner. Native transitional ownership must defer CST.
+    assert(!native_transition_pending(false,false,false,false,false,false));
+    assert(native_transition_pending(false,false,true,false,false,false));
+    assert(native_transition_pending(false,false,false,true,false,false));
+    assert(native_transition_pending(true,true,false,false,true,false));
+    assert(native_transition_pending(true,false,false,false,false,false));
+    assert(native_transition_pending(true,false,false,false,true,true));
+    assert(!native_transition_pending(true,false,false,false,true,false));
+    assert(native_release_preserves_pairs(true,false));
+    assert(native_release_preserves_pairs(false,true));
+    assert(native_release_preserves_pairs(true,true));
+    assert(!native_release_preserves_pairs(false,false));
     using cst_rest_animation::native_seated_agreement;
     using cst_rest_animation::terminal_seated_hold;
     assert(native_seated_agreement("sit_0_lazy_idle_0","sit_2_idle_1"));

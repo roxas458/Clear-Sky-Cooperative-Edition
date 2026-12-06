@@ -433,9 +433,13 @@ if "--generated" in sys.argv:
     assert (root / "ci-runtime/NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md").is_file()
     assert "cst_ai_authority::valid" in animation
     animation_update=(root / "upstream/src/xrGame/stalker_animation_manager_update.cpp").read_text(encoding="utf-8")
-    assert "cst_rest_play()" in animation_update
+    assert "cst_rest_play(native_priority)" in animation_update
+    assert "native_priority=native_priority||cst_native_transition_pending();" in animation_update
+    assert "native_release_preserves_pairs(native_owner,native_priority)" in animation
+    assert "cst_native_transition_pending())return false;" in (root / "upstream/src/xrGame/CustomMonster.cpp").read_text(encoding="utf-8")
+    assert "transition_deferred=%u" in movement_hook
     assert "cst_rest_animation::tracks_required(need_update(),m_cst_rest_playing)" in animation_update
-    assert animation_update.index("if (cst_rest_play())") < animation_update.index("if (play_script())")
+    assert animation_update.index("play_delayed_callbacks();",animation_update.index("void CStalkerAnimationManager::update_impl()")) < animation_update.index("if (cst_rest_play(native_priority))") < animation_update.index("if (play_script())")
     assert "cst_rest_animation::mix_rest(first," in animation
     assert "[CST NPC playback]" in animation and "result=active" in animation
     assert (root / "ci-runtime/NATIVE_NPC_ANIMATION_0750.md").is_file()

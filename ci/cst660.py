@@ -3738,4 +3738,23 @@ edit("CMakeLists.txt","add_executable(cst_actor_registry_test tests/actor_regist
     """add_executable(cst_give_native_test tests/give_native_test.cpp)
 add_test(NAME give_native COMMAND cst_give_native_test)
 add_executable(cst_actor_registry_test tests/actor_registry_test.cpp)""")
-print("CST 0.77.0 NPC & World Stabilization + native item offer UI candidate applied")
+# Build 91: preserve native state-manager transition ownership.
+edit(manager,"    bool cst_rest_play();",
+    "    bool cst_rest_play(bool native_priority);")
+edit(manager,"    bool cst_rest_continue(const std::string& next);",
+    "    bool cst_rest_continue(const std::string& next);\n    bool cst_native_transition_pending() const;")
+edit(manager_update,"    update_tracks();\n    play_delayed_callbacks();\n\n    if (cst_rest_play())\n        return;",
+    "    bool native_priority=cst_native_transition_pending();\n    update_tracks();\n    native_priority=native_priority||cst_native_transition_pending();\n    play_delayed_callbacks();\n    native_priority=native_priority||cst_native_transition_pending();\n\n    if (cst_rest_play(native_priority))\n        return;")
+edit(root/"CustomMonster.cpp","#include \"CustomMonster.h\"",
+    "#include \"CustomMonster.h\"\n#include \"ai/stalker/ai_stalker.h\"\n#include \"stalker_animation_manager.h\"")
+edit(root/"CustomMonster.cpp","    auto* owner=smart_cast<CInventoryOwner*>(this);\n    return !owner || (!owner->IsTalking() && !owner->IsTrading());",
+    "    // A native finite/script-controller transition must finish locally.\n    // The existing route/idle lease guards will release the host claim;\n    // no planner lock, script queue or callback is forcibly cleared.\n    if(auto* stalker=smart_cast<CAI_Stalker*>(this))\n        if(stalker->animation().cst_native_transition_pending())return false;\n    auto* owner=smart_cast<CInventoryOwner*>(this);\n    return !owner || (!owner->IsTalking() && !owner->IsTrading());")
+edit(hook,"            if((host.kind==\"npc\"&&!plan)||!cst_npc_binding::state_eligible(here,host)||!npc->cst_can_follow()){\n                ++native_skipped;continue;\n            }",
+    "            if(host.kind==\"npc\"&&plan&&cst_npc_binding::state_eligible(here,host)){\n                if(auto* stalker=smart_cast<CAI_Stalker*>(npc)){\n                    if(stalker->animation().cst_native_transition_pending()){\n                        ++native_transition_deferred;\n                        // Existing cst_can_follow/cst_expire_follow checks\n                        // yield to native ownership on the next schedule.\n                        npc->cst_release_idle();\n                        stalker->animation().cst_rest_revoke();\n                        ++native_skipped;continue;\n                    }\n                }\n            }\n            if((host.kind==\"npc\"&&!plan)||!cst_npc_binding::state_eligible(here,host)||!npc->cst_can_follow()){\n                ++native_skipped;continue;\n            }")
+edit(hook,"rest_waiting=0, rest_continued=0;",
+    "rest_waiting=0, rest_continued=0, native_transition_deferred=0;")
+edit(hook,"rest_continued=%u gap=%llu age_ms=%lld history_reset=%u\",",
+    "rest_continued=%u gap=%llu age_ms=%lld history_reset=%u transition_deferred=%u\",")
+edit(hook,"confirmed.gap_age_ms,unsigned(confirmed.gap_history_cleared));",
+    "confirmed.gap_age_ms,unsigned(confirmed.gap_history_cleared),native_transition_deferred);")
+print("CST 0.77.0 Build 91 NPC State Manager & Animation Recovery candidate applied")

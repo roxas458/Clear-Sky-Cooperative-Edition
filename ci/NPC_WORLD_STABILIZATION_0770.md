@@ -66,3 +66,21 @@ nearby recipients, repeated clicks, condition after quicksave/quickload, and
 disconnection before debit, between debit and credit, and before the final
 acknowledgement. Include a second transfer after recovery and an old unmodified
 actor save. Examine both native inventories after consuming a delivered item.
+
+## Build 91 — NPC State Manager & Animation Recovery
+Build 90 logs showed fifteen guest state_mgr_locked planner failures (none on
+host), no repeated route failures, no binding history reset and one recorded
+playback release with a valid time lease but obsolete generation. These are
+observations, not proof of a single root cause.
+- Native finite queued transitions, root/controller actions, global owners
+  and pending callbacks now defer ordinary CST route/idle claims. A live
+  non-finite native loop alone does not force the deferral. No forced native
+  unlock or script queue clearing; normal scheduling retains control.
+- Native callback dispatch retains priority for the entire animation update;
+  CST playback release preserves native pairs when a native owner takes over.
+- Seated continuation still requires the immediately following generation,
+  live original deadline and compatible posture; no unconfirmed lease extension.
+  New handover rejection reasons and transition_deferred counters support testing.
+- Keep Build 90 precise route/jitter and binding safeguards, item delivery and
+  standard focus behavior. Verify both NPC state-manager and item-transfer
+  gameplay on Windows; no actual item transfer was attempted in the Build 90 test.

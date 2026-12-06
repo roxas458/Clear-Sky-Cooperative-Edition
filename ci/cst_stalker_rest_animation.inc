@@ -20,6 +20,20 @@ const CBlend* cst_live_rest_blend(IKinematicsAnimated& model,const CStalkerAnima
     return nullptr;
 }
 }
+bool CStalkerAnimationManager::cst_native_transition_pending() const{
+    const bool queued=!m_script_animations.empty();
+    const bool pending=m_call_script_callback||m_call_global_callback;
+    const bool global_owner=m_global_selector||m_global_callback||m_global_modifier;
+    if(!queued)return cst_rest_animation::native_transition_pending(false,false,pending,global_owner,false,false);
+    const auto& front=m_script_animations.front();
+    const bool root=front.use_movement_controller();
+    const auto motion=front.animation();
+    const bool live=m_skeleton_animated&&motion&&m_script.animation()==motion&&
+        cst_live_rest_blend(*m_skeleton_animated,m_script);
+    const auto* def=m_skeleton_animated&&motion?m_skeleton_animated->LL_GetMotionDef(motion):nullptr;
+    return cst_rest_animation::native_transition_pending(true,root,pending,global_owner,live,
+        !def||(def->flags&esmStopAtEnd)!=0);
+}
 std::string CStalkerAnimationManager::cst_rest_sample(unsigned& phase) const{
     phase=cst_rest_animation::unknown_phase;
     const auto log_sample=[&](const char* reason,const char* clip,unsigned flags){
@@ -128,12 +142,23 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
 }
 bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
     const auto epoch=cst_ai_authority::current();
-    if(!m_cst_rest_playing||m_cst_rest_epoch+1!=epoch||
-       !cst_ai_authority::time_valid(m_cst_rest_until,Device.dwTimeGlobal)||
-       !object().cst_can_follow()||object().animation_movement_controlled()||
-       !m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier||
-       !cst_rest_animation::stationary(std::abs(object().movement().speed()))||
-       !cst_rest_animation::seated_handover(m_cst_rest_name,next))return false;
+    if(!m_cst_rest_playing)return false;
+    const auto now=Device.dwTimeGlobal;
+    const char* reason=m_cst_rest_epoch+1!=epoch?"generation_gap":
+        !cst_ai_authority::time_valid(m_cst_rest_until,now)?"deadline":
+        cst_native_transition_pending()?"native_transition":
+        !object().cst_can_follow()||object().animation_movement_controlled()?"native_guard":
+        !m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier?"native_owner":
+        !cst_rest_animation::stationary(std::abs(object().movement().speed()))?"moving":
+        !cst_rest_animation::seated_handover(m_cst_rest_name,next)?"posture_changed":nullptr;
+    if(reason){
+        if(!m_cst_rest_grant_log_at||now-m_cst_rest_grant_log_at>=8000){
+            m_cst_rest_grant_log_at=now;
+            Msg("[CST NPC rest handover] native=%u from=%s to=%s result=%s",
+                unsigned(object().ID()),m_cst_rest_name.c_str(),next.c_str(),reason);
+        }
+        return false;
+    }
     // Keep only the already playing blend until its original deadline.
     // The new motion still needs two observations and local validation.
     m_cst_rest_epoch=epoch;
@@ -146,8 +171,13 @@ void CStalkerAnimationManager::cst_rest_reset(){
     m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);
     m_cst_rest_playing=false;
 }
-bool CStalkerAnimationManager::cst_rest_play(){
-    const bool ready=m_skeleton_animated&&!m_cst_rest_name.empty()&&
+bool CStalkerAnimationManager::cst_rest_play(bool native_priority){
+    // Native callbacks are dispatched before this method. A callback which
+    // completed this frame still owns the handover for this update.
+    const bool native_owner=!m_script_animations.empty()||m_global_selector||
+        m_global_callback||m_global_modifier||m_call_script_callback||m_call_global_callback||
+        object().animation_movement_controlled();
+    const bool ready=!native_priority&&!native_owner&&m_skeleton_animated&&!m_cst_rest_name.empty()&&
         cst_ai_authority::valid(m_cst_rest_epoch,m_cst_rest_until,Device.dwTimeGlobal)&&
         object().cst_can_follow()&&!object().animation_movement_controlled()&&m_script_animations.empty()&&
         !m_global_selector&&!m_global_callback&&!m_global_modifier&&
@@ -257,7 +287,8 @@ bool CStalkerAnimationManager::cst_rest_play(){
         const auto now=Device.dwTimeGlobal;
         if(!m_cst_rest_play_log_at||now-m_cst_rest_play_log_at>=1000){
             m_cst_rest_play_log_at=now;
-            const char* reason=!m_skeleton_animated?"missing_model":
+            const char* reason=native_priority?"native_transition":
+                !m_skeleton_animated?"missing_model":
                 !cst_ai_authority::valid(m_cst_rest_epoch,m_cst_rest_until,now)?"lease_invalid":
                 !object().cst_can_follow()?"native_guard":
                 object().animation_movement_controlled()?"root_controller":
@@ -271,7 +302,11 @@ bool CStalkerAnimationManager::cst_rest_play(){
                 unsigned(cst_ai_authority::time_valid(m_cst_rest_until,now)),
                 unsigned(m_cst_rest_epoch==cst_ai_authority::current()));
         }
-        global().reset();head().reset();torso().reset();legs().reset();
+        // Never clear the native pairs on takeover by a script or callback.
+        // The next native play_script/play_global update owns those pairs.
+        if(!cst_rest_animation::native_release_preserves_pairs(native_owner,native_priority)){
+            global().reset();head().reset();torso().reset();legs().reset();
+        }
     }
     cst_rest_reset();
     return false;

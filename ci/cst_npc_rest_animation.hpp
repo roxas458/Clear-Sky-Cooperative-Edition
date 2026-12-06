@@ -62,6 +62,16 @@ inline bool allowed(const std::string& name){
            part("campfire")||part("idle")||activity(name)!=Activity::None;
 }
 inline bool stationary(float speed){return std::isfinite(speed)&&speed>=0&&speed<.1f;}
+// Do not suppress native planner progress while a queued transition is
+// starting/finishing, or while a native callback/controller owns the pose.
+// A live, non-finite, callback-free stationary loop is not a transition.
+inline bool native_transition_pending(bool queued,bool root,bool callback_pending,
+    bool global_owner,bool live_front,bool finite){
+    return root||callback_pending||global_owner||(queued&&(!live_front||finite));
+}
+inline bool native_release_preserves_pairs(bool native_owner,bool native_transition){
+    return native_owner||native_transition;
+}
 // Native Clear Sky names observed in Build 80. Only numeric sit/idle
 // posture variants are accepted, not arbitrary actions with an idle suffix.
 inline bool posture_variant(const std::string& name,bool allow_idle){
