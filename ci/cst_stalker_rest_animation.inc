@@ -154,6 +154,9 @@ bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
     const auto epoch=cst_ai_authority::current();
     if(!m_cst_rest_playing)return false;
     const auto now=Device.dwTimeGlobal;
+    const auto* blend=m_skeleton_animated?cst_live_rest_blend(*m_skeleton_animated,m_cst_rest_pair):nullptr;
+    const unsigned live_phase=blend?cst_rest_animation::sample_phase(blend->timeCurrent,blend->timeTotal,true):
+        cst_rest_animation::unknown_phase;
     const char* reason=m_cst_rest_epoch+1!=epoch?"generation_gap":
         !cst_ai_authority::time_valid(m_cst_rest_until,now)?"deadline":
         cst_native_transition_pending()?"native_transition":
@@ -161,7 +164,8 @@ bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
         !m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier?"native_owner":
         !cst_rest_motion_ready()?"locomotion_pending":
         !(cst_rest_animation::seated_handover(m_cst_rest_name,next)||
-          cst_rest_animation::seated_arrival_handover(m_cst_rest_name,next,m_cst_rest_phase))?"posture_changed":nullptr;
+          (cst_rest_animation::seated_arrival_handover(m_cst_rest_name,next,m_cst_rest_phase)&&
+           cst_rest_animation::seated_arrival_handover(m_cst_rest_name,next,live_phase)))?"posture_changed":nullptr;
     if(reason){
         if(!m_cst_rest_grant_log_at||now-m_cst_rest_grant_log_at>=8000){
             m_cst_rest_grant_log_at=now;

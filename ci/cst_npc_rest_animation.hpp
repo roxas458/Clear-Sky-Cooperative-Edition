@@ -126,7 +126,7 @@ inline bool seated_handover(const std::string& from,const std::string& to){
 // observation, but never a standing exit or an unfinished root motion.
 inline bool seated_arrival_handover(const std::string& from,const std::string& to,unsigned phase){
     const auto split=from.find("_to_");
-    return phase>=950&&phase<=1000&&posture_transition(from)&&split!=std::string::npos&&
+    return phase>=950&&phase<1000&&posture_transition(from)&&split!=std::string::npos&&
         from.compare(split+4,4,"sit_")==0&&seated_posture(to);
 }
 // Build 86: compatible native seated playback is already a valid visual

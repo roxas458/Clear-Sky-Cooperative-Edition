@@ -112,3 +112,7 @@ observations, not proof of a single root cause.
 - Quest fallback cache retains identical existing evidence without extending timestamps or counting as a second observation. Changed identity/revision/journal clears evidence. This repairs a potential continuity failure only; missing task creation and scripted campaign progression remain unsupported.
 - A confirmed near-terminal transition into seated posture may bridge the next seated clip within the original deadline. Preserve route checks and generation boundaries. No guarantees of perfect NPC synchronization.
 - Compile and live-test the HUD in normal and dialogue views, host/guest both directions, task progression, and seated/moving NPCs; no CI run requested yet.
+
+Follow-up review: terminal handover requires measured local and observed host
+phase in 950..999, never unknown phase 1000. Respect hidden HUD setting.
+Guest quest evidence/compare diagnostics are throttled to eight seconds.

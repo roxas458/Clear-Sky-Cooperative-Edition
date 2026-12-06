@@ -27,6 +27,15 @@ public:
     void clear(){host_=0;revision_=sample_=0;journal_={};previous_={};at_=sampled_=previous_at_={};pending_.clear();}
     void enable(bool value){enabled_=value;clear();}
     bool enabled()const{return enabled_;}
+    const char* evidence(cst_story::Clock::time_point now)const{
+        if(!enabled_)return "disabled";
+        if(!host_||!sample_)return "no_fresh_host";
+        if(now<sampled_||now-sampled_>std::chrono::milliseconds(1800))return "expired";
+        if(!journal_.flags_observed||!journal_.flags_complete)return "partial_flags";
+        if(!previous_.complete||now<previous_at_||now-previous_at_>std::chrono::seconds(2))return "await_second_sample";
+        if(!previous_.flags_observed||!previous_.flags_complete)return "previous_partial_flags";
+        return "two_fresh_journals";
+    }
     void publish(const cst_story::Snapshot& snapshot,const std::string& map,
                  cst_story::Clock::time_point now=cst_story::Clock::now(),uint64_t sample=0){
         if(!enabled_)return;
