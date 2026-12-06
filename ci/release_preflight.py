@@ -116,9 +116,9 @@ if "--generated" in sys.argv:
     assert "NATIVEGIVESELECT2" in server and "world.delivery.work(" in server
     assert "No item moved." in give_ui and 'r.phase=="offered"' in give_ui
     game=root/"upstream/src/xrGame"
-    assert 'give_frame(level,*actor,now);' in (game/"cst_engine_hook.hpp").read_text()
-    assert "give_credit(level,actor,work,marker)" in (game/"cst_give_native.inc").read_text()
-    assert "scriptBinder.save(net_packet);" in (game/"GameObject.cpp").read_text()
+    assert 'give_frame(level,*actor,now);' in (game/"cst_engine_hook.hpp").read_text(encoding="utf-8")
+    assert "give_credit(level,actor,work,marker)" in (game/"cst_give_native.inc").read_text(encoding="utf-8")
+    assert "scriptBinder.save(net_packet);" in (game/"GameObject.cpp").read_text(encoding="utf-8")
     give_bridge=(root / "src/bridge.cpp").read_text(encoding="utf-8")
     assert "give_gen!=inv_generation" in give_bridge and "cst_give_client::command(command)" in give_bridge
     assert 'access_verb=="PRECOMMIT"' in server, "Missing pre-session commit handler"
