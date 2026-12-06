@@ -92,6 +92,7 @@ public:
     Id scope()const{return scope_;}
     unsigned count()const{return static_cast<unsigned>(rows_.size());}
     bool delivered(unsigned id)const{return id&&id<=rows_.size()&&rows_[id-1].stage==2;}
+    unsigned stage(unsigned id)const{return id&&id<=rows_.size()?rows_[id-1].stage:0;}
     void attach(Disk& disk,const std::string& campaign,Id seed){
         if(!disk.enabled||!cst_native_inventory::token(campaign)||disk_)throw std::runtime_error("Invalid native transfer store");
         std::string bytes;

@@ -105,7 +105,7 @@ void CUIActorMenu::CstGiveAdd(PIItem item,bool& show){
     if(m_cst_give_serial)return;
     for(const auto& choice:cst_give_choices(item)){
         const auto tag=cst_give_offer_tag+static_cast<u32>(m_cst_give_choices.size());
-        const std::string label=cst_give_text("Offer to ",L"\u041f\u0440\u0435\u0434\u043b\u043e\u0436\u0438\u0442\u044c \u0438\u0433\u0440\u043e\u043a\u0443 ")+choice.name+" (#"+std::to_string(choice.selection.target)+")";
+        const std::string label=cst_give_text("Give to ",L"\u041f\u0435\u0440\u0435\u0434\u0430\u0442\u044c \u0438\u0433\u0440\u043e\u043a\u0443 ")+choice.name+" (#"+std::to_string(choice.selection.target)+")";
         m_UIPropertiesBox->AddItem(label.c_str(),nullptr,tag);
         m_cst_give_choices.push_back(choice.selection);
     }
@@ -120,7 +120,7 @@ void CUIActorMenu::CstGiveOffer(PIItem item,unsigned index){
     if(m_currMenuMode==mmInventory&&!m_cst_give_serial&&index<displayed.size()){
         for(const auto& choice:cst_give_choices(item)){
             if(choice.selection==displayed[index]&&
-               cst_give_submit_ui(cst_give_client::select(choice.selection),m_cst_give_serial))return;
+               cst_give_submit_ui(cst_give_client::select(choice.selection,true),m_cst_give_serial))return;
         }
     }
     CallMessageBoxOK(cst_give_text("CST: offer unavailable. Reopen item menu.",L"\u041f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e. \u041e\u0442\u043a\u0440\u043e\u0439\u0442\u0435 \u043c\u0435\u043d\u044e \u043f\u0440\u0435\u0434\u043c\u0435\u0442\u0430 \u0441\u043d\u043e\u0432\u0430.").c_str());

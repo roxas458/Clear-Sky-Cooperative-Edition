@@ -21,12 +21,13 @@ struct Selection {
             map==o.map&&observation==o.observation&&payload==o.payload&&incarnation==o.incarnation;
     }
 };
-inline std::string select(const Selection& s){
+inline std::string select(const Selection& s,bool direct=false){
     if(!s.valid())return {};
     std::ostringstream out;
     const bool native=s.incarnation||!s.payload.section.empty()||!s.payload.name.empty()||s.payload.bits;
     if(native&&(!s.payload.valid()||unsigned(s.payload.condition()*1000.f+.5f)!=s.observation.condition||!s.incarnation||s.incarnation>max_identity||s.payload.section!=s.observation.section))return {};
-    out<<(native?"NATIVEGIVESELECT2 ":"NATIVEGIVESELECT ")<<s.target<<' '<<s.binding<<' '<<s.native<<' '<<s.map<<' '
+    if(direct&&!native)return {};
+    out<<(native?(direct?"NATIVEGIVESELECT3 ":"NATIVEGIVESELECT2 "):"NATIVEGIVESELECT ")<<s.target<<' '<<s.binding<<' '<<s.native<<' '<<s.map<<' '
         <<s.item<<' '<<s.observation.section<<' '<<s.observation.condition<<' '
         <<s.observation.place<<' '<<s.observation.slot;
     if(native)out<<' '<<s.incarnation<<' '<<s.payload.name<<' '<<s.payload.bits;
@@ -91,7 +92,7 @@ inline bool command(const std::string& s){
     if(s.empty()||s.size()>512||s.find_first_of("\r\n")!=std::string::npos||s.find('\0')!=std::string::npos)return false;
     std::istringstream in(s);std::string op,action;in>>op;
     if(op=="NATIVEGIVEINBOX")return end(in);
-    if(op=="NATIVEGIVESELECT2"){Selection selection;return read_native_selection(in,selection)&&end(in);}
+    if(op=="NATIVEGIVESELECT2"||op=="NATIVEGIVESELECT3"){Selection selection;return read_native_selection(in,selection)&&end(in);}
     if(op=="NATIVEGIVESELECT"){Selection selection;return read_selection(in,selection)&&end(in);}
     if(op=="NATIVEGIVEDECIDE"){
         Row r;using cst_native_inventory::number;

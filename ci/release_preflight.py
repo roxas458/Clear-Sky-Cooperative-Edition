@@ -114,6 +114,9 @@ if "--generated" in sys.argv:
     assert "CstGiveOffer(item,tag-cst_give_offer_tag); return;" in give_inventory and "CstGiveAdd(item,b_show);" in give_inventory
     assert "choice.selection==displayed[index]" in give_ui and "nearby.front()" not in give_ui
     assert "NATIVEGIVESELECT2" in server and "world.delivery.work(" in server
+    assert "NATIVEGIVESELECT3" in server and "world.native_give.request_direct(" in server
+    assert "cst_give_client::select(choice.selection,true)" in give_ui
+    assert "current.phase=Phase::Invalidated" in transfer
     assert "No item moved." in give_ui and 'r.phase=="offered"' in give_ui
     game=root/"upstream/src/xrGame"
     assert 'give_frame(level,*actor,now);' in (game/"cst_engine_hook.hpp").read_text(encoding="utf-8")

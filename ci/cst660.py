@@ -3757,4 +3757,17 @@ edit(hook,"rest_continued=%u gap=%llu age_ms=%lld history_reset=%u\",",
     "rest_continued=%u gap=%llu age_ms=%lld history_reset=%u transition_deferred=%u\",")
 edit(hook,"confirmed.gap_age_ms,unsigned(confirmed.gap_history_cleared));",
     "confirmed.gap_age_ms,unsigned(confirmed.gap_history_cleared),native_transition_deferred);")
-print("CST 0.77.0 Build 91 NPC State Manager & Animation Recovery candidate applied")
+# Build 92: direct supply delivery; preserve legacy offer protocol.
+edit(server,"    if(op==\"NATIVEGIVESELECT2\"||op==\"NATIVEGIVECHECK\"||",
+    "    if(op==\"NATIVEGIVESELECT3\"||op==\"NATIVEGIVESELECT2\"||op==\"NATIVEGIVECHECK\"||")
+edit(server,"        if(op==\"NATIVEGIVESELECT\"||op==\"NATIVEGIVESELECT2\"){",
+    "        if(op==\"NATIVEGIVESELECT\"||op==\"NATIVEGIVESELECT2\"||op==\"NATIVEGIVESELECT3\"){")
+edit(server,"op==\"NATIVEGIVESELECT2\"?cst_give_client::read_native_selection",
+    "(op==\"NATIVEGIVESELECT2\"||op==\"NATIVEGIVESELECT3\")?cst_give_client::read_native_selection")
+edit(server,"            if(op==\"NATIVEGIVESELECT2\"){",
+    "            if(op==\"NATIVEGIVESELECT2\"||op==\"NATIVEGIVESELECT3\"){")
+edit(server,"            return world.native_give.request(world.actor_registry,request,nearby,now);",
+    "            if(op==\"NATIVEGIVESELECT3\"){\n                const auto before=world.delivery.count();\n                const auto result=world.native_give.request_direct(world.actor_registry,request,nearby,now,\n                    world.delivery,[&](unsigned who){return world.campaign.player(who);},ready);\n                if(world.delivery.count()>before)\n                    std::cout<<\"[NATIVE GIVE] serial=\"<<world.delivery.count()<<\" stage=queued section=\"<<selection.payload.section<<std::endl;\n                return result;\n            }\n            return world.native_give.request(world.actor_registry,request,nearby,now);")
+edit(bridge,"command.rfind(\"NATIVEGIVESELECT2 \",0)==0)command+=",
+    "command.rfind(\"NATIVEGIVESELECT2 \",0)==0||command.rfind(\"NATIVEGIVESELECT3 \",0)==0)command+=")
+print("CST 0.77.0 Build 92 direct native delivery candidate applied")

@@ -21,7 +21,12 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
         const auto* record=world.actor_registry.inventory_record(id,now);
         if(!record||grant==world.delivery_peers.end()||grant->second.binding!=actor->binding||
            grant->second.issued!=last)return "ERR native_give_unissued";
-        return world.delivery.acknowledge(participant,scope,last,object,name,record->snapshot);
+        const auto before=world.delivery.stage(last);
+        const auto result=world.delivery.acknowledge(participant,scope,last,object,name,record->snapshot);
+        const auto after=world.delivery.stage(last);
+        if(result=="OK NATIVEGIVERECEIPT"&&after>before)
+            std::cout<<"[NATIVE GIVE] serial="<<last<<" stage="<<(after==2?"delivered":"debited")<<std::endl;
+        return result;
     }
     if(!end(in))return "ERR native_give_work";
     const auto result=world.delivery.work(participant,native,incarnation,scope,last);

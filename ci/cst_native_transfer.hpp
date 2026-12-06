@@ -56,6 +56,7 @@ struct Request {
     Clock::time_point deadline{};
     cst_delivery::Item payload;
     unsigned transaction=0;
+    bool direct=false;
 };
 class Book {
     std::map<unsigned,Request> rows_;
@@ -66,7 +67,7 @@ class Book {
     }
     static bool same_request(const Request& a,const Request& b){
         return a.from==b.from&&a.to==b.to&&a.item==b.item&&a.from_binding==b.from_binding&&
-            a.to_binding==b.to_binding&&a.revision==b.revision&&a.nonce==b.nonce&&a.payload==b.payload;
+            a.to_binding==b.to_binding&&a.revision==b.revision&&a.nonce==b.nonce&&a.payload==b.payload&&a.direct==b.direct;
     }
     static void write(std::ostream& out,const Request& r){
         out<<r.from<<' '<<r.from_binding<<' '<<r.to<<' '<<r.to_binding<<' '
@@ -75,6 +76,23 @@ class Book {
     }
     static std::string response(const Request& r){
         std::ostringstream out;out<<"NATIVEGIVESTATE 1 ";write(out,r);return out.str();
+    }
+    // Legacy acceptance and explicit direct-send use the same durable journal.
+    template<class Journal,class Slot,class Ready>
+    std::string queue_native(const cst_actor_registry::Registry& registry,Request& r,
+        Clock::time_point now,Journal& journal,Slot slot,Ready ready){
+        if(r.transaction){
+            if(journal.delivered(r.transaction))r.phase=Phase::Delivered;
+            return response(r);
+        }
+        if(r.phase!=Phase::Pending)return "ERR native_give_not_pending";
+        if(!ready(r.from,r.from_binding)||!ready(r.to,r.to_binding))return "ERR native_give_clients_not_ready";
+        const auto* target=registry.inventory_record(r.to,now);
+        if(!target||target->snapshot.total>=cst_native_inventory::limit)return "ERR native_give_inventory_full";
+        const auto started=journal.begin(slot(r.from),slot(r.to),r.item,r.payload);
+        if(started!="OK")return started;
+        r.phase=Phase::Queued;r.transaction=journal.count();
+        return response(r);
     }
 public:
     template<class Nearby> void refresh(const cst_actor_registry::Registry& registry,
@@ -151,18 +169,22 @@ public:
         auto& r=it->second;
         if(action!="accept"||!r.payload.valid())return decide(registry,caller,from,binding,nonce,action,nearby,now);
         if(caller!=r.to)return "ERR native_give_recipient";
-        if(r.transaction){
-            if(journal.delivered(r.transaction))r.phase=Phase::Delivered;
-            return response(r);
-        }
-        if(r.phase!=Phase::Pending)return "ERR native_give_not_pending";
-        if(!ready(from,r.from_binding)||!ready(r.to,r.to_binding))return "ERR native_give_clients_not_ready";
-        const auto* target=registry.inventory_record(r.to,now);
-        if(!target||target->snapshot.total>=cst_native_inventory::limit)return "ERR native_give_inventory_full";
-        const auto started=journal.begin(slot(from),slot(r.to),r.item,r.payload);
-        if(started!="OK")return started;
-        r.phase=Phase::Queued;r.transaction=journal.count();
-        return response(r);
+        if(r.direct)return "ERR native_give_not_pending";
+        return queue_native(registry,r,now,journal,slot,ready);
+    }
+    template<class Journal,class Nearby,class Slot,class Ready>
+    std::string request_direct(const cst_actor_registry::Registry& registry,
+        Request r,Nearby nearby,Clock::time_point now,Journal& journal,Slot slot,Ready ready){
+        if(!r.payload.valid())return "ERR native_give_item";
+        r.direct=true;
+        const auto checked=request(registry,r,nearby,now);
+        if(checked.rfind("NATIVEGIVESTATE 1 ",0)!=0)return checked;
+        auto& current=rows_.at(r.from);
+        const auto result=queue_native(registry,current,now,journal,slot,ready);
+        // Failed direct sends must not silently become offers waiting for F8.
+        if(result.rfind("ERR ",0)==0&&current.phase==Phase::Pending)
+            current.phase=Phase::Invalidated;
+        return result;
     }
     template<class Journal> void receipts(const Journal& journal){
         for(auto& row:rows_)if(row.second.phase==Phase::Queued&&journal.delivered(row.second.transaction))

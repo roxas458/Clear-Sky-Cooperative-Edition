@@ -107,4 +107,32 @@ with tempfile.TemporaryDirectory() as campaign:
     with server(campaign) as port, player(port, "Guest", 11) as guest:
         g, _, _, _ = guest
         assert g(f"NATIVEGIVEWORK 0 11 {scope} {gs} 1") == "NATIVEGIVEIDLE"
-print("PASS native supply delivery protocol, repeated receipts and two campaign restarts")
+# Direct delivery requires no recipient decision and preserves the debit-before-
+# credit ordering, replay protection, and the same campaign journal.
+with tempfile.TemporaryDirectory() as campaign:
+    with server(campaign) as port, player(port, "Host", 1) as host, player(port, "Guest", 2) as guest:
+        h, hid, hs, hb = host
+        g, gid, gs, gb = guest
+        bag(h, 1, source)
+        bag(g, 2, [])
+        direct = f"NATIVEGIVESELECT3 {gid} {gb} 0 marsh 3 bandage 750 3 0 1 bandage_003 {bits} 1"
+        assert h(direct) == "ERR native_give_clients_not_ready"
+        assert h("NATIVEGIVEWORK 0 1 0 0 0") == g("NATIVEGIVEWORK 0 2 0 0 0") == "NATIVEGIVEIDLE"
+        queued = h(direct)
+        assert " queued bandage 750" in queued, queued
+        assert h(direct) == queued
+        assert h(direct.replace("NATIVEGIVESELECT3", "NATIVEGIVESELECT2")) == "ERR native_give_nonce_conflict"
+        assert " queued " in g("NATIVEGIVEINBOX")
+        debit = h("NATIVEGIVEWORK 0 1 0 0 0").split()
+        scope = int(debit[4])
+        assert debit[5:] == [str(hs), "1", "debit", "3", "bandage", "bandage_003", str(bits)]
+        assert g("NATIVEGIVEWORK 0 2 0 0 0") == "NATIVEGIVEWAIT"
+        receipt = f"NATIVEGIVERECEIPT 0 1 {scope} {hs} 1 3 bandage_003"
+        assert h(receipt) == "ERR native_give_debit_evidence"
+        bag(h, 1, [])
+        assert h(receipt) == "OK NATIVEGIVERECEIPT"
+        assert " credit " in g(f"NATIVEGIVEWORK 0 2 {scope} {gs} 0")
+        bag(g, 2, target)
+        assert g(f"NATIVEGIVERECEIPT 0 2 {scope} {gs} 1 7 cst_give_{scope}_1") == "OK NATIVEGIVERECEIPT"
+        assert " delivered " in h("NATIVEGIVEINBOX")
+print("PASS native supply delivery protocol, direct delivery, repeated receipts and two campaign restarts")

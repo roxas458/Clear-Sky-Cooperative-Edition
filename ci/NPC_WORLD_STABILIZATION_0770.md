@@ -84,3 +84,13 @@ observations, not proof of a single root cause.
 - Keep Build 90 precise route/jitter and binding safeguards, item delivery and
   standard focus behavior. Verify both NPC state-manager and item-transfer
   gameplay on Windows; no actual item transfer was attempted in the Build 90 test.
+
+## Build 92 — direct native delivery
+- Native menu selects NATIVEGIVESELECT3 directly: the sender's click queues the
+  same durable debit/credit operation without an F8 recipient decision. Legacy
+  SELECT2 offers remain compatible. Direct requests cannot silently become
+  pending offers if delivery cannot start; nonce and journal guards remain.
+- Server logs queued/debited/delivered transaction stages without claiming
+  success before receipts. F8 can inspect status. Supported supplies unchanged.
+- User reports initial transfer worked, but no transaction receipts in supplied
+  logs. Windows validation and live repeat tests required.
