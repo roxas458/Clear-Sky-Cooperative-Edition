@@ -3994,8 +3994,12 @@ edit(zone,
     "                if(!m||registry.object(member.first,true)!=m||m->ID!=member.first||m->m_group_id!=group->ID)\n                    complete=false;",
     "                if(member.first==ALife::_OBJECT_ID(-1)||!m||\n                   registry.object(member.first,true)!=m||m->ID!=member.first||m->m_group_id!=group->ID)\n                    complete=areas_complete=false;")
 # The registry alias was installed by the preceding authority overlay.
-edit(zone,
-    "            if(creature->m_smart_terrain_id!=ALife::_OBJECT_ID(-1))\n                r.site=cst_zone_name(registry.object(creature->m_smart_terrain_id,true));",
+site_anchor="            if(creature->m_smart_terrain_id!=ALife::_OBJECT_ID(-1))\n                r.site=cst_zone_name(registry.object(creature->m_smart_terrain_id,true));"
+site_legacy=site_anchor.replace("registry.object(", "manager.objects().object(")
+site_source=zone.read_text(encoding="utf-8")
+if site_source.count(site_anchor)+site_source.count(site_legacy)!=1:
+    raise RuntimeError("Unexpected native smart terrain census anchor")
+edit(zone, site_anchor if site_anchor in site_source else site_legacy,
     "            if(creature->m_smart_terrain_id!=ALife::_OBJECT_ID(-1)){\n                auto* site=registry.object(creature->m_smart_terrain_id,true);\n                r.site=cst_zone_name(site);\n                if(!site||!smart_cast<CSE_ALifeSmartZone*>(site))\n                    complete=false;\n            }")
 edit(authority_mail,
     "    uint64_t generation=0;",
