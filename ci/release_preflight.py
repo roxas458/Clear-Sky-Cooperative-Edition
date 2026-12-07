@@ -449,6 +449,8 @@ if "--generated" in sys.argv:
     assert "native_release_preserves_pairs(native_owner,native_priority)" in animation
     assert "cst_native_transition_pending())return false;" in (root / "upstream/src/xrGame/CustomMonster.cpp").read_text(encoding="utf-8")
     assert "transition_deferred=%u" in movement_hook
+    assert "route_recovered=%u" in movement_hook and "route_identity_matches(" in binding_header
+    assert "cst_ai_authority::route_catchup(" in (root/"upstream/src/xrGame/stalker_movement_manager_base.cpp").read_text(encoding="utf-8")
     assert "cst_rest_animation::tracks_required(need_update(),m_cst_rest_playing)" in animation_update
     assert animation_update.index("play_delayed_callbacks();",animation_update.index("void CStalkerAnimationManager::update_impl()")) < animation_update.index("if (cst_rest_play(native_priority))") < animation_update.index("if (play_script())")
     assert "cst_rest_animation::mix_rest(first," in animation
@@ -481,6 +483,9 @@ if "--generated" in sys.argv:
     assert "Gate::root_ready(cst_local_root)" in quest_manager
     assert "obj.m_ReceiveTime==obj.m_TimeToComplete" in quest_manager
     assert "gate.root_permits(" in quest_manager
+    assert "cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))" in quest_manager
+    assert "t->m_ReceiveTime==t->m_TimeToComplete" in quest_manager
+    assert "[CST dialogue choice]" in scene_hook
     quest_gate = (root / "upstream/src/xrGame/cst_quest_execution.hpp").read_text(encoding="utf-8")
     assert "now-it->second<std::chrono::seconds(5)" in quest_gate
     assert "pending_.clear();" in quest_gate

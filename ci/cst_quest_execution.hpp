@@ -1,6 +1,8 @@
 #pragma once
 #include "cst_story.hpp"
 namespace cst_quest_execution {
+// Native story and additional tasks share the same conservative proof.
+inline bool supported_type(unsigned type){return type==0||type==1;}
 // Guest-only. The ordinary task manager remains the only mutation path.
 // No forced task creation, flag writes or Lua dispatch
 // from the network thread. The caller checks the local objective definition.
@@ -72,7 +74,7 @@ public:
         // Fail open if a local completion is independently justified and
         // the comparable host view is unavailable. Never block story forever.
         if(!enabled_||!host_||now<at_||now-at_>std::chrono::seconds(2)||
-           journal_.map!=map||type!=0||!index||index>=size)return true;
+           journal_.map!=map||!supported_type(type)||!index||index>=size)return true;
         const auto h=journal_.tasks.find(id);
         if(h==journal_.tasks.end()||h->second.type!=type||
            h->second.goals.size()!=size||h->second.goals.find('x')!=std::string::npos)return true;
@@ -88,7 +90,7 @@ public:
     bool root_permits(const std::string& map,const std::string& id,unsigned type,
         const std::string& local,cst_story::Clock::time_point now=cst_story::Clock::now())const{
         if(!root_ready(local)||!enabled_||!host_||!sample_||now<sampled_||
-           now-sampled_>std::chrono::milliseconds(1800)||journal_.map!=map||type!=0)return true;
+           now-sampled_>std::chrono::milliseconds(1800)||journal_.map!=map||!supported_type(type))return true;
         const auto h=journal_.tasks.find(id);
         if(h==journal_.tasks.end()||h->second.type!=type||h->second.goals.size()!=local.size()||
            h->second.goals.find('x')!=std::string::npos)return true;
@@ -102,12 +104,14 @@ public:
         const std::string& local_root={})const{
         if(!enabled_||!host_||!sample_||now<sampled_||now<previous_at_||
            now-previous_at_>std::chrono::seconds(2)||
-           now-sampled_>std::chrono::milliseconds(1800)||type!=0||
+           now-sampled_>std::chrono::milliseconds(1800)||!supported_type(type)||
            index>=size||(!index&&(!root_ready(local_root)||local_root.size()!=size))||
            required.empty()||required.size()>128||
            journal_.map!=map||previous_.map!=map)return false;
         const auto agrees=[&](const cst_story::Journal& j){
-            if(!j.complete||!j.flags_observed||!j.flags_complete)return false;
+            // A partial flag census can prove presence, never absence.
+            // Every required positive condition must be in both replies.
+            if(!j.complete||!j.flags_observed)return false;
             const auto h=j.tasks.find(id);
             if(h==j.tasks.end()||h->second.type!=type||h->second.goals.size()!=size||
                h->second.goals.find('x')!=std::string::npos||

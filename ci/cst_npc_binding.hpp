@@ -178,7 +178,7 @@ struct Result {
     std::vector<cst_native::Match> confirmed,script_visual,props_visual;
     std::set<unsigned> stationary,health_confirmed,name_confirmed,profile_confirmed,rest_confirmed;
     std::map<unsigned,StatePlan> states;
-    unsigned state_changed=0,activated=0,retired=0,rebound=0;
+    unsigned state_changed=0,activated=0,retired=0,rebound=0,route_recovered=0;
     uint64_t revision_gap=0;
     long long gap_age_ms=0;
     bool gap_history_cleared=false;
@@ -195,10 +195,19 @@ class Confirmations {
     std::string map;
     Clock::time_point sampled{};
     std::map<std::string,Binding> prior,prior_visual,active_;
+    // Identity-only evidence survives a short protected interval. It is
+    // never an animation, health, name, or script authorization.
+    struct RouteIdentity {Binding binding;Clock::time_point safe_at;};
+    std::map<std::string,RouteIdentity> route_identity_;
+    static bool route_identity_matches(const Binding& a,const Binding& b){
+        return a.human&&b.human&&a.host_alive&&b.host_alive&&
+            a.host_instance&&a.local_instance&&same_instance(a,b)&&
+            a.host_id==b.host_id&&a.local_id==b.local_id&&compatible_profile(a.profile,b.profile);
+    }
     unsigned guest_only_=0,model_mismatch_=0,profile_mismatch_=0;
     BehaviorReport behavior_;
 public:
-    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();prior_visual.clear();active_.clear();guest_only_=model_mismatch_=profile_mismatch_=0;behavior_={};}
+    void clear(){owner=0;revision=0;map.clear();sampled={};prior.clear();prior_visual.clear();active_.clear();route_identity_.clear();guest_only_=model_mismatch_=profile_mismatch_=0;behavior_={};}
     const BehaviorReport& behavior()const{return behavior_;}
     unsigned guest_only()const{return guest_only_;}
     unsigned model_mismatch()const{return model_mismatch_;}
@@ -228,7 +237,7 @@ public:
         // it cannot supply evidence for a new plan.
         if(owner&&(rev-revision>3||now-sampled>std::chrono::milliseconds(cst_ai_authority::route_lease_ms))){
             result.gap_history_cleared=true;
-            prior.clear();prior_visual.clear();
+            prior.clear();prior_visual.clear();route_identity_.clear();
         }else if(owner&&rev-revision!=1){
             const auto retain=[](auto& entries){
                 for(auto it=entries.begin();it!=entries.end();){
@@ -280,6 +289,7 @@ public:
         }
         behavior_={};
         std::map<std::string,Binding> next,next_visual,next_active;
+        std::map<std::string,RouteIdentity> next_route_identity;
         for(const auto& item:remote){
             const auto& a=item.second;
             if(a.kind!="npc"&&a.kind!="mutant")continue;
@@ -320,7 +330,24 @@ public:
                     }
                 }
             }
-            if(!state_eligible(*b,a)){++result.excluded;continue;}
+            const auto remembered=route_identity_.find(key);
+            // Retain identity only through an observed, unique, living,
+            // same-instance non-story pair. Missing, ambiguous, changed
+            // profile/squad or dead observations erase the evidence.
+            const bool identifiable=a.kind=="npc"&&a.alive&&b->alive&&
+                a.detail.extended&&b->detail.extended&&!a.detail.story&&!b->detail.story&&
+                a.detail.instance&&b->detail.instance&&
+                cst_native::identity(*b,a)&&cst_adapter::valid(*b)&&cst_adapter::valid(a)&&
+                a.detail.squad==b->detail.squad&&a.detail.subgroup==b->detail.subgroup&&
+                compatible_profile(a.detail.profile,b->detail.profile);
+            const bool recent=identifiable&&remembered!=route_identity_.end()&&
+                route_identity_matches(remembered->second.binding,binding)&&
+                now>=remembered->second.safe_at&&
+                now-remembered->second.safe_at<=std::chrono::milliseconds(cst_ai_authority::route_lease_ms);
+            if(!state_eligible(*b,a)){
+                if(recent)next_route_identity.emplace(key,remembered->second);
+                ++result.excluded;continue;
+            }
             next.emplace(key,binding);
             const auto old=prior.find(key);
             if(old!=prior.end()&&old->second.host_id==binding.host_id&&old->second.local_id==binding.local_id&&old->second.host_alive==binding.host_alive&&same_instance(old->second,binding)&&
@@ -368,6 +395,18 @@ public:
                         next_active.emplace(key,binding);
                     if(p.state!=binding.state)++result.state_changed;
                 }
+                if(identifiable)next_route_identity.emplace(key,RouteIdentity{binding,now});
+            }else if(recent&&managed_route(*b,a)){
+                // A fresh safe observation can reacquire only the native
+                // route after protection clears. Do not compare stale poses.
+                StatePlan route;
+                route.state=observed_state(a);route.mode=cst_ai_authority::Mode::Route;
+                route.host_instance=binding.host_instance;route.local_instance=binding.local_instance;
+                result.states[binding.host_id]=route;
+                result.confirmed.push_back({binding.host_id,binding.local_id});
+                next_active.emplace(key,binding);
+                next_route_identity.emplace(key,RouteIdentity{binding,now});
+                ++result.route_recovered;
             }else ++result.pending;
         }
         // Absence is retirement of network authority, never evidence of death.
@@ -396,7 +435,7 @@ public:
                old->second.host_id!=n.second.host_id||old->second.local_id!=n.second.local_id))
                 ++result.rebound;
         }
-        active_=std::move(next_active);
+        active_=std::move(next_active);route_identity_=std::move(next_route_identity);
         owner=h;map=scope;revision=rev;sampled=now;prior=std::move(next);prior_visual=std::move(next_visual);
         return result;
     }

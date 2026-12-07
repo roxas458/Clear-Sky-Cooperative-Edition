@@ -62,5 +62,19 @@ int main(){
     }
     g.clear();g.publish(s,"marsh",now,200);
     if(g.permits("marsh","task",0,3,1,now))return 16;
-    std::cout<<"PASS shared quest root proof, bounded delay and journal reconciliation\n";
+    // A matched side quest uses the same positive-only proof. Partial
+    // flag censuses cannot infer absence, but can confirm explicit presence.
+    g.clear();s.members[1].journal=j;s.members[1].journal.tasks["task"]={1,0,"222"};
+    s.members[1].journal.flags_complete=false;s.revision++;
+    g.publish(s,"marsh",now,300);
+    g.publish(s,"marsh",now+std::chrono::milliseconds(100),301);
+    const auto at=now+std::chrono::milliseconds(100);
+    if(!g.completed("marsh","task",1,3,1,{"quest_done"},at)||
+        g.completed("marsh","task",0,3,1,{"quest_done"},at)||
+        g.completed("marsh","task",2,3,1,{"quest_done"},at)||
+        g.completed("marsh","task",1,3,1,{"missing"},at))return 19;
+    s.members[1].journal.flags.clear();s.revision++;
+    g.publish(s,"marsh",now+std::chrono::milliseconds(200),302);
+    if(g.completed("marsh","task",1,3,1,{"quest_done"},now+std::chrono::milliseconds(200)))return 20;
+    std::cout<<"PASS shared quest root proof, side quest proof, bounded delay and journal reconciliation\n";
 }

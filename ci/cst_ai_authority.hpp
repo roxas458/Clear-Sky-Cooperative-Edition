@@ -72,6 +72,13 @@ inline bool position_aligned(float dx,float dy,float dz,bool human){
     const float tolerance=human?.25f:.45f;
     return std::isfinite(d2)&&d2<tolerance*tolerance;
 }
+// A standing/walking NPC that is far behind a checked host point may
+// use the native run gait until it gets close. No transform or speed override.
+inline bool route_catchup(float dx,float dy,float dz,bool already_running){
+    const float d2=dx*dx+dy*dy+dz*dz;
+    const float threshold=already_running?3.f:6.f;
+    return std::isfinite(d2)&&std::abs(dy)<=1.5f&&d2>=threshold*threshold;
+}
 inline bool precise_goal_changed(float dx,float dy,float dz){
     const float d2=dx*dx+dy*dy+dz*dz;
     return std::isfinite(d2)&&d2>=.1f*.1f;

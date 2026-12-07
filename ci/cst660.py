@@ -3798,4 +3798,18 @@ edit(hook,"            else cst_quest_execution::gate.clear();}",
     "            else cst_quest_execution::gate.retain_cached(v,map);}")
 edit(hook,"        story_view=std::move(v);",
     "        if(world_role&&world_role()==1){\n            static cst_story::Clock::time_point cst_quest_log_at{};\n            if(now-cst_quest_log_at>=std::chrono::seconds(8)){\n                cst_quest_log_at=now;\n                Msg(\"[CST quest evidence] status=%s sample=%llu\",cst_quest_execution::gate.evidence(now),\n                    static_cast<unsigned long long>(quest_sample));\n                Msg(\"[CST quest compare] %s\",quest_notice.c_str());\n            }\n        }\n        story_view=std::move(v);")
-print("CST 0.77.0 Build 93 dialogue, quest evidence and seated recovery candidate applied")
+# Build 95: recover recent NPC route identity, bounded native catch-up, and
+# broaden only declarative task proof. Preserve all original native guards.
+edit(stalker_move,"    m_current = m_target;\n    if(const auto* goal=cst_exact_goal()){",
+    "    const bool cst_was_running=movement_type()==eMovementTypeRun;\n    m_current = m_target;\n    if(const auto* goal=cst_exact_goal()){")
+edit(stalker_move,"        else if(m_current.m_movement_type==eMovementTypeStand)m_current.m_movement_type=eMovementTypeWalk;",
+    "        else {\n            if(m_current.m_movement_type==eMovementTypeStand)m_current.m_movement_type=eMovementTypeWalk;\n            if(m_current.m_movement_type==eMovementTypeWalk&&m_current.m_body_state==eBodyStateStand&&\n               cst_ai_authority::route_catchup(at.x-goal->x,at.y-goal->y,at.z-goal->z,cst_was_running))\n                m_current.m_movement_type=eMovementTypeRun;\n        }")
+edit(hook,"history_reset=%u transition_deferred=%u\",",
+    "history_reset=%u transition_deferred=%u route_recovered=%u\",")
+edit(hook,"unsigned(confirmed.gap_history_cleared),native_transition_deferred);",
+    "unsigned(confirmed.gap_history_cleared),native_transition_deferred,confirmed.route_recovered);")
+edit(quest_manager,"                   t->GetTaskType()==eTaskTypeStoryline&&\n                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&",
+    "                   cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&\n                   t->m_ReceiveTime==t->m_TimeToComplete&&\n                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&",2)
+edit(hook,"received.sender&&g_pGameLevel&&received.choice.map==Level().name().c_str())peer_choice=received;",
+    "received.sender&&g_pGameLevel&&received.choice.map==Level().name().c_str()){\n                static unsigned last_choice_sender=0;\n                static uint64_t last_choice_serial=0;\n                if(last_choice_sender!=received.sender||last_choice_serial!=received.choice.serial){\n                    last_choice_sender=received.sender;last_choice_serial=received.choice.serial;\n                    Msg(\"[CST dialogue choice] sender=%u serial=%llu key=%s\",received.sender,\n                        static_cast<unsigned long long>(received.choice.serial),received.choice.text.c_str());\n                }\n                peer_choice=received;\n            }")
+print("CST 0.77.0 Build 95 reconciliation and native quest proof candidate applied")

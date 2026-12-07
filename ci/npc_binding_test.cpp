@@ -492,6 +492,30 @@ int main(){
     std::ostringstream instance_wire;cst_detail::write(instance_wire,ah.detail);
     std::istringstream instance_read(instance_wire.str());cst_detail::Detail instance_decoded;
     assert(cst_detail::read(instance_read,instance_decoded)&&instance_decoded.instance==11);
+    // Build 94: temporarily protected NPC keeps only recent identity.
+    life.clear();assert(frame(1).states.empty()&&frame(2).activated==1);
+    ah.detail.flags=4;
+    auto protected_frame=frame(3);
+    assert(protected_frame.retired==1&&protected_frame.confirmed.empty());
+    ah.detail.flags=0;
+    auto recovered=frame(4);
+    assert(recovered.route_recovered==1&&recovered.confirmed.size()==1&&recovered.plan(7));
+    assert(recovered.plan(7)->mode==cst_ai_authority::Mode::Route&&!recovered.plan(7)->animation&&
+        !recovered.plan(7)->audio&&!recovered.plan(7)->props&&recovered.health_confirmed.empty());
+    assert(frame(5).plan(7));
+    ah.detail.flags=4;frame(6);ah.detail.flags=0;++al.detail.instance;
+    assert(frame(7).route_recovered==0&&frame(8).plan(7));
+    ah.detail.flags=4;frame(9);
+    auto missing=life.update(1,10,"marsh",{}, {al},now);
+    assert(missing.confirmed.empty());ah.detail.flags=0;
+    assert(frame(11).route_recovered==0&&frame(12).plan(7));
+    ah.detail.flags=4;frame(13);ah.detail.flags=0;
+    auto old_recovery=life.update(1,14,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(2501));
+    assert(old_recovery.route_recovered==0&&old_recovery.confirmed.empty());
+    using cst_ai_authority::route_catchup;
+    assert(route_catchup(6,0,0,false)&&!route_catchup(5,0,0,false));
+    assert(route_catchup(4,0,0,true)&&!route_catchup(2,0,0,true));
+    assert(!route_catchup(8,2,0,true));
     // Real playtest regression: an observed seated host may retain a
     // stale walking gait; changing that gait alone must not drop rest.
     life.clear();ah.detail.gait=2;ah.detail.speed=0;

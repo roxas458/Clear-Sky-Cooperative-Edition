@@ -116,3 +116,19 @@ observations, not proof of a single root cause.
 Follow-up review: terminal handover requires measured local and observed host
 phase in 950..999, never unknown phase 1000. Respect hidden HUD setting.
 Guest quest evidence/compare diagnostics are throttled to eight seconds.
+
+## Build 95 — Advanced NPC Reconciliation & Native Quest Proof
+- Retain identity only for a short observed protected interval of an already
+  confirmed, unique, same-instance living non-story NPC pair. On protection
+  clearing, a fresh observation may reacquire native route only; all animation,
+  health, name, props and audio confirmation still require new evidence. Absence,
+  ambiguity, reuse, stale time and scope change clear the retained proof.
+- Native upright walk may use normal run gait beyond 6 m, with 3 m release
+  threshold. No teleport, speed multiplier, graph bypass or new background work.
+- Existing declarative additional tasks now qualify for the same two-reply
+  proof as story tasks; timed tasks are excluded. Explicit positive conditions
+  can be confirmed even in a partial observed flag census; missing flags never
+  count as evidence. Preserve no-side-effect checks and native manager path.
+  This is not arbitrary task creation, Lua synchronization or shared rewards.
+- Dialogue choice receipt logged by sender/serial/key for manual verification.
+- No changes to native item transfer; Windows compile and live validation pending.
