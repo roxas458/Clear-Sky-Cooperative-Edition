@@ -3209,7 +3209,18 @@ edit(follow,'''    if (m_cst_vertex == u32(-1))
         }
         m_cst_pending_vertex=vertex;m_cst_pending_goal=*exact;
         m_cst_pending_epoch=epoch;m_cst_pending_until=deadline;
-        m_cst_until=now;
+        // A small same-cell change may finish the existing native path
+        // calculation before the newer checked target is installed.
+        // Keep only the original deadline, never extend the old goal.
+        const bool retain=m_path_type==MovementManager::ePathTypeLevelPath&&
+            m_cst_vertex==vertex&&m_cst_exact&&
+            (m_cst_epoch==epoch||m_cst_epoch+1==epoch)&&
+            cst_ai_authority::time_valid(m_cst_until,now)&&
+            cst_ai_authority::position_aligned(exact->x-m_cst_goal.x,
+                exact->y-m_cst_goal.y,exact->z-m_cst_goal.z,false)&&
+            ai().level_graph().inside(vertex,m_cst_goal)&&restrictions().accessible(m_cst_goal);
+        if(retain)m_cst_epoch=epoch;
+        else m_cst_until=now;
         return false;
     }
     if (m_cst_vertex == u32(-1)||m_path_type!=MovementManager::ePathTypeLevelPath||
@@ -3286,12 +3297,16 @@ edit(hook,'                const auto authority=plan->mode;',
     '''                const auto authority=plan->mode;
                 const float cst_dx=here.x-host.x,cst_dy=here.y-host.y,cst_dz=here.z-host.z;
                 const float cst_error=std::sqrt(cst_dx*cst_dx+cst_dy*cst_dy+cst_dz*cst_dz);
-                static u32 cst_last_position_log=0;
-                if(cst_error>=.25f&&(!cst_last_position_log||
-                    Device.dwTimeGlobal-cst_last_position_log>=1000)){
-                    cst_last_position_log=Device.dwTimeGlobal;
-                    Msg("[CST NPC position] host=%u local=%u error=%.3f mode=%u dx=%.3f dy=%.3f dz=%.3f",
-                        match.host_id,match.local_id,cst_error,unsigned(authority),cst_dx,cst_dy,cst_dz);
+                if(std::isfinite(cst_error)){
+                    ++cst_position_count;cst_position_sum+=cst_error;
+                    if(cst_error>=.25f)++cst_position_outside;
+                    if(cst_error>=2.f)++cst_position_far;
+                    if(cst_error>cst_position_max){
+                        cst_position_max=cst_error;
+                        cst_position_host=match.host_id;cst_position_local=match.local_id;
+                        cst_position_mode=unsigned(authority);
+                        cst_position_dx=cst_dx;cst_position_dy=cst_dy;cst_position_dz=cst_dz;
+                    }
                 }''')
 # Animation Authority: the stock track-update condition only knows about
 # global/head/torso/legs/script pairs. CST owns an additional pair.
@@ -3869,3 +3884,67 @@ edit("tests/native_route_test.cpp","int main(){",
     CHECK(!rest_motion_ready(true,false,true,0.f,false));
     CHECK(!rest_motion_ready(true,false,true,-1.f,true));""")
 print("CST Build 96 parked-route rest stabilization applied")
+
+
+# 0.77.1 Advanced NPC Synchronization Fix — source-only milestone.
+# Measure the entire eligible human population, rather than the first
+# NPC whose error exceeds the threshold, with one bounded log per second.
+edit(hook,"rest_waiting=0, rest_continued=0, native_transition_deferred=0;",
+    """rest_waiting=0, rest_continued=0, native_transition_deferred=0;
+        unsigned cst_position_count=0,cst_position_outside=0,cst_position_far=0;
+        unsigned cst_position_host=0,cst_position_local=0,cst_position_mode=0;
+        float cst_position_sum=0.f,cst_position_max=0.f;
+        float cst_position_dx=0.f,cst_position_dy=0.f,cst_position_dz=0.f;""")
+edit(hook,"unsigned(confirmed.gap_history_cleared),native_transition_deferred,confirmed.route_recovered);",
+    """unsigned(confirmed.gap_history_cleared),native_transition_deferred,confirmed.route_recovered);
+        static u32 cst_last_position_log=0;
+        if(cst_position_count&&(!cst_last_position_log||Device.dwTimeGlobal-cst_last_position_log>=1000)){
+            cst_last_position_log=Device.dwTimeGlobal;
+            Msg("[CST NPC position summary] count=%u outside=%u far=%u mean=%.3f max=%.3f",
+                cst_position_count,cst_position_outside,cst_position_far,
+                cst_position_sum/float(cst_position_count),cst_position_max);
+            if(cst_position_max>=.25f)
+                Msg("[CST NPC position] host=%u local=%u error=%.3f mode=%u dx=%.3f dy=%.3f dz=%.3f",
+                    cst_position_host,cst_position_local,cst_position_max,cst_position_mode,
+                    cst_position_dx,cst_position_dy,cst_position_dz);
+        }""")
+# Regressions use the real generated native movement include. The old
+# expectation of immediate invalidation now applies only to large changes,
+# new graph cells, invalid ownership or expired leases.
+edit("tests/native_route_test.cpp",
+    "    CHECK(!async.cst_follow(2,&target)&&!async.cst_exact_goal());",
+    """    const auto old_deadline=async.m_cst_until;
+    CHECK(!async.cst_follow(2,&target)&&async.cst_exact_goal());
+    CHECK(async.cst_exact_goal()->x==moved.x);
+    CHECK(async.m_cst_until==old_deadline);
+    CHECK(async.m_cst_pending_vertex==2&&async.m_cst_pending_goal.x==target.x);""")
+edit("tests/native_route_test.cpp",
+    "    CMovementManager missing;",
+    """    CMovementManager grace;
+    CHECK(grace.cst_follow(2,&moved));
+    grace.distributed=true;
+    cst_ai_authority::revoke();
+    const auto grace_until=grace.m_cst_until;
+    CHECK(!grace.cst_follow(2,&target)&&grace.cst_exact_goal());
+    CHECK(grace.m_cst_until==grace_until);
+    grace.distributed=false;
+    grace.cst_expire_follow();
+    CHECK(grace.cst_exact_goal()&&grace.cst_exact_goal()->x==target.x);
+    grace.distributed=true;
+    cst_ai_authority::revoke();
+    const Fvector far_goal{2.1f,0,0};
+    CHECK(!grace.cst_follow(2,&far_goal)&&!grace.cst_exact_goal());
+    grace.distributed=false;
+    grace.cst_expire_follow();
+    CHECK(grace.cst_exact_goal()&&grace.cst_exact_goal()->x==far_goal.x);
+    grace.distributed=true;
+    cst_ai_authority::revoke();
+    const Fvector other_cell{1.8f,0,0};
+    CHECK(!grace.cst_follow(1,&other_cell)&&!grace.cst_exact_goal());
+    grace.distributed=false;
+    grace.cst_expire_follow();
+    CHECK(grace.cst_exact_goal()&&grace.cst_exact_goal()->x==other_cell.x);
+    grace.cst_cancel_follow();
+    CHECK(!grace.cst_exact_goal());
+    CMovementManager missing;""")
+print("CST 0.77.1 Advanced NPC Synchronization Fix source milestone applied")
