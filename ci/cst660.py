@@ -3809,7 +3809,7 @@ edit(hook,"history_reset=%u transition_deferred=%u\",",
 edit(hook,"unsigned(confirmed.gap_history_cleared),native_transition_deferred);",
     "unsigned(confirmed.gap_history_cleared),native_transition_deferred,confirmed.route_recovered);")
 edit(quest_manager,"                   t->GetTaskType()==eTaskTypeStoryline&&\n                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&",
-    "                   cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&\n                   t->m_ReceiveTime==t->m_TimeToComplete&&\n                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&",2)
+    "                   cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&\n                   t->m_ReceiveTime==t->m_TimeToComplete&&\n                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&"3)
 edit(hook,"received.sender&&g_pGameLevel&&received.choice.map==Level().name().c_str())peer_choice=received;",
     "received.sender&&g_pGameLevel&&received.choice.map==Level().name().c_str()){\n                static unsigned last_choice_sender=0;\n                static uint64_t last_choice_serial=0;\n                if(last_choice_sender!=received.sender||last_choice_serial!=received.choice.serial){\n                    last_choice_sender=received.sender;last_choice_serial=received.choice.serial;\n                    Msg(\"[CST dialogue choice] sender=%u serial=%llu key=%s\",received.sender,\n                        static_cast<unsigned long long>(received.choice.serial),received.choice.text.c_str());\n                }\n                peer_choice=received;\n            }")
 # Build 95 prevalidation: correct topic captions, prioritize fresh choice

@@ -146,3 +146,8 @@ Build 95 prevalidation review:
   local choice timestamp. Scope feed to current host. Log actual local capture.
   Latest-choice mailbox remains coalescing, not reliable history of every click.
 - No change to native item transaction logic, persistent campaign files or CI marker.
+
+Build 95 Windows validation hotfix: the final task-manager overlay must
+replace all three matching declarative guards (local child delay, remote
+completion, local root delay), not two. Build 95 stopped during source
+generation before compilation; require all three in generated preflight.

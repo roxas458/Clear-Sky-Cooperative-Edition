@@ -483,7 +483,7 @@ if "--generated" in sys.argv:
     assert "Gate::root_ready(cst_local_root)" in quest_manager
     assert "obj.m_ReceiveTime==obj.m_TimeToComplete" in quest_manager
     assert "gate.root_permits(" in quest_manager
-    assert "cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))" in quest_manager
+    assert quest_manager.count("cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))") == 3
     assert "t->m_ReceiveTime==t->m_TimeToComplete" in quest_manager
     assert "[CST dialogue choice]" in scene_hook
     assert "choices.scope(world.host)" in server
