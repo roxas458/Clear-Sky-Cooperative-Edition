@@ -31,5 +31,13 @@ int main(){
     CHECK(age.set("DYN 9 0 0 0 body",0,0)&&age.fresh("DYN 9 0 0 0 body",900,out)&&out=="DYN 9 0 0 0 body");
     CHECK(!age.set("DYN 9 2 5",2,5)&&!age.valid);
     CHECK(!age.set("DYN 9 2 5 1 body",2,6));
+    // A caller-owned output buffer keeps capacity across large age updates.
+    const std::string wire="DYN 9 2 1200 1 "+std::string(100000,'x');
+    CHECK(age.set(wire,2,1200));
+    CHECK(age.fresh(wire,0,out)&&out==wire);
+    const auto reserved=out.capacity();
+    CHECK(age.fresh(wire,200,out)&&out.capacity()==reserved);
+    CHECK(out.rfind("DYN 9 2 1400 1 ",0)==0&&out.size()==wire.size());
+    CHECK(!age.fresh(wire,1501,out));
     std::cout<<"PASS reusable scratch, bounded selection equivalence, age adjustment and timing\n";
 }

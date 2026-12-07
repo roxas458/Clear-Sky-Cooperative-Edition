@@ -130,5 +130,25 @@ int main(){
     assert(r.stable_missing==1&&r.stable_extra==1&&!r.stable_displaced);
     snap.revision+=2;assert(!history.update(replaced,snap,now).stable_missing);
     ++snap.revision;assert(!history.update(replaced,snap,now+std::chrono::seconds(4)).stable_extra);
+    // Large complete and partial catalogues use the same identity indices.
+    Census many=h;many.rows.clear();many.vertices=2000;
+    const unsigned sample_size=(std::min)(1024u,cst_zone::row_limit);
+    for(unsigned i=0;i<sample_size;++i){
+        auto row=n;row.name="npc_"+std::to_string(i);row.squad="-";
+        row.site="base1";row.graph=i;many.rows.push_back(std::move(row));
+    }
+    many.total=static_cast<unsigned>(many.rows.size());
+    auto mirrored=many;
+    std::reverse(mirrored.rows.begin(),mirrored.rows.end());
+    auto full=cst_population::compare(mirrored,many);
+    assert(full.ready&&full.sample_ready&&full.sample_matched==sample_size);
+    assert(full.kinds[0].matched==sample_size&&!full.kinds[0].missing&&!full.kinds[0].extra);
+    assert(!full.sites_mismatch&&!full.rosters_mismatch);
+    mirrored.rows.pop_back();--mirrored.total;
+    full=cst_population::compare(mirrored,many);
+    assert(full.ready&&full.kinds[0].missing==1&&full.sample_host_only==1);
+    mirrored.complete=false;
+    full=cst_population::compare(mirrored,many);
+    assert(!full.ready&&full.sample_ready&&full.sample_host_only==1&&!full.kinds[0].missing);
     std::cout<<"PASS population comparison, partial faction diagnostics and exact roster coverage\n";
 }

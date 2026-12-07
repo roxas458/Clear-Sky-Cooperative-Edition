@@ -4120,3 +4120,14 @@ edit(bridge,
     "        delivery_request=q;\n        if(Clock::now()-delivery_reply_at>std::chrono::seconds(3))delivery_reply.clear();\n        const int n=copy_world(delivery_reply,output,capacity);\n        delivery_reply.clear();\n        return n;",
     "        delivery_request=q;\n        const auto now=Clock::now();\n        if(!cst_delivery::reply_matches(q,delivery_answered,\n            now>=delivery_reply_at&&now-delivery_reply_at<=std::chrono::seconds(3))){\n            delivery_reply.clear();delivery_answered.clear();output[0]=0;return 0;\n        }\n        const int n=copy_world(delivery_reply,output,capacity);\n        delivery_reply.clear();delivery_answered.clear();\n        return n;")
 print("CST 0.77.7 Advanced Inventory Stabilization source milestone applied")
+
+# 0.77.8 Advanced Performance Optimization — source-only milestone.
+# Preserve the existing dynamic age validation and expiry while retaining
+# the per-worker output capacity instead of allocating it for every read.
+edit(bridge, "cst_engine_opt::DynamicAge dynamic_age;",
+    "cst_engine_opt::DynamicAge dynamic_age;\nstd::string dynamic_read_scratch;")
+edit(bridge, "        std::string fresh;\n        if(!dynamic_age.fresh(dynamic_snapshot,elapsed,fresh)){output[0]=0;return 0;}\n        return copy_world(fresh,output,capacity);",
+    "        if(!dynamic_age.fresh(dynamic_snapshot,elapsed,dynamic_read_scratch)){output[0]=0;return 0;}\n        return copy_world(dynamic_read_scratch,output,capacity);")
+edit(bridge, "dynamic_pending.clear();dynamic_snapshot.clear();dynamic_age={};dynamic_enabled=false;",
+    "dynamic_pending.clear();dynamic_snapshot.clear();dynamic_age={};std::string().swap(dynamic_read_scratch);dynamic_enabled=false;")
+print("CST 0.77.8 Advanced Performance Optimization source milestone applied")

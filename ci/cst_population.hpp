@@ -125,21 +125,33 @@ inline Report compare(const cst_zone::Census& guest,const cst_zone::Census& host
     out.sample_ready=true;
     // Sample-only observations never authorize reconciliation.
     if(!guest.complete||!host.complete||!coherent(guest)||!coherent(host))return out;
-    Index a,b;
+    // Sample and complete comparisons use the same validated row storage.
+    // Reuse both identity indices instead of rebuilding them for full coverage.
+    const Index& a=hs;const Index& b=gs;
     std::map<std::string,std::set<std::string>> host_rosters,guest_rosters;
     for(const auto& r:host.rows){
-        if(r.kind!="squad"&&r.squad!="-")host_rosters[r.squad].insert(cst_zone::key(r));
-        if(r.kind=="npc"&&r.alive&&r.site!="-")out.host_sites[{r.level,r.site,r.team}].insert(cst_zone::key(r));
-        a.add(r);++out.kinds[kind(r)].host;
+        const bool roster=r.kind!="squad"&&r.squad!="-";
+        const bool site=r.kind=="npc"&&r.alive&&r.site!="-";
+        if(roster||site){
+            const auto key=cst_zone::key(r);
+            if(roster)host_rosters[r.squad].insert(key);
+            if(site)out.host_sites[{r.level,r.site,r.team}].insert(key);
+        }
+        ++out.kinds[kind(r)].host;
         if(r.kind=="npc"){
             auto& area=out.areas[{r.level,r.team}];
             if(r.alive)++area.host_alive;else ++area.host_dead;
         }
     }
     for(const auto& r:guest.rows){
-        if(r.kind!="squad"&&r.squad!="-")guest_rosters[r.squad].insert(cst_zone::key(r));
-        if(r.kind=="npc"&&r.alive&&r.site!="-")out.guest_sites[{r.level,r.site,r.team}].insert(cst_zone::key(r));
-        b.add(r);++out.kinds[kind(r)].guest;
+        const bool roster=r.kind!="squad"&&r.squad!="-";
+        const bool site=r.kind=="npc"&&r.alive&&r.site!="-";
+        if(roster||site){
+            const auto key=cst_zone::key(r);
+            if(roster)guest_rosters[r.squad].insert(key);
+            if(site)out.guest_sites[{r.level,r.site,r.team}].insert(key);
+        }
+        ++out.kinds[kind(r)].guest;
         if(r.kind=="npc"){
             auto& area=out.areas[{r.level,r.team}];
             if(r.alive)++area.guest_alive;else ++area.guest_dead;

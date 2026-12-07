@@ -253,28 +253,39 @@ public:
         // Count ambiguity across all groups, including dead and excluded NPCs.
         // Never bind two local objects to one host ID or use proximity as identity.
         cst_native::IdentityIndex hosts,guests;
-        for(const auto& item:remote)hosts.add(item.second,false);
-        for(const auto& e:local)guests.add(e,false);
         std::map<std::string,unsigned> host_base,guest_base,host_names,guest_names;
         std::map<unsigned,unsigned> host_ids,guest_ids;
+        std::map<std::string,const Entity*> guest_by_base;
+        // Count every row, including excluded/dead objects, in a single
+        // traversal per peer. Preserve every original ambiguity check.
         for(const auto& item:remote){
-            const auto k=native_name_key(item.second);
-            if(!k.empty())++host_names[k];
-            ++host_ids[item.second.id];
+            const auto& e=item.second;
+            hosts.add(e,false);
+            const auto name=native_name_key(e);
+            if(!name.empty())++host_names[name];
+            ++host_ids[e.id];
+            const auto base=base_key(e);
+            if(!base.empty())++host_base[base];
         }
         for(const auto& e:local){
-            const auto k=native_name_key(e);
-            if(!k.empty())++guest_names[k];
+            guests.add(e,false);
+            const auto name=native_name_key(e);
+            if(!name.empty())++guest_names[name];
             ++guest_ids[e.id];
+            const auto base=base_key(e);
+            if(!base.empty()){++guest_base[base];guest_by_base[base]=&e;}
         }
-        std::map<std::string,const Entity*> guest_by_base;
-        for(const auto& item:remote){const auto k=base_key(item.second);if(!k.empty())++host_base[k];}
-        for(const auto& e:local){const auto k=base_key(e);if(!k.empty()){++guest_base[k];guest_by_base[k]=&e;}}
+        // A missing key is a zero count, not a reason to allocate another
+        // tree node during the read-only matching and diagnostics pass.
+        const auto count=[](const auto& rows,const auto& key){
+            const auto it=rows.find(key);
+            return it==rows.end()?0u:it->second;
+        };
         model_mismatch_=profile_mismatch_=0;
         for(const auto& item:remote){
             const auto& e=item.second;const auto k=base_key(e);
             if((e.kind!="npc"&&e.kind!="mutant")||e.level!=scope||k.empty()||
-                host_base[k]!=1||guest_base[k]!=1)continue;
+                count(host_base,k)!=1||count(guest_base,k)!=1)continue;
             const auto& d=guest_by_base.at(k)->detail;
             if(e.detail.model!="-"&&d.model!="-"&&e.detail.model!=d.model)++model_mismatch_;
             if(e.kind=="npc"&&e.detail.profile.present&&d.profile.present&&
@@ -298,9 +309,9 @@ public:
             const auto key=cst_native::identity_key(a,false);
             const auto* b=guests.unique(key);
             const auto base=base_key(a),name=native_name_key(a);
-            if(item.first!=a.id||host_ids[a.id]!=1||(b&&guest_ids[b->id]!=1)||
-               (!name.empty()&&(host_names[name]!=1||guest_names[name]!=1))||
-               key.empty()||base.empty()||host_base[base]!=1||guest_base[base]!=1||
+            if(item.first!=a.id||count(host_ids,a.id)!=1||(b&&count(guest_ids,b->id)!=1)||
+               (!name.empty()&&(count(host_names,name)!=1||count(guest_names,name)!=1))||
+               key.empty()||base.empty()||count(host_base,base)!=1||count(guest_base,base)!=1||
                a.level!=scope||hosts.unique(key)!=&a||!b||!b->id||!item.first){
                 ++result.unmatched;continue;
             }
