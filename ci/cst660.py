@@ -3983,3 +3983,49 @@ edit("tests/native_route_test.cpp",
     "    CHECK(!rest_motion_ready(true,false,true,-1.f,true));",
     "    CHECK(!rest_motion_ready(true,false,true,-1.f,true));\n    CHECK(rest_motion_ready(true,false,true,.12f,true,true));\n    CHECK(!rest_motion_ready(true,false,true,.12f,true,false));\n    CHECK(!rest_motion_ready(true,true,true,.12f,false,true));\n    CHECK(!rest_motion_ready(false,false,true,.12f,true,true));\n    CHECK(!rest_motion_ready(true,false,false,.12f,true,true));\n    CHECK(!rest_motion_ready(true,false,true,.15f,true,true));\n    using cst_rest_animation::retain_interrupted_grant;\n    CHECK(retain_interrupted_grant(true,true,true,false,false));\n    CHECK(!retain_interrupted_grant(false,true,true,false,false));\n    CHECK(!retain_interrupted_grant(true,false,true,false,false));\n    CHECK(!retain_interrupted_grant(true,true,false,false,false));\n    CHECK(!retain_interrupted_grant(true,true,true,true,false));\n    CHECK(!retain_interrupted_grant(true,true,true,false,true));\n    using cst_rest_animation::correction;\n    CHECK(correction(.5f,510,false,false)==0.f);\n    CHECK(correction(.99f,5,false,false)==0.f);\n    CHECK(correction(.5f,510,false,true)>0.f);\n    CHECK(correction(.8f,200,true,false)==0.f);\n    CHECK(correction(.2f,210,true,false)>0.f);\n    CHECK(correction(.95f,50,false,false)>.079f);")
 print("CST 0.77.2 Advanced Animation Synchronization source milestone applied")
+
+
+# 0.77.3 Advanced A-Life Stabilization — source-only milestone.
+# Reject invalid native squad IDs and stale member pointers before access.
+edit(zone,
+    "            if(!group->squad_members().empty()){\n                auto* first=group->squad_members().begin()->second;\n                if(first)r.team=first->s_team;\n            }",
+    "            if(!group->squad_members().empty()){\n                const auto& entry=*group->squad_members().begin();\n                auto* first=entry.second;\n                if(entry.first!=ALife::_OBJECT_ID(-1)&&first&&\n                   registry.object(entry.first,true)==first&&first->ID==entry.first&&first->m_group_id==group->ID)\n                    r.team=first->s_team;\n                else complete=areas_complete=false;\n            }")
+edit(zone,
+    "                if(!m||registry.object(member.first,true)!=m||m->ID!=member.first||m->m_group_id!=group->ID)\n                    complete=false;",
+    "                if(member.first==ALife::_OBJECT_ID(-1)||!m||\n                   registry.object(member.first,true)!=m||m->ID!=member.first||m->m_group_id!=group->ID)\n                    complete=areas_complete=false;")
+# The registry alias was installed by the preceding authority overlay.
+edit(zone,
+    "            if(creature->m_smart_terrain_id!=ALife::_OBJECT_ID(-1))\n                r.site=cst_zone_name(registry.object(creature->m_smart_terrain_id,true));",
+    "            if(creature->m_smart_terrain_id!=ALife::_OBJECT_ID(-1)){\n                auto* site=registry.object(creature->m_smart_terrain_id,true);\n                r.site=cst_zone_name(site);\n                if(!site||!smart_cast<CSE_ALifeSmartZone*>(site))\n                    complete=false;\n            }")
+edit(authority_mail,
+    "    uint64_t generation=0;",
+    "    uint64_t generation=0,request_epoch=0;")
+edit(authority_mail,
+    "        role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;authority_deadline=deadline;",
+    "        if(role!=r||map!=m||reconcile!=enabled||entities!=entity_enabled||\n           remote.owner!=snap.owner){\n            ++request_epoch;latest.clear();corrected=0;\n        }\n        role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;authority_deadline=deadline;")
+edit(authority_mail,
+    "++generation;role=0;",
+    "++generation;++request_epoch;role=0;")
+edit(authority_mail,
+    "bool entities=false;Clock::time_point authority_deadline{};};",
+    "bool entities=false;Clock::time_point authority_deadline{};uint64_t epoch=0;};")
+edit(authority_mail,
+    "return {role,reconcile,generation,map,remote,entities,authority_deadline};",
+    "return {role,reconcile,generation,map,remote,entities,authority_deadline,request_epoch};")
+edit(authority_mail,
+    "return generation==r.gen&&role==r.role&&map==r.map&&",
+    "return generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map&&")
+edit(authority_mail,
+    "if(generation==r.gen&&role==r.role&&map==r.map){",
+    "if(generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map){")
+edit("tests/authority_mailbox_test.cpp",
+    "    box.reset();\n    if(box.still_current(r)||box.request().role)return 6;",
+    "    box.reset();\n    if(box.still_current(r)||box.request().role)return 6;\n    box.configure(1,\"marsh\",true,snap,true,future);\n    const auto a=box.request();\n    if(!a.role||!box.still_current(a))return 7;\n    // A disable/enable cycle must invalidate the old request even if\n    // all visible fields and the census revision return to their old values.\n    box.configure(1,\"marsh\",false,snap,false,future);\n    box.configure(1,\"marsh\",true,snap,true,future);\n    if(box.still_current(a))return 8;\n    box.publish(a,\"obsolete\",1);\n    if(!box.get().first.empty())return 9;\n    box.reset();\n    box.configure(1,\"marsh\",true,snap,true,future);\n    const auto b=box.request();\n    auto other=snap;other.owner=2;\n    box.configure(1,\"marsh\",true,other,true,future);\n    box.configure(1,\"marsh\",true,snap,true,future);\n    if(box.still_current(b))return 10;\n    box.publish(b,\"obsolete_owner\",1);\n    if(!box.get().first.empty())return 11;")
+for folder in (Path("engine"),root):
+    edit(folder/"cst_population.hpp",
+    "        if(owner_!=host.owner||scope_!=c.scope||g0_!=c.guid0||g1_!=c.guid1||vertices_!=c.vertices||\n           now<at_||now-at_>std::chrono::seconds(3))clear();\n        if(owner_&&host.revision<revision_)return out;",
+    "        if(owner_!=host.owner||scope_!=c.scope||g0_!=c.guid0||g1_!=c.guid1||vertices_!=c.vertices||\n           now<at_)clear();\n        if(owner_&&host.revision<revision_)return out;\n        if(owner_&&now-at_>std::chrono::seconds(3)){\n            missing_.clear();extra_.clear();displaced_.clear();\n            if(host.revision==revision_)return out;\n        }")
+edit("tests/population_test.cpp",
+    "    std::cout<<\"PASS population comparison, partial faction diagnostics and exact roster coverage\\n\";",
+    "    // Expired duplicate snapshots cannot seed three independent samples.\n    cst_population::History delayed;\n    snap.owner=3;snap.revision=20;\n    assert(!delayed.update(replaced,snap,now).stable_missing);\n    auto later=now+std::chrono::seconds(4);\n    assert(!delayed.update(replaced,snap,later).stable_missing);\n    auto stale=snap;stale.revision=19;\n    assert(!delayed.update(replaced,stale,later).stable_missing);\n    ++snap.revision;assert(!delayed.update(replaced,snap,later).stable_missing);\n    ++snap.revision;assert(!delayed.update(replaced,snap,later).stable_missing);\n    ++snap.revision;assert(delayed.update(replaced,snap,later).stable_missing==1);\n    std::cout<<\"PASS population comparison, partial faction diagnostics and exact roster coverage\\n\";")
+print("CST 0.77.3 Advanced A-Life Stabilization source milestone applied")
