@@ -155,6 +155,7 @@ struct Binding {
     State state=State::Local;
     uint64_t host_instance=0,local_instance=0;
     bool human=false;
+    unsigned squad=0,subgroup=0;
 };
 inline bool same_instance(const Binding& a,const Binding& b){
     return a.host_instance==b.host_instance&&a.local_instance==b.local_instance;
@@ -202,7 +203,8 @@ class Confirmations {
     static bool route_identity_matches(const Binding& a,const Binding& b){
         return a.human&&b.human&&a.host_alive&&b.host_alive&&
             a.host_instance&&a.local_instance&&same_instance(a,b)&&
-            a.host_id==b.host_id&&a.local_id==b.local_id&&compatible_profile(a.profile,b.profile);
+            a.host_id==b.host_id&&a.local_id==b.local_id&&a.squad==b.squad&&a.subgroup==b.subgroup&&
+            compatible_profile(a.profile,b.profile);
     }
     unsigned guest_only_=0,model_mismatch_=0,profile_mismatch_=0;
     BehaviorReport behavior_;
@@ -304,7 +306,7 @@ public:
             }
             const Binding binding{item.first,b->id,a.alive,resting(a),a.x,a.y,a.z,
                 a.detail.health,a.detail.display_name,a.detail.profile,
-                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props,observed_state(a),a.detail.instance,b->detail.instance,a.kind=="npc"};
+                a.detail.locomotion,a.detail.stance,a.detail.gait,a.detail.rest_cycle,a.detail.rest_phase,a.detail.props,observed_state(a),a.detail.instance,b->detail.instance,a.kind=="npc",a.detail.squad,a.detail.subgroup};
             if(activity_eligible(*b,a)){
                 next_visual.emplace(key,binding);
                 const auto old_visual=prior_visual.find(key);

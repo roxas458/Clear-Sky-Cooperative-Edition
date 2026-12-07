@@ -4,7 +4,8 @@ struct CstDialogueMailbox {
     cst_dialogue::View remote;
     cst_dialogue::Choice clicked;
     cst_dialogue::ChoiceView remote_choice;
-    Clock::time_point clicked_at{},choice_received{};
+    Clock::time_point clicked_at{},choice_received{},last_exchange{};
+    uint64_t sent_choice=0;
     Clock::time_point sampled{},received{},next{};
     unsigned self=0,host=0;
     bool enabled=false;
@@ -22,10 +23,15 @@ bool cst_dialogue_exchange(Sock fd){
         const auto now=Clock::now();
         if(!cst_dialogue_box.enabled||!current_self||!current_host)return true;
         if(cst_dialogue_box.self!=current_self||cst_dialogue_box.host!=current_host){
+            if(cst_dialogue_box.self||cst_dialogue_box.host){cst_dialogue_box.clicked={};cst_dialogue_box.clicked_at={};}
+            cst_dialogue_box.sent_choice=0;cst_dialogue_box.last_exchange={};
             cst_dialogue_box.remote={};cst_dialogue_box.remote_choice={};cst_dialogue_box.choice_received={};cst_dialogue_box.received={};cst_dialogue_box.next={};
             cst_dialogue_box.self=current_self;cst_dialogue_box.host=current_host;
         }
-        if(now<cst_dialogue_box.next)return true;
+        const bool urgent=cst_dialogue_box.clicked.serial>cst_dialogue_box.sent_choice&&
+            now-cst_dialogue_box.clicked_at<cst_dialogue::choice_lease;
+        if(now<cst_dialogue_box.next&&(!urgent||now-cst_dialogue_box.last_exchange<std::chrono::milliseconds(250)))return true;
+        cst_dialogue_box.last_exchange=now;
         cst_dialogue_box.next=now+std::chrono::milliseconds(1200);
         self=current_self;host=current_host;generation=cst_dialogue_box.generation;
         sample=cst_dialogue_box.local;fresh=now-cst_dialogue_box.sampled<cst_dialogue::lease;
@@ -40,6 +46,8 @@ bool cst_dialogue_exchange(Sock fd){
         if(generation==cst_dialogue_box.generation&&self==current_self&&host==current_host&&cst_dialogue_box.enabled){
             cst_dialogue_box.remote_choice=cst_dialogue::choice_decode(reply,choice_view)&&choice_view.sender!=self?choice_view:cst_dialogue::ChoiceView{};
             cst_dialogue_box.choice_received=Clock::now();
+            if(cst_dialogue::choice_decode(reply,choice_view)&&clicked.serial>cst_dialogue_box.sent_choice)
+                cst_dialogue_box.sent_choice=clicked.serial;
         }
     }
     if(fresh){

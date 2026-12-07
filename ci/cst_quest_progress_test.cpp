@@ -14,6 +14,8 @@ int main(){
     assert(r.available&&r.active==1&&r.completed==1&&r.failed==1&&r.rows.size()==3);
     assert(r.shared_completed==0&&r.rows[0].unavailable==1);
     s.members[2]={h};r=summarize(s);assert(r.shared_completed==1);
+    assert(summarize(s,1).shared_completed==1&&summarize(s,1).rows.size()==1);
+    s.members[2].journal.tasks.erase("side");assert(summarize(s,1).shared_completed==0);
     s.members[2].journal.tasks["done"].active=1;
     assert(summarize(s).shared_completed==1);
     s.members[2].journal.tasks["done"].goals="21";

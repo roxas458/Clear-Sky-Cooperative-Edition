@@ -132,3 +132,17 @@ Guest quest evidence/compare diagnostics are throttled to eight seconds.
   This is not arbitrary task creation, Lua synchronization or shared rewards.
 - Dialogue choice receipt logged by sender/serial/key for manual verification.
 - No changes to native item transfer; Windows compile and live validation pending.
+
+Build 95 prevalidation review:
+- Route-only recovery now also fingerprints the previous squad/subgroup; both
+  peers changing groups together does not inherit the previous route proof.
+- Fix historical quest journal regression expectation for explicit positive
+  conditions in a partial flag census. Evidence diagnostics distinguish partial
+  positive proofs from missing observations; separate side-quest counts and
+  bounded missing/differing-task identifiers are visible in diagnostics.
+- Native topic clicks publish DialogCaption rather than the possibly empty
+  opening phrase. Choice transport prioritizes a new click (250 ms minimum
+  interval); idle poll remains 1200 ms. Identical frames cannot renew the
+  local choice timestamp. Scope feed to current host. Log actual local capture.
+  Latest-choice mailbox remains coalescing, not reliable history of every click.
+- No change to native item transaction logic, persistent campaign files or CI marker.

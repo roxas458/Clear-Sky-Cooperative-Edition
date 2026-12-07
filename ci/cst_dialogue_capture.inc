@@ -23,6 +23,7 @@ void cst_talk_clicked(const char* key){
     cst_dialogue::Choice next{++cst_clicked_serial,Level().name().c_str(),key};
     if(!next.valid())return;
     cst_clicked_choice=std::move(next);cst_clicked_at=cst_dialogue::Clock::now();
+    Msg("[CST dialogue local] serial=%llu key=%s",static_cast<unsigned long long>(cst_clicked_choice.serial),key);
 }
 cst_dialogue::Choice cst_talk_clicked_sample(){
     if(!g_pGameLevel||!Actor()||cst_clicked_choice.map!=Level().name().c_str()||

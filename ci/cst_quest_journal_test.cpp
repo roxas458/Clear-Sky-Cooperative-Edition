@@ -30,6 +30,8 @@ int main(){
     auto report=cst_quest::summarize(view);
     assert(report.completed==1&&report.shared_completed==0&&report.rows.size()==1);
     assert(report.rows[0].different==1&&report.rows[0].matched==1);
+    auto task_rows=cst_quest::task_diagnostics(view.members.at(1).journal,view.members.at(2).journal);
+    assert(task_rows.size()==2&&task_rows[0].find("guest=21")!=std::string::npos&&task_rows[1].find("guest=missing")!=std::string::npos);
     assert(submit(2,"marsh 1 - 1 completed 0 0 22")=="OK STORYSCAN");
     assert(parse(store.view(1,2),view));
     assert(cst_quest::summarize(view).shared_completed==1);
@@ -154,7 +156,7 @@ int main(){
     execution.publish(proof,"marsh",now,7);assert(!confirmed());
     execution.publish(proof,"marsh",now,8);assert(confirmed());
     proof.members[1].journal.flags_complete=false;++proof.revision;
-    execution.publish(proof,"marsh",now,9);assert(!confirmed());
+    execution.publish(proof,"marsh",now,9);assert(confirmed()); // explicit required flags are still present
     proof.members[1].journal=observed_host;++proof.revision;
     execution.publish(proof,"marsh",now,10);assert(!confirmed());
     execution.publish(proof,"marsh",now,11);assert(confirmed());

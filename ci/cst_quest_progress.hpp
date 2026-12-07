@@ -22,7 +22,7 @@ inline bool known(const std::string& goals){
     return !goals.empty()&&goals.find_first_not_of("012")==std::string::npos;
 }
 // Works with cst_story::Snapshot; no additional network protocol.
-template<class Snapshot> Report summarize(const Snapshot& snapshot){
+template<class Snapshot> Report summarize(const Snapshot& snapshot,unsigned type=0){
     Report r;r.total=snapshot.total;
     const auto host=snapshot.members.find(snapshot.host);
     if(!snapshot.host||!r.total||host==snapshot.members.end()||snapshot.members.size()>r.total)return r;
@@ -30,7 +30,7 @@ template<class Snapshot> Report summarize(const Snapshot& snapshot){
     r.available=true;r.host_complete=journal.complete;r.focus=journal.active;
     for(const auto& item:journal.tasks){
         const auto& task=item.second;
-        if(task.type!=0)continue; // main storyline only
+        if(task.type!=type)continue; // keep main and additional task reports separate
         Row row;row.id=item.first;
         row.state=task.goals.empty()?'x':task.goals[0];
         switch(row.state){case '0':++r.failed;break;case '1':++r.active;break;
@@ -102,12 +102,12 @@ struct Differences {
     bool available=false;
     unsigned missing=0,guest_only=0,shape=0,stage=0,matched=0;
 };
-inline Differences differences(const cst_story::Journal& host,const cst_story::Journal& guest){
+inline Differences differences(const cst_story::Journal& host,const cst_story::Journal& guest,unsigned type=0){
     Differences r;
     if(!comparable(host)||!comparable(guest)||host.map!=guest.map)return r;
     r.available=true;
     for(const auto& row:host.tasks){
-        if(row.second.type!=0)continue;
+        if(row.second.type!=type)continue;
         const auto other=guest.tasks.find(row.first);
         if(other==guest.tasks.end()){++r.missing;continue;}
         if(other->second.type!=row.second.type||other->second.goals.size()!=row.second.goals.size()){
@@ -116,7 +116,7 @@ inline Differences differences(const cst_story::Journal& host,const cst_story::J
         if(other->second.goals!=row.second.goals)++r.stage;
         else ++r.matched;
     }
-    for(const auto& row:guest.tasks)if(row.second.type==0&&!host.tasks.count(row.first))++r.guest_only;
+    for(const auto& row:guest.tasks)if(row.second.type==type&&!host.tasks.count(row.first))++r.guest_only;
     return r;
 }
 inline std::string differences_notice(const Differences& r){
@@ -124,6 +124,22 @@ inline std::string differences_notice(const Differences& r){
     return "Quest reconciliation: missing "+std::to_string(r.missing)+
         " | guest only "+std::to_string(r.guest_only)+" | definition "+std::to_string(r.shape)+
         " | stage "+std::to_string(r.stage)+" | matched "+std::to_string(r.matched);
+}
+// Report objective divergences even if the global info census is partial.
+// This is read-only and cannot grant a transition.
+inline std::vector<std::string> task_diagnostics(const cst_story::Journal& host,const cst_story::Journal& guest){
+    std::vector<std::string> rows;
+    if(!host.complete||!guest.complete||host.map!=guest.map)return rows;
+    for(const auto& item:host.tasks){
+        const auto& task=item.second;
+        if(task.type>1||!known(task.goals))continue;
+        const auto other=guest.tasks.find(item.first);
+        if(other!=guest.tasks.end()&&other->second.type==task.type&&other->second.goals==task.goals)continue;
+        rows.push_back(item.first+" type="+std::to_string(task.type)+" host="+task.goals+
+            " guest="+(other==guest.tasks.end()?"missing":other->second.goals));
+        if(rows.size()>=8)break;
+    }
+    return rows;
 }
 // A native change can request an earlier scan, but cannot create a burst.
 class ScanGate {

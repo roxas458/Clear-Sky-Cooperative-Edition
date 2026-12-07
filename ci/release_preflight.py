@@ -324,7 +324,7 @@ if "--generated" in sys.argv:
     assert 'if(op=="DIALOGCHOICE")' in server
     assert "cst_dialogue::choice_fields(clicked)" in talk_bridge
     assert "peer_choice.choice.text" in scene_hook and "Device.dwWidth" in scene_hook
-    assert "cst_talk_clicked(m_pCurrentDialog->GetPhraseText(phrase_id));" in (root/"upstream/src/xrGame/ui/UITalkWnd.cpp").read_text(encoding="utf-8")
+    assert "cst_talk_clicked(cst_topic_selected?m_pCurrentDialog->DialogCaption():m_pCurrentDialog->GetPhraseText(phrase_id));" in (root/"upstream/src/xrGame/ui/UITalkWnd.cpp").read_text(encoding="utf-8")
     assert "if(settled&&ai().get_level_graph())" in movement_hook
     assert "++rest_braked;" in movement_hook and "++rest_rejected;" in movement_hook
     assert "host.detail.locomotion?host.detail.stance:0,1,true);" in movement_hook
@@ -486,6 +486,9 @@ if "--generated" in sys.argv:
     assert "cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))" in quest_manager
     assert "t->m_ReceiveTime==t->m_TimeToComplete" in quest_manager
     assert "[CST dialogue choice]" in scene_hook
+    assert "choices.scope(world.host)" in server
+    assert "cst_quest::task_diagnostics(remote,j)" in scene_hook
+    assert "cst_quest::summarize(v,1)" in scene_hook
     quest_gate = (root / "upstream/src/xrGame/cst_quest_execution.hpp").read_text(encoding="utf-8")
     assert "now-it->second<std::chrono::seconds(5)" in quest_gate
     assert "pending_.clear();" in quest_gate

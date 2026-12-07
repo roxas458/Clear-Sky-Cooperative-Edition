@@ -74,5 +74,8 @@ int main(){
     feed.exchange(2,"marsh",second,live,now+choice_lease);
     assert(feed.exchange(1,"marsh",{},live,now+choice_lease).sender==2);
     assert(!choice_decode("DIALOGCHOICE1 1 1 marsh bad key",visible));
+    feed.scope(1);feed.exchange(1,"marsh",first,live,now);
+    assert(feed.exchange(2,"marsh",{},live,now).sender==1);
+    feed.scope(2);assert(!feed.exchange(2,"marsh",{},live,now).sender);
     std::cout<<"PASS dialogue snapshot, host ownership, map, revision, expiry and choice feed\n";
 }

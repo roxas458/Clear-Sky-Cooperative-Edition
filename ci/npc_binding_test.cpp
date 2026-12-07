@@ -512,6 +512,15 @@ int main(){
     ah.detail.flags=4;frame(13);ah.detail.flags=0;
     auto old_recovery=life.update(1,14,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(2501));
     assert(old_recovery.route_recovered==0&&old_recovery.confirmed.empty());
+    // Even when both peers now agree on another squad, old identity
+    // evidence cannot authorize immediate route recovery.
+    life.clear();assert(frame(1).states.empty()&&frame(2).activated==1);
+    ah.detail.flags=4;frame(3);
+    const auto previous_squad=ah.detail.squad;
+    ah.detail.squad=al.detail.squad=previous_squad==0?1:0;
+    ah.detail.flags=0;
+    assert(frame(4).route_recovered==0&&frame(5).plan(7));
+    ah.detail.squad=al.detail.squad=previous_squad;
     using cst_ai_authority::route_catchup;
     assert(route_catchup(6,0,0,false)&&!route_catchup(5,0,0,false));
     assert(route_catchup(4,0,0,true)&&!route_catchup(2,0,0,true));

@@ -71,7 +71,9 @@ inline bool choice_decode(const std::string& line,ChoiceView& out){
 class ChoiceFeed {
     struct Row{Choice choice;Clock::time_point at;};
     std::map<unsigned,Row> rows_;
+    unsigned host_=0;
 public:
+    void scope(unsigned host){if(host_!=host){rows_.clear();host_=host;}}
     template<class Live> ChoiceView exchange(unsigned self,const std::string& map,const Choice& c,Live live,Clock::time_point now=Clock::now()){
         for(auto it=rows_.begin();it!=rows_.end();){
             if(!live(it->first,it->second.choice.map))it=rows_.erase(it);else ++it;

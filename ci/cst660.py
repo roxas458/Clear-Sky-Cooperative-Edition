@@ -3812,4 +3812,16 @@ edit(quest_manager,"                   t->GetTaskType()==eTaskTypeStoryline&&\n 
     "                   cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&\n                   t->m_ReceiveTime==t->m_TimeToComplete&&\n                   !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&",2)
 edit(hook,"received.sender&&g_pGameLevel&&received.choice.map==Level().name().c_str())peer_choice=received;",
     "received.sender&&g_pGameLevel&&received.choice.map==Level().name().c_str()){\n                static unsigned last_choice_sender=0;\n                static uint64_t last_choice_serial=0;\n                if(last_choice_sender!=received.sender||last_choice_serial!=received.choice.serial){\n                    last_choice_sender=received.sender;last_choice_serial=received.choice.serial;\n                    Msg(\"[CST dialogue choice] sender=%u serial=%llu key=%s\",received.sender,\n                        static_cast<unsigned long long>(received.choice.serial),received.choice.text.c_str());\n                }\n                peer_choice=received;\n            }")
-print("CST 0.77.0 Build 95 reconciliation and native quest proof candidate applied")
+# Build 95 prevalidation: correct topic captions, prioritize fresh choice
+# exchanges, and make side-task divergence visible without creating tasks.
+edit(root/"ui/UITalkWnd.cpp","    shared_str phrase_id;",
+    "    const bool cst_topic_selected=TopicMode();\n    shared_str phrase_id;")
+edit(root/"ui/UITalkWnd.cpp","        cst_talk_clicked(m_pCurrentDialog->GetPhraseText(phrase_id));",
+    "        cst_talk_clicked(cst_topic_selected?m_pCurrentDialog->DialogCaption():m_pCurrentDialog->GetPhraseText(phrase_id));")
+edit(server,"        static cst_dialogue::ChoiceFeed choices;",
+    "        static cst_dialogue::ChoiceFeed choices;\n        choices.scope(world.host);")
+edit(hook,"        if(progress.available&&!progress.host_complete)quest_notice+=\" (partial)\";",
+    "        if(progress.available&&!progress.host_complete)quest_notice+=\" (partial)\";\n        const auto side_progress=cst_quest::summarize(v,1);\n        if(side_progress.available)quest_notice+=\" | Side quests: \"+std::to_string(side_progress.shared_completed)+\"/\"+std::to_string(side_progress.completed)+\" shared completions\";")
+edit(hook,"                Msg(\"[CST quest compare] %s\",quest_notice.c_str());",
+    "                Msg(\"[CST quest compare] %s\",quest_notice.c_str());\n                const auto cst_host_tasks=v.members.find(v.host);\n                if(cst_host_tasks!=v.members.end()){\n                    const auto& remote=cst_host_tasks->second.journal;\n                    for(const auto& line:cst_quest::task_diagnostics(remote,j))\n                        Msg(\"[CST quest divergence] %s\",line.c_str());\n                }")
+print("CST 0.77.0 Build 95 prevalidation review applied")

@@ -33,9 +33,10 @@ public:
         if(!enabled_)return "disabled";
         if(!host_||!sample_)return "no_fresh_host";
         if(now<sampled_||now-sampled_>std::chrono::milliseconds(1800))return "expired";
-        if(!journal_.flags_observed||!journal_.flags_complete)return "partial_flags";
+        if(!journal_.flags_observed)return "flags_unobserved";
         if(!previous_.complete||now<previous_at_||now-previous_at_>std::chrono::seconds(2))return "await_second_sample";
-        if(!previous_.flags_observed||!previous_.flags_complete)return "previous_partial_flags";
+        if(!previous_.flags_observed)return "previous_flags_unobserved";
+        if(!journal_.flags_complete||!previous_.flags_complete)return "two_fresh_partial_flags";
         return "two_fresh_journals";
     }
     void publish(const cst_story::Snapshot& snapshot,const std::string& map,
