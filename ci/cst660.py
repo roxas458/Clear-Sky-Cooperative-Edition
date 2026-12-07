@@ -4033,3 +4033,57 @@ edit("tests/population_test.cpp",
     "    std::cout<<\"PASS population comparison, partial faction diagnostics and exact roster coverage\\n\";",
     "    // Expired duplicate snapshots cannot seed three independent samples.\n    cst_population::History delayed;\n    snap.owner=3;snap.revision=20;\n    assert(!delayed.update(replaced,snap,now).stable_missing);\n    auto later=now+std::chrono::seconds(4);\n    assert(!delayed.update(replaced,snap,later).stable_missing);\n    auto stale=snap;stale.revision=19;\n    assert(!delayed.update(replaced,stale,later).stable_missing);\n    ++snap.revision;assert(!delayed.update(replaced,snap,later).stable_missing);\n    ++snap.revision;assert(!delayed.update(replaced,snap,later).stable_missing);\n    ++snap.revision;assert(delayed.update(replaced,snap,later).stable_missing==1);\n    std::cout<<\"PASS population comparison, partial faction diagnostics and exact roster coverage\\n\";")
 print("CST 0.77.3 Advanced A-Life Stabilization source milestone applied")
+
+
+# 0.77.4 Advanced Quest Synchronization — source-only milestone.
+# Distinguish a new host upload from polling a cached server journal.
+# Keep STORYREAD unchanged for legacy diagnostics; STORYREAD2 adds host evidence.
+for folder in (Path("src"),root):
+    edit(folder/"cst_story.hpp",
+    "struct Member {Journal journal;bool ready=false;Clock::time_point at{};};",
+    "struct Member {Journal journal;bool ready=false;Clock::time_point at{};uint64_t observation=0;};")
+for folder in (Path("src"),root):
+    edit(folder/"cst_story.hpp",
+    "    uint64_t revision=0;unsigned host=0,total=0;",
+    "    uint64_t revision=0;unsigned host=0,total=0;\n    uint64_t host_observation=0;\n    unsigned host_age_ms=0;")
+for folder in (Path("src"),root):
+    edit(folder/"cst_story.hpp",
+    "    if(!end(in))return false;\n    output=std::move(s);return true;",
+    "    if(!end(in)){\n        if(!(in>>op>>s.host_observation>>s.host_age_ms)||op!=\"H\"||\n           !s.host_observation||s.host_age_ms>4000||!s.members.count(s.host)||!end(in))return false;\n    }\n    output=std::move(s);return true;")
+for folder in (Path("src"),root):
+    edit(folder/"cst_story.hpp",
+    "    uint64_t revision=1,next_event=1;",
+    "    uint64_t revision=1,next_event=1,next_observation=1;")
+for folder in (Path("src"),root):
+    edit(folder/"cst_story.hpp",
+    "if(i!=members.end()&&i->second.journal==j){i->second.at=Clock::now();return \"OK STORYSCAN\";}",
+    "if(i!=members.end()&&i->second.journal==j){i->second.at=Clock::now();i->second.observation=next_observation++;return \"OK STORYSCAN\";}")
+for folder in (Path("src"),root):
+    edit(folder/"cst_story.hpp",
+    "members[id]=Member{std::move(j),false,Clock::now()};",
+    "members[id]=Member{std::move(j),false,Clock::now(),next_observation++};")
+for folder in (Path("src"),root):
+    edit(folder/"cst_story.hpp",
+    "std::string view(unsigned host,unsigned total){",
+    "std::string view(unsigned host,unsigned total,bool host_evidence=false){")
+for folder in (Path("src"),root):
+    edit(folder/"cst_story.hpp",
+    "        s<<' '<<events.size();for(const auto& e:events)s<<\" E \"<<e.seq<<' '<<e.task<<' '<<e.kind<<' '<<e.before<<' '<<e.after;\n        return s.str();",
+    "        s<<' '<<events.size();for(const auto& e:events)s<<\" E \"<<e.seq<<' '<<e.task<<' '<<e.kind<<' '<<e.before<<' '<<e.after;\n        const auto h=members.find(host);\n        if(host_evidence&&h!=members.end()&&h->second.observation){\n            const auto age=std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-h->second.at).count();\n            if(age>=0&&age<=4000)s<<\" H \"<<h->second.observation<<' '<<age;\n        }\n        return s.str();")
+edit("src/server.cpp",
+    "    if(op==\"STORYREAD\" && end(in)) return world.story.view(world.host,(unsigned)world.players.size());",
+    "    if(op==\"STORYREAD2\" && end(in)) return world.story.view(world.host,(unsigned)world.players.size(),true);\n    if(op==\"STORYREAD\" && end(in)) return world.story.view(world.host,(unsigned)world.players.size());")
+edit(bridge,
+    "                    if(!exchange(s.fd,\"STORYREAD\",reply)){report(\"ERROR story read\");return;}",
+    "                    if(!exchange(s.fd,\"STORYREAD2\",reply)){report(\"ERROR story read\");return;}\n                    if(reply.rfind(\"ERR\",0)==0&&!exchange(s.fd,\"STORYREAD\",reply)){report(\"ERROR story legacy read\");return;}")
+for folder in (Path("src"),root):
+    edit(folder/"cst_quest_execution.hpp",
+    "    // The fallback cache is allowed only to retain identical evidence;",
+    "    // Runtime proof is keyed by a host upload, not by the guest receive serial.\n    // The server supplies a bounded age; repeated views never renew evidence.\n    void publish_host(const cst_story::Snapshot& snapshot,const std::string& map,\n                      cst_story::Clock::time_point now=cst_story::Clock::now()){\n        if(!enabled_)return;\n        const auto h=snapshot.members.find(snapshot.host);\n        if(!snapshot.host_observation||snapshot.host_age_ms>1500||\n           h==snapshot.members.end()||h->second.journal.map!=map||\n           !h->second.journal.complete||!cst_story::valid(h->second.journal)){\n            clear();return;\n        }\n        if(host_==snapshot.host&&journal_.map==map&&sample_){\n            if(snapshot.host_observation<sample_||snapshot.revision<revision_)return;\n            if(snapshot.host_observation==sample_){\n                if(!(h->second.journal==journal_)){clear();return;}\n                revision_=snapshot.revision;\n                return;\n            }\n        }\n        const auto observed=now-std::chrono::milliseconds(snapshot.host_age_ms);\n        publish(snapshot,map,observed,snapshot.host_observation);\n    }\n    // The fallback cache is allowed only to retain identical evidence;")
+edit(hook,
+    "if(quest_sample)cst_quest_execution::gate.publish(v,map,now,quest_sample);",
+    "if(quest_sample)cst_quest_execution::gate.publish_host(v,map,now);")
+edit("tests/shared_quest_execution_test.cpp",
+    "    std::cout<<\"PASS shared quest root proof, side quest proof, bounded delay and journal reconciliation\\n\";",
+    "    // Two guest polls of one host upload never authorize completion.\n    Gate uploads(true);\n    Snapshot observed;observed.host=1;observed.revision=50;observed.total=2;\n    observed.members[1].journal=j;\n    observed.host_observation=10;\n    auto ready=[&](Clock::time_point when){return uploads.completed(\"marsh\",\"task\",0,3,1,{\"quest_done\"},when);};\n    uploads.publish_host(observed,\"marsh\",now);\n    if(ready(now))return 21;\n    ++observed.revision;\n    uploads.publish_host(observed,\"marsh\",now+std::chrono::milliseconds(100));\n    if(ready(now+std::chrono::milliseconds(100)))return 22;\n    ++observed.host_observation;\n    uploads.publish_host(observed,\"marsh\",now+std::chrono::milliseconds(200));\n    if(!ready(now+std::chrono::milliseconds(200)))return 23;\n    uploads.publish_host(observed,\"marsh\",now+std::chrono::milliseconds(1700));\n    if(ready(now+std::chrono::milliseconds(2100)))return 24;\n    observed.host_age_ms=1600;\n    uploads.publish_host(observed,\"marsh\",now+std::chrono::milliseconds(2100));\n    if(ready(now+std::chrono::milliseconds(2100)))return 25;\n    observed.host_age_ms=0;observed.host_observation=0;\n    uploads.publish_host(observed,\"marsh\",now);\n    if(ready(now))return 26;\n    // A real host submission changes evidence; a guest submission does not.\n    Store store;\n    auto submit=[&](unsigned who){std::ostringstream wire;write(wire,j);\n        std::istringstream input(wire.str());return store.submit(who,1,\"marsh\",input)==\"OK STORYSCAN\";};\n    Snapshot first,polled,guest_update,second,legacy;\n    if(!submit(1)||!parse(store.view(1,2,true),first)||!first.host_observation)return 27;\n    if(!parse(store.view(1,2,true),polled)||polled.host_observation!=first.host_observation)return 28;\n    if(!submit(2)||!parse(store.view(1,2,true),guest_update)||\n       guest_update.host_observation!=first.host_observation)return 29;\n    if(!submit(1)||!parse(store.view(1,2,true),second)||\n       second.host_observation<=first.host_observation)return 30;\n    if(!parse(store.view(1,2),legacy)||legacy.host_observation)return 31;\n    std::cout<<\"PASS shared quest root proof, side quest proof, bounded delay and journal reconciliation\\n\";")
+print("CST 0.77.4 Advanced Quest Synchronization source milestone applied")
