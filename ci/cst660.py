@@ -2870,19 +2870,19 @@ edit(hook,'            story_apply_focus(level,j,h->second.journal);',
 copyfile("ci/shared_quest_execution_test.cpp","tests/shared_quest_execution_test.cpp")
 with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_shared_quest_execution_test tests/shared_quest_execution_test.cpp)\nadd_test(NAME shared_quest_execution COMMAND cst_shared_quest_execution_test)\n")
-edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.77.0"')
-edit("src/cst_coop_menu.cpp","0.65.5","0.77.0",2)
-edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.77.0",')
-edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.77.0] frame hook active:")
+edit("src/cst_server_browser.hpp",'version="0.65.5"','version="0.78.0"')
+edit("src/cst_coop_menu.cpp","0.65.5","0.78.0",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.65.5",','row("CLEAR SKY TOGETHER 0.78.0",')
+edit(hook,"[CST 0.65.5] frame hook active:","[CST 0.78.0] frame hook active:")
 for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
     f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
         "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
         "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
 ]):
-    edit(path,"0.65.5","0.77.0")
+    edit(path,"0.65.5","0.78.0")
 old=Path("ci-runtime/CST_0.65.5_README.txt")
-new=old.with_name("CST_0.77.0_README.txt")
-new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.77.0 - NPC & World Stabilization",1)+"""
+new=old.with_name("CST_0.78.0_README.txt")
+new.write_text(old.read_text(encoding="utf-8").replace("0.65.5 - Join in Progress","0.78.0 - Stabilization Release",1)+"""
 
 Campaign Stabilization validation candidate: bounded late-join reservation
 deadlines, cancellation cleanup and regression coverage. Full native
@@ -2950,7 +2950,7 @@ See ENGINE_LIFECYCLE_0747.md.
 """,encoding="utf-8")
 old.unlink()
 p=Path("ci-runtime/CST_README.txt")
-p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.77.0",1)+
+p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.78.0",1)+
     "\n0.74.1: очистка меню до перезапуска, диагностика кода завершения процесса, автоостановка локального сервера после выхода всех игроков.\n"
     "0.74.2: единый маршрут обычных NPC по данным хоста, удержание маршрута при остановке, отсутствие принудительного смещения при недоступной цели.\n"
     "0.74.3: визуальные копии отсутствующих предметов хоста; синхронизация позиции и исчезновения без создания дубликатов в инвентаре.\n"
@@ -2960,7 +2960,7 @@ p.write_text(p.read_text(encoding="utf-8").replace("0.65.5","0.77.0",1)+
     "0.74.7: штатное завершение активного уровня, остановка фоновых задач до файловой системы, расширенная диагностика.\n",encoding="utf-8")
 # The current instructions override legacy instructions retained in historical overlays.
 entry = """NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
-Start bin/xrEngine.exe -> Cooperative. The public CST_LAUNCHER.exe is retired.
+Start bin/xrEngine.exe -> Cooperative / Кооператив. The public CST_LAUNCHER.exe is retired.
 Keep bin/cst_launcher.exe and bin/cst_coop_menu.exe: they are internal services.
 Do not start a separate local game in each profile.
 No automated build without an explicit request; use manual CI only when approved.
@@ -4150,3 +4150,17 @@ edit(bridge,
     "        const int result=copy_world(story_snapshot,output,capacity);\n        if(result>0)*sample=story_sample_serial;",
     "        std::string fresh=story_snapshot;\n        const auto evidence=fresh.rfind(\" H \");\n        if(evidence!=std::string::npos){\n            std::istringstream trailer(fresh.substr(evidence+3));\n            uint64_t observation=0;unsigned age=0;\n            const auto elapsed=std::chrono::duration_cast<milliseconds>(Clock::now()-story_received).count();\n            if(!(trailer>>observation>>age)||!observation||age>4000||elapsed<0||\n               !cst_story::end(trailer))return 0;\n            const auto effective=(std::min)(int64_t(4000),int64_t(age)+elapsed);\n            fresh.resize(evidence);\n            fresh+=\" H \"+std::to_string(observation)+\" \"+std::to_string(effective);\n        }\n        const int result=copy_world(fresh,output,capacity);\n        if(result>0)*sample=story_sample_serial;")
 print("CST 0.77.9 Complete Source Review source milestone applied")
+
+
+# 0.78.0 Stabilization Release source candidate (no compilation or packaging).
+edit(menu,
+    "#include \"cst_coop_menu_native.inc\"",
+    "#include \"cst_coop_menu_native.inc\"\n#ifdef _WIN32\nstatic UINT cst_menu_language(const xr_vector<CUIStatic*>& buttons);\nstatic std::string cst_menu_encode(const wchar_t* value,UINT cp);\n#endif")
+edit(menu,
+    "        st->SetText(\"Cooperative\");st->SetTextColor(color);",
+    "        const auto cst_main_cp=cst_menu_language(lst);\n        const auto cst_main_label=cst_menu_encode(L\"\\u041a\\u043e\\u043e\\u043f\\u0435\\u0440\\u0430\\u0442\\u0438\\u0432\",cst_main_cp);\n        st->SetText(cst_main_label.empty()?\"Cooperative\":cst_main_label.c_str());\n        st->SetTextColor(color);")
+copyfile("ci/STABILIZATION_RELEASE_0780.md","ci-runtime/STABILIZATION_RELEASE_0780.md")
+for doc in (Path("ci-runtime/CST_0.78.0_README.txt"),Path("ci-runtime/CST_README.txt")):
+    with doc.open("a",encoding="utf-8") as f:
+        f.write("\n0.78.0: Stabilization Release candidate, source updates 0.77.1–0.77.9. Русский пункт «Кооператив» в главном меню; английский для английской локализации. См. STABILIZATION_RELEASE_0780.md. Компиляция и игровая проверка обязательны перед публикацией.\n")
+print("CST 0.78.0 Stabilization Release source candidate applied")

@@ -17,12 +17,12 @@ for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.77.0",
-        "src/server.cpp": "Clear Sky Together 0.77.0",
-        "src/cst_gui.cpp": "0.77.0",
-        "src/cst_launcher.cpp": "0.77.0",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.77.0] frame hook active:",
-        "ci-runtime/CST_0.77.0_README.txt": "0.77.0",
+        "CMakeLists.txt": "VERSION 0.78.0",
+        "src/server.cpp": "Clear Sky Together 0.78.0",
+        "src/cst_gui.cpp": "0.78.0",
+        "src/cst_launcher.cpp": "0.78.0",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.78.0] frame hook active:",
+        "ci-runtime/CST_0.78.0_README.txt": "0.78.0",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -54,7 +54,7 @@ if "--generated" in sys.argv:
     authority_mail=(root / "upstream/src/xrGame/cst_zone_mailbox.hpp").read_text(encoding="utf-8")
     assert "if(reconcile&&now>authority_deadline)return {};" in authority_mail
     assert "Clock::now()<=authority_deadline&&Clock::now()<=r.authority_deadline" in authority_mail
-    assert "remote,entities,authority_deadline}" in authority_mail
+    assert "remote,entities,authority_deadline,request_epoch}" in authority_mail
     assert "authority_mailbox COMMAND cst_authority_mailbox_test" in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "if(unified_authority.clear())cst_zone::mailbox.reset();" in population_hook
     entity_policy=(root / "upstream/src/xrGame/cst_entity_replication.hpp").read_text(encoding="utf-8")
@@ -131,7 +131,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.77.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.78.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -476,7 +476,7 @@ if "--generated" in sys.argv:
     quest_manager = (root / "upstream/src/xrGame/GametaskManager.cpp").read_text(encoding="utf-8")
     quest_bridge = (root / "src/bridge.cpp").read_text(encoding="utf-8")
     assert "cst_story_fresh_read" in quest_bridge and "++story_sample_serial" in quest_bridge
-    assert "cst_quest_execution::gate.publish(v,map,now,quest_sample)" in scene_hook
+    assert "cst_quest_execution::gate.publish_host(v,map,now)" in scene_hook
     assert "cst_quest_execution::gate.completed(" in quest_manager
     assert "cst_remote_completion=true;" in quest_manager
     assert "Confirmed host objective" in quest_manager
@@ -498,7 +498,7 @@ if "--generated" in sys.argv:
     assert (root / "ci-runtime/SHARED_QUEST_EXECUTION_0768.md").is_file()
     assert (root / "tests/shared_quest_execution_test.cpp").is_file()
     assert 'if(host.kind!="npc"&&confirmed.stationary.count(match.host_id)' in movement_hook
-    assert "if(quest_sample)cst_quest_execution::gate.publish(v,map,now,quest_sample)" in scene_hook
+    assert "if(quest_sample)cst_quest_execution::gate.publish_host(v,map,now)" in scene_hook
     assert "cst_quest_execution::gate.retain_cached(v,map)" in scene_hook
     assert "quest_sample=0;" in scene_hook
     assert (root / "ci-runtime/COOPERATIVE_STABILIZATION_0745.md").is_file()
@@ -562,7 +562,13 @@ if "--generated" in sys.argv:
     assert "exception_origin(exPtrs->ExceptionRecord->ExceptionAddress)" in shutdown_debug
     assert (root / "ci-runtime/ENGINE_LIFECYCLE_0747.md").is_file()
     ast.parse((root / "ci/shutdown_trace_wire_test.py").read_text(encoding="utf-8"))
-    assert 'st->SetText("Cooperative");' in menu
+    assert 'const auto cst_main_cp=cst_menu_language(lst);' in menu
+    assert 'st->SetText(cst_main_label.empty()?"Cooperative":cst_main_label.c_str());' in menu
+    assert "cst_menu_encode(L\"\\u041a\\u043e\\u043e\\u043f\\u0435\\u0440\\u0430\\u0442\\u0438\\u0432\",cst_main_cp)" in menu
+    assert 'btn_cst_coop' in menu
+    assert (root / "ci-runtime/STABILIZATION_RELEASE_0780.md").is_file()
+    assert "request_epoch==r.epoch" in authority_mail
+    assert "STORYREAD2" in server and "host_observation" in quest_gate
     for path in (root / "tests").glob("*.py"):
         ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
 print(f"PASS static preflight: {len(overlays)} ordered overlays; Python syntax and required sources")

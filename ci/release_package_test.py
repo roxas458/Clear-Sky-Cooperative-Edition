@@ -64,9 +64,10 @@ with tempfile.TemporaryDirectory() as td:
     path = create(root, out, "b" * 40)
     with zipfile.ZipFile(path) as z:
         manifest = json.loads(z.read(MANIFEST))
-        assert VERSION == "0.77.0" and manifest["version"] == VERSION
-        assert path.name == "CST-0.77.0-Windows-x64-EXPERIMENTAL.zip"
+        assert VERSION == "0.78.0" and manifest["version"] == VERSION
+        assert path.name == "CST-0.78.0-Windows-x64-EXPERIMENTAL.zip"
         assert "NPC_WORLD_STABILIZATION_0770.md" in manifest["files"]
+        assert "STABILIZATION_RELEASE_0780.md" in manifest["files"]
         assert manifest["channel"] == "experimental"
         assert not manifest["gameplay_validated"]
         assert manifest["source_commit"] == "b" * 40
