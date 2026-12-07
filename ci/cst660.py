@@ -3948,3 +3948,38 @@ edit("tests/native_route_test.cpp",
     CHECK(!grace.cst_exact_goal());
     CMovementManager missing;""")
 print("CST 0.77.1 Advanced NPC Synchronization Fix source milestone applied")
+
+
+# 0.77.2 Advanced Animation Synchronization — source-only milestone.
+# Retain a parked visual pose through small speed fluctuations only while
+# the checked route remains stationary. Never override native motion.
+for folder in (Path("src"),Path("engine"),root):
+    edit(folder/"cst_npc_rest_animation.hpp",
+    "inline bool rest_motion_ready(bool current_stand,bool target_stand,bool goal_reached,float speed,\n    bool parked_route=false){\n    return current_stand&&(target_stand||parked_route)&&goal_reached&&stationary(speed);\n}",
+    "inline bool rest_motion_ready(bool current_stand,bool target_stand,bool goal_reached,float speed,\n    bool parked_route=false,bool continuing=false){\n    const bool speed_ready=stationary(speed)||(parked_route&&continuing&&\n        std::isfinite(speed)&&speed>=0.f&&speed<.15f);\n    return current_stand&&(target_stand||parked_route)&&goal_reached&&speed_ready;\n}\n// A transient locomotion interruption can retain finite occurrence history,\n// but only within the still-valid grant and without any native owner.\ninline bool retain_interrupted_grant(bool lease_current,bool model_ready,bool native_safe,\n    bool native_owner,bool motion_ready){\n    return lease_current&&model_ready&&native_safe&&!native_owner&&!motion_ready;\n}")
+for folder in (Path("src"),Path("engine"),root):
+    edit(folder/"cst_npc_rest_animation.hpp",
+    "    return first?delta:(std::max)(-.08f,(std::min)(.08f,delta));",
+    "    // Do not chase tiny network/quantization jitter on a running loop.\n    // First alignment and forward-only finite transitions are unchanged.\n    if(!first&&!once&&std::abs(delta)<.025f)return 0.f;\n    return first?delta:(std::max)(-.08f,(std::min)(.08f,delta));")
+edit(root/"cst_stalker_rest_animation.inc",
+    "        reached,std::abs(movement.speed()),goal&&reached&&object().cst_rest_parked());",
+    "        reached,std::abs(movement.speed()),goal&&reached&&object().cst_rest_parked(),\n        m_cst_rest_playing);")
+edit(manager,
+    "    bool m_cst_rest_phase_pending=false;",
+    "    bool m_cst_rest_phase_pending=false;\n    bool m_cst_rest_wait_fresh=false;")
+edit(root/"cst_stalker_rest_animation.inc",
+    "    m_cst_rest_phase_pending=true;\n    m_cst_rest_epoch=cst_ai_authority::current();",
+    "    m_cst_rest_phase_pending=true;\n    m_cst_rest_wait_fresh=false;\n    m_cst_rest_epoch=cst_ai_authority::current();")
+edit(root/"cst_stalker_rest_animation.inc",
+    "    m_cst_rest_phase=cst_rest_animation::unknown_phase;m_cst_rest_phase_pending=false;",
+    "    m_cst_rest_phase=cst_rest_animation::unknown_phase;m_cst_rest_phase_pending=false;\n    m_cst_rest_wait_fresh=false;")
+edit(root/"cst_stalker_rest_animation.inc",
+    "    const bool ready=!native_priority&&!native_owner&&m_skeleton_animated&&!m_cst_rest_name.empty()&&",
+    "    const bool lease_current=cst_ai_authority::valid(m_cst_rest_epoch,m_cst_rest_until,Device.dwTimeGlobal);\n    const bool native_safe=object().cst_can_follow()&&!object().animation_movement_controlled();\n    // Never automatically replay a released visual grant. A fresh accepted\n    // host observation must clear the wait, or the original lease expires.\n    if(m_cst_rest_wait_fresh){\n        if(!lease_current||!m_skeleton_animated||!native_safe||native_owner||native_priority)\n            cst_rest_reset();\n        return false;\n    }\n    const bool ready=!native_priority&&!native_owner&&m_skeleton_animated&&!m_cst_rest_name.empty()&&")
+edit(root/"cst_stalker_rest_animation.inc",
+    "    }\n    cst_rest_reset();\n    return false;\n}",
+    "    }\n    if(m_cst_rest_playing&&cst_rest_animation::retain_interrupted_grant(\n        lease_current,m_skeleton_animated!=nullptr,native_safe,native_owner||native_priority,\n        cst_rest_motion_ready())){\n        // Keep the occurrence tracker, not the animation or its authority.\n        // No deadline extension and no native callback or track ownership.\n        m_cst_rest_pair.reset();m_cst_rest_pair.global_animation(true);\n        m_cst_rest_playing=false;m_cst_rest_phase_pending=false;\n        m_cst_rest_wait_fresh=true;\n        return false;\n    }\n    cst_rest_reset();\n    return false;\n}")
+edit("tests/native_route_test.cpp",
+    "    CHECK(!rest_motion_ready(true,false,true,-1.f,true));",
+    "    CHECK(!rest_motion_ready(true,false,true,-1.f,true));\n    CHECK(rest_motion_ready(true,false,true,.12f,true,true));\n    CHECK(!rest_motion_ready(true,false,true,.12f,true,false));\n    CHECK(!rest_motion_ready(true,true,true,.12f,false,true));\n    CHECK(!rest_motion_ready(false,false,true,.12f,true,true));\n    CHECK(!rest_motion_ready(true,false,false,.12f,true,true));\n    CHECK(!rest_motion_ready(true,false,true,.15f,true,true));\n    using cst_rest_animation::retain_interrupted_grant;\n    CHECK(retain_interrupted_grant(true,true,true,false,false));\n    CHECK(!retain_interrupted_grant(false,true,true,false,false));\n    CHECK(!retain_interrupted_grant(true,false,true,false,false));\n    CHECK(!retain_interrupted_grant(true,true,false,false,false));\n    CHECK(!retain_interrupted_grant(true,true,true,true,false));\n    CHECK(!retain_interrupted_grant(true,true,true,false,true));\n    using cst_rest_animation::correction;\n    CHECK(correction(.5f,510,false,false)==0.f);\n    CHECK(correction(.99f,5,false,false)==0.f);\n    CHECK(correction(.5f,510,false,true)>0.f);\n    CHECK(correction(.8f,200,true,false)==0.f);\n    CHECK(correction(.2f,210,true,false)>0.f);\n    CHECK(correction(.95f,50,false,false)>.079f);")
+print("CST 0.77.2 Advanced Animation Synchronization source milestone applied")
