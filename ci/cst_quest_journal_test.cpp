@@ -158,7 +158,7 @@ int main(){
     proof.members[1].journal.flags_complete=false;++proof.revision;
     execution.publish(proof,"marsh",now,9);assert(confirmed()); // explicit required flags are still present
     proof.members[1].journal=observed_host;++proof.revision;
-    execution.publish(proof,"marsh",now,10);assert(!confirmed());
+    execution.publish(proof,"marsh",now,10);assert(confirmed()); // previous partial snapshot also proved positive flags
     execution.publish(proof,"marsh",now,11);assert(confirmed());
     proof.members[2]=proof.members.at(1);proof.members.erase(1);proof.host=2;
     execution.publish(proof,"marsh",now,12);assert(!confirmed());

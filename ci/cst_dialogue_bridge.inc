@@ -44,9 +44,10 @@ bool cst_dialogue_exchange(Sock fd){
     {
         std::lock_guard<std::mutex> l(data);
         if(generation==cst_dialogue_box.generation&&self==current_self&&host==current_host&&cst_dialogue_box.enabled){
-            cst_dialogue_box.remote_choice=cst_dialogue::choice_decode(reply,choice_view)&&choice_view.sender!=self?choice_view:cst_dialogue::ChoiceView{};
+            const bool decoded=cst_dialogue::choice_decode(reply,choice_view);
+            cst_dialogue_box.remote_choice=decoded&&choice_view.sender!=self?choice_view:cst_dialogue::ChoiceView{};
             cst_dialogue_box.choice_received=Clock::now();
-            if(cst_dialogue::choice_decode(reply,choice_view)&&clicked.serial>cst_dialogue_box.sent_choice)
+            if(decoded&&clicked.serial>cst_dialogue_box.sent_choice)
                 cst_dialogue_box.sent_choice=clicked.serial;
         }
     }
