@@ -4,6 +4,7 @@ WorldSubmit dynamic_submit=nullptr;
 Status dynamic_read=nullptr;
 cst_dynamic::Snapshot dynamic_view;
 cst_dynamic::Report dynamic_report;
+cst_dynamic::DoorEvidence dynamic_door_evidence;
 cst_environment::EffectGate effect_gate;
 std::chrono::steady_clock::time_point next_dynamic{};
 std::string dynamic_hud;
@@ -11,7 +12,7 @@ bool dynamic_fx=false; // visual WFX is opt-in until campaign scripts are tested
 uint64_t dynamic_seen_fx=0;
 unsigned dynamic_fx_host=0;
 void reset_dynamic_view(){
-    reset_ground_previews();
+    reset_ground_previews();dynamic_door_evidence.clear();
     dynamic_view={};dynamic_report={};dynamic_hud.clear();next_dynamic={};
     dynamic_seen_fx=0;dynamic_fx_host=0;effect_gate.clear();
 }
@@ -120,36 +121,41 @@ void dynamic_apply_fx(const cst_dynamic::Snapshot& snapshot,const cst_dynamic::W
         Msg("[CST Dynamic] Host visual weather FX started: %s",name.c_str());
 }
 unsigned dynamic_apply_doors(CLevel& level,CActor& actor,const cst_dynamic::World& local,
-                             const cst_dynamic::Snapshot& host){
-    if(!doors_enabled||!actor.g_Alive()||actor.IsTalking()||actor.IsTrading()||
-       Device.Paused()||host.age_ms>2000||dynamic_view.host!=host.host||
-       dynamic_view.world.map!=host.world.map||
-       host.revision<=dynamic_view.revision||host.revision-dynamic_view.revision!=1)return 0;
-    cst_dynamic::Index here(local),remote(host.world),previous(dynamic_view.world);
-    unsigned applied=0;
+                             const cst_dynamic::Snapshot& host,
+                             cst_dynamic::Clock::time_point now){
+    if(!doors_enabled){dynamic_door_evidence.clear();return 0;}
+    const bool fresh=dynamic_door_evidence.observe(host,local.map,now);
+    if(!fresh)return 0;
+    if(!actor.g_Alive()||actor.IsTalking()||actor.IsTrading()||Device.Paused())return 0;
+    cst_dynamic::Index here(local),remote(host.world);
+    unsigned applied=0,different=0,unmatched=0,protected_count=0,waiting=0,unsafe=0;
     for(const auto& row:remote.unique){
-        if(applied>=8)break;
         const auto& h=*row.second;
-        if(h.kind!="door"||h.story||h.state)continue;
-        const auto l=here.unique.find(row.first),old=previous.unique.find(row.first);
-        if(l==here.unique.end()||old==previous.unique.end())continue;
-        const auto& p=*old->second;
-        if(p.state||!cst_dynamic::compatible(p,h)||std::abs(p.phase-h.phase)>.03f||
-           std::abs(p.duration-h.duration)>.01f)continue;
+        if(h.kind!="door")continue;
+        const auto l=here.unique.find(row.first);
+        if(l==here.unique.end()||!cst_dynamic::compatible(*l->second,h)){++unmatched;continue;}
         const auto& entry=*l->second;
-        if(!cst_dynamic::compatible(entry,h)||entry.story||entry.state||
-           std::abs(entry.duration-h.duration)>.01f||h.phase>entry.duration||
-           std::abs(entry.phase-h.phase)<=.05f)continue;
+        if(!cst_dynamic::differs(entry,h))continue;
+        ++different;
+        if(h.story||h.state||entry.story||entry.state){++protected_count;continue;}
+        if(!dynamic_door_evidence.allows(entry,h,now)){++waiting;continue;}
+        if(applied>=8){++waiting;continue;}
         auto* object=level.Objects.net_Find(u16(entry.id-1));
         auto* door=smart_cast<CPhysicObject*>(object);
-        if(!door||door->Position().distance_to_sqr(actor.Position())<4.f)continue;
+        if(!door||door->getDestroy()||door->Position().distance_to_sqr(actor.Position())<4.f||
+           !door->Local()){++unsafe;continue;}
         cst_inter::Object current;
-        if(!describe_interaction(object,current))continue;
+        if(!describe_interaction(object,current)){++unsafe;continue;}
         const auto check=cst_dynamic::convert(current);
-        if(!cst_dynamic::compatible(check,h)||check.story||check.state||
-           !door->Local()||std::abs(check.duration-h.duration)>.01f||
-           h.phase>check.duration)continue;
+        if(check.id!=entry.id||!dynamic_door_evidence.consume(check,h,now)){++unsafe;continue;}
         door->anim_time_set(h.phase);++applied;
+    }
+    static cst_dynamic::Clock::time_point logged{};
+    if((different||unmatched)&&
+       (logged==cst_dynamic::Clock::time_point{}||now-logged>=std::chrono::seconds(3))){
+        logged=now;
+        Msg("[CST Dynamic doors] different=%u applied=%u unmatched=%u protected=%u waiting=%u unsafe=%u",
+            different,applied,unmatched,protected_count,waiting,unsafe);
     }
     return applied;
 }
@@ -169,16 +175,17 @@ void dynamic_frame(CLevel& level,CActor& actor,const char* map,std::chrono::stea
     if(dynamic_read(buffer.data(),static_cast<unsigned>(buffer.size()))<=0||
        !cst_dynamic::parse(buffer.data(),snapshot)||!snapshot.host||snapshot.world.map!=map){
         reset_ground_previews();
-        dynamic_view={};dynamic_report={};effect_gate.clear();dynamic_hud=" | Dynamic: waiting";return;
+        dynamic_view={};dynamic_report={};dynamic_door_evidence.clear();effect_gate.clear();dynamic_hud=" | Dynamic: waiting";return;
     }
     dynamic_report=cst_dynamic::compare(local,snapshot.world);
     if(role==1)ground_preview_frame(level,actor,map,local,snapshot,now);
     else reset_ground_previews();
-    if(role==1&&snapshot.revision!=dynamic_view.revision){
-        if(effect_gate.accept(snapshot))dynamic_apply_fx(snapshot,local);
-        const auto corrected=dynamic_apply_doors(level,actor,local,snapshot);
+    if(role==1){
+        if(snapshot.revision!=dynamic_view.revision&&effect_gate.accept(snapshot))
+            dynamic_apply_fx(snapshot,local);
+        const auto corrected=dynamic_apply_doors(level,actor,local,snapshot,now);
         if(corrected)Msg("[CST Dynamic] Applied %u confirmed paused door poses",corrected);
-    }
+    }else dynamic_door_evidence.clear();
     const auto& r=dynamic_report;
     dynamic_hud=" | World "+std::to_string(snapshot.world.rows.size())+" objects / "+
         std::to_string(r.different)+" differ";

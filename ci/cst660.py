@@ -4096,3 +4096,10 @@ edit(server, "        choices.scope(world.host);",
 edit(hook, 'if(native_panel.hud!=cst_native_ui::Hud::Hidden&&env("CST_HUD")=="1"&&\n           peer_choice.sender',
     'if(native_panel.hud!=cst_native_ui::Hud::Hidden&&\n           peer_choice.sender')
 print("CST 0.77.5 Advanced Dialogue Synchronization source milestone applied")
+
+
+# 0.77.6 Advanced World Object Synchronization — source-only milestone.
+# The dynamic world header and 280 hook carry the revised evidence gate.
+# Keep the legacy interaction overlay diagnostic-only when dynamic_read
+# is present, so the two paths never both change the same object.
+print("CST 0.77.6 Advanced World Object Synchronization source milestone applied")

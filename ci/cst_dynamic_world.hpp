@@ -232,6 +232,64 @@ inline Report compare(const World& local,const World& host){
         if(!b.unique.count(row.first)&&!b.duplicate.count(row.first))++r.extra;
     return r;
 }
+// Host observations of stationary doors. Only exact, unique identities
+// with unchanged host native IDs survive a short coalesced revision gap.
+// A missing, moving or scripted door loses evidence immediately.
+class DoorEvidence {
+    unsigned owner_=0;
+    uint64_t revision_=0;
+    std::string map_;
+    Clock::time_point at_{};
+    std::map<std::string,Row> previous_,confirmed_;
+    static bool eligible(const Row& r){
+        return valid(r)&&r.kind=="door"&&!r.story&&!r.state&&
+            r.name!="-"&&r.section!="-";
+    }
+    static bool same_pose(const Row& a,const Row& b){
+        return eligible(a)&&eligible(b)&&a.id==b.id&&compatible(a,b)&&
+            std::abs(a.phase-b.phase)<=.01f&&std::abs(a.duration-b.duration)<=.01f;
+    }
+public:
+    void clear(){owner_=0;revision_=0;map_.clear();at_={};previous_.clear();confirmed_.clear();}
+    bool observe(const Snapshot& s,const std::string& map,Clock::time_point now){
+        if(!s.host||!s.revision||s.world.map!=map||map=="-"||
+           s.age_ms>2000||!valid(s.world)){
+            confirmed_.clear();previous_.clear();return false;
+        }
+        if(owner_!=s.host||map_!=map||now<at_)clear();
+        // Keep the watermark even after expiry; repeated or reordered
+        // reads cannot seed a new confirmation.
+        if(owner_&&now-at_>std::chrono::seconds(3)){
+            previous_.clear();confirmed_.clear();
+        }
+        if(owner_&&s.revision<=revision_)return false;
+        if(owner_&&s.revision-revision_>3)previous_.clear();
+        Index index(s.world);
+        std::map<std::string,Row> next;
+        confirmed_.clear();
+        for(const auto& item:index.unique){
+            const auto& row=*item.second;
+            if(!eligible(row))continue;
+            const auto old=previous_.find(item.first);
+            if(old!=previous_.end()&&same_pose(old->second,row))
+                confirmed_.emplace(item.first,row);
+            next.emplace(item.first,row);
+        }
+        previous_=std::move(next);owner_=s.host;map_=map;revision_=s.revision;at_=now;
+        return true;
+    }
+    bool allows(const Row& local,const Row& host,Clock::time_point now)const{
+        if(!owner_||now<at_||now-at_>std::chrono::seconds(3))return false;
+        const auto it=confirmed_.find(key(host));
+        return it!=confirmed_.end()&&same_pose(it->second,host)&&eligible(local)&&
+            compatible(local,host)&&std::abs(local.duration-host.duration)<=.01f&&
+            host.phase<=local.duration&&std::abs(local.phase-host.phase)>.05f;
+    }
+    bool consume(const Row& local,const Row& host,Clock::time_point now){
+        if(!allows(local,host,now))return false;
+        confirmed_.erase(key(host));return true;
+    }
+};
 inline float remaining_at_read(const Snapshot& s){
     return std::max(0.f,s.world.remaining-float(s.age_ms)*.001f*s.world.factor);
 }
