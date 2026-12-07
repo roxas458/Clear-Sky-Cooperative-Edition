@@ -1827,7 +1827,7 @@ edit(hook,'            const bool idle=cst_exp::idle_lease(local,host);',
             const bool idle=cst_exp::idle_lease(local,host);''')
 edit(root/"CustomMonster.h",
     '    bool cst_host_idle(bool managed=false);\n    void cst_clear_idle(){cst_idle_until=0;cst_idle_epoch=0;}',
-    '    bool cst_host_idle(bool managed=false,bool parked=false);\n    void cst_clear_idle(){cst_idle_until=0;cst_idle_epoch=0;cst_idle_parked=false;}')
+    '    bool cst_host_idle(bool managed=false,bool parked=false);\n    bool cst_rest_parked() const;\n    void cst_clear_idle(){cst_idle_until=0;cst_idle_epoch=0;cst_idle_parked=false;}')
 edit(root/"CustomMonster.h",'    u64 cst_idle_epoch=0;',
     '    u64 cst_idle_epoch=0;\n    bool cst_idle_parked=false;')
 edit(root/"CustomMonster.cpp",'bool CCustomMonster::cst_host_idle(bool managed){',
@@ -3825,3 +3825,47 @@ edit(hook,"        if(progress.available&&!progress.host_complete)quest_notice+=
 edit(hook,"                Msg(\"[CST quest compare] %s\",quest_notice.c_str());",
     "                Msg(\"[CST quest compare] %s\",quest_notice.c_str());\n                const auto cst_host_tasks=v.members.find(v.host);\n                if(cst_host_tasks!=v.members.end()){\n                    const auto& remote=cst_host_tasks->second.journal;\n                    for(const auto& line:cst_quest::task_diagnostics(remote,j))\n                        Msg(\"[CST quest divergence] %s\",line.c_str());\n                }")
 print("CST 0.77.0 Build 95 prevalidation review applied")
+
+
+# Build 96 stabilization: the native target is intentionally retained when
+# a confirmed host route overrides the current movement parameters. Once
+# parked at the exact goal, that suspended target must not revoke rest.
+# All original native script, callback, identity and freshness guards stay.
+with (root/"CustomMonster.cpp").open("a",encoding="utf-8") as f:
+    f.write("""
+bool CCustomMonster::cst_rest_parked() const
+{
+    return cst_idle_parked&&cst_idle_epoch&&
+        cst_ai_authority::valid(cst_idle_epoch,cst_idle_until,Device.dwTimeGlobal);
+}
+""")
+for folder in (Path("src"),Path("engine"),root):
+    edit(folder/"cst_npc_rest_animation.hpp",
+        """inline bool rest_motion_ready(bool current_stand,bool target_stand,bool goal_reached,float speed){
+    return current_stand&&target_stand&&goal_reached&&stationary(speed);
+}""",
+        """inline bool rest_motion_ready(bool current_stand,bool target_stand,bool goal_reached,float speed,
+    bool parked_route=false){
+    return current_stand&&(target_stand||parked_route)&&goal_reached&&stationary(speed);
+}""")
+edit(root/"cst_stalker_rest_animation.inc",
+    """        reached,std::abs(movement.speed()));
+}""",
+    """        reached,std::abs(movement.speed()),goal&&reached&&object().cst_rest_parked());
+}""")
+# Add the exact generated policy to the existing native route fixture.
+edit("tests/native_route_test.cpp",
+    '#include "../upstream/src/xrGame/cst_ai_authority.hpp"',
+    '#include "../upstream/src/xrGame/cst_ai_authority.hpp"\n#include "../upstream/src/xrGame/cst_npc_rest_animation.hpp"')
+edit("tests/native_route_test.cpp","int main(){",
+    """int main(){
+    using cst_rest_animation::rest_motion_ready;
+    CHECK(rest_motion_ready(true,true,true,0.f));
+    CHECK(!rest_motion_ready(true,false,true,0.f));
+    CHECK(rest_motion_ready(true,false,true,0.f,true));
+    CHECK(!rest_motion_ready(false,false,true,0.f,true));
+    CHECK(!rest_motion_ready(true,false,false,0.f,true));
+    CHECK(!rest_motion_ready(true,false,true,.2f,true));
+    CHECK(!rest_motion_ready(true,false,true,0.f,false));
+    CHECK(!rest_motion_ready(true,false,true,-1.f,true));""")
+print("CST Build 96 parked-route rest stabilization applied")
