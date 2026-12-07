@@ -42,11 +42,53 @@ struct Sample {
 // Independent visual notification: actual clicked localization key, not
 // a remote action or a command to advance the native dialogue graph.
 constexpr auto choice_lease=std::chrono::seconds(8);
+// Preserve existing localization keys; encode rendered captions containing
+// spaces or non-ASCII bytes as bounded literal text. Never interpret a
+// literal as a localization key, script, command or printf format.
+inline constexpr std::size_t literal_limit=192;
+inline bool literal_safe(const std::string& value){
+    if(value.empty()||value.size()>literal_limit)return false;
+    bool visible=false;
+    for(unsigned char c:value){
+        if(c<32||c==127)return false;
+        if(c!=32)visible=true;
+    }
+    return visible;
+}
+inline std::string choice_text_encode(const std::string& value){
+    if(value!="-"&&token(value,96))return value;
+    if(!literal_safe(value))return {};
+    static constexpr char hex[]="0123456789abcdef";
+    std::string result="~";result.reserve(1+value.size()*2);
+    for(unsigned char c:value){result+=hex[c>>4];result+=hex[c&15];}
+    return result;
+}
+inline bool choice_literal_decode(const std::string& encoded,std::string& output){
+    if(encoded.size()<3||encoded.front()!='~'||encoded.size()>1+2*literal_limit||
+       (encoded.size()-1)%2)return false;
+    const auto digit=[](char c)->int{
+        if(c>='0'&&c<='9')return c-'0';
+        if(c>='a'&&c<='f')return c-'a'+10;
+        return -1;
+    };
+    std::string value;value.reserve((encoded.size()-1)/2);
+    for(std::size_t i=1;i<encoded.size();i+=2){
+        const int hi=digit(encoded[i]),lo=digit(encoded[i+1]);
+        if(hi<0||lo<0)return false;
+        value+=static_cast<char>((hi<<4)|lo);
+    }
+    if(!literal_safe(value))return false;
+    output=std::move(value);return true;
+}
+inline bool choice_text_valid(const std::string& value){
+    if(value!="-"&&token(value,96))return true;
+    std::string literal;return choice_literal_decode(value,literal);
+}
 struct Choice {
     uint64_t serial=0;
     std::string map="-",text="-";
     bool valid()const{
-        return serial?token(map,64)&&map!="-"&&token(text,96)&&text!="-":map=="-"&&text=="-";
+        return serial?token(map,64)&&map!="-"&&choice_text_valid(text):map=="-"&&text=="-";
     }
 };
 inline std::string choice_fields(const Choice& c){
@@ -71,17 +113,30 @@ inline bool choice_decode(const std::string& line,ChoiceView& out){
 class ChoiceFeed {
     struct Row{Choice choice;Clock::time_point at;};
     std::map<unsigned,Row> rows_;
+    std::map<unsigned,uint64_t> watermarks_;
     unsigned host_=0;
 public:
-    void scope(unsigned host){if(host_!=host){rows_.clear();host_=host;}}
+    void scope(unsigned host){
+        if(host_!=host){rows_.clear();watermarks_.clear();host_=host;}
+    }
+    template<class Connected> void prune(Connected connected){
+        for(auto it=watermarks_.begin();it!=watermarks_.end();){
+            if(!connected(it->first)){rows_.erase(it->first);it=watermarks_.erase(it);}
+            else ++it;
+        }
+    }
     template<class Live> ChoiceView exchange(unsigned self,const std::string& map,const Choice& c,Live live,Clock::time_point now=Clock::now()){
         for(auto it=rows_.begin();it!=rows_.end();){
-            if(!live(it->first,it->second.choice.map))it=rows_.erase(it);else ++it;
+            if(!live(it->first,it->second.choice.map)||now<it->second.at||
+               now-it->second.at>=choice_lease)it=rows_.erase(it);else ++it;
         }
         if(!self||!live(self,map)||!c.valid())return {};
         if(c.serial&&c.map==map){
-            auto it=rows_.find(self);
-            if(it==rows_.end()||c.serial>it->second.choice.serial)rows_[self]={c,now};
+            // A map change or expiry clears the visible notification,
+            // not the sender's sequence watermark. A delayed retransmission
+            // cannot resurrect the previous notification.
+            auto& seen=watermarks_[self];
+            if(c.serial>seen){seen=c.serial;rows_[self]={c,now};}
         }
         ChoiceView result;Clock::time_point newest{};
         for(const auto& row:rows_){

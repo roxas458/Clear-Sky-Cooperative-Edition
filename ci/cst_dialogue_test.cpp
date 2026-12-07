@@ -77,5 +77,39 @@ int main(){
     feed.scope(1);feed.exchange(1,"marsh",first,live,now);
     assert(feed.exchange(2,"marsh",{},live,now).sender==1);
     feed.scope(2);assert(!feed.exchange(2,"marsh",{},live,now).sender);
+    // Localized captions and legacy string table keys round-trip independently.
+    assert(choice_text_encode("st_dialogue_choice")=="st_dialogue_choice");
+    auto literal=choice_text_encode("Hello, stalker!");
+    assert(!literal.empty()&&literal.front()=='~');
+    std::string decoded;
+    assert(choice_literal_decode(literal,decoded)&&decoded=="Hello, stalker!");
+    const std::string localized="\xd0\x94\xd0\xb0";
+    assert(choice_literal_decode(choice_text_encode(localized),decoded)&&decoded==localized);
+    assert(choice_text_encode("bad\ncaption").empty());
+    assert(choice_text_encode(std::string(literal_limit+1,'x')).empty());
+    assert(!choice_literal_decode("~00",decoded)&&!choice_literal_decode("~zz",decoded));
+    Choice caption{3,"marsh",literal};
+    assert(caption.valid()&&choice_decode(choice_encode({1,caption}),visible)&&visible.choice.text==literal);
+    Choice largest{4,std::string(64,'m'),choice_text_encode(std::string(literal_limit,'a'))};
+    assert(largest.valid()&&choice_encode({1,largest}).size()<=wire_limit);
+    // Expired and previous-map notifications cannot be resurrected.
+    ChoiceFeed stable;stable.scope(1);
+    std::string host_map="marsh";
+    auto scoped=[&](unsigned id,const std::string& map){return id==1?map==host_map:id==2&&map=="marsh";};
+    stable.exchange(1,"marsh",first,scoped,now);
+    assert(stable.exchange(2,"marsh",{},scoped,now).sender==1);
+    host_map="garbage";
+    assert(!stable.exchange(2,"marsh",{},scoped,now).sender);
+    host_map="marsh";
+    stable.exchange(1,"marsh",first,scoped,now);
+    assert(!stable.exchange(2,"marsh",{},scoped,now).sender);
+    Choice next{2,"marsh","next_choice"};
+    stable.exchange(1,"marsh",next,scoped,now);
+    assert(stable.exchange(2,"marsh",{},scoped,now).choice.serial==2);
+    stable.exchange(1,"marsh",next,scoped,now+choice_lease);
+    assert(!stable.exchange(2,"marsh",{},scoped,now+choice_lease).sender);
+    stable.prune([](unsigned id){return id!=1;});
+    stable.exchange(1,"marsh",first,scoped,now+choice_lease);
+    assert(stable.exchange(2,"marsh",{},scoped,now+choice_lease).sender==1);
     std::cout<<"PASS dialogue snapshot, host ownership, map, revision, expiry and choice feed\n";
 }

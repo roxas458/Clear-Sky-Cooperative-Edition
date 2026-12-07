@@ -24,6 +24,10 @@ int cst_dialogue_choice_submit(const char* fields){
     if(!cst_dialogue::choice_parse(in,choice))return 0;
     std::lock_guard<std::mutex> l(data);
     if(stop)return 0;
+    if(choice.serial&&choice.serial<=cst_dialogue_box.sent_choice)return 1;
+    if(choice.serial&&cst_dialogue_box.clicked.serial>choice.serial)return 1;
+    if(choice.serial&&choice.serial==cst_dialogue_box.clicked.serial&&
+       cst_dialogue::choice_fields(choice)!=cst_dialogue::choice_fields(cst_dialogue_box.clicked))return 0;
     if(choice.serial!=cst_dialogue_box.clicked.serial){
         cst_dialogue_box.clicked=choice;cst_dialogue_box.clicked_at=Clock::now();
     }

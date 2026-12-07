@@ -19,11 +19,19 @@ void cst_talk_choice(const char* dialog,const char* choice){
     if(dialog&&choice)cst_talk_capture.choose(dialog,choice);
 }
 void cst_talk_clicked(const char* key){
-    if(!key||!g_pGameLevel||!Actor()||!Actor()->IsTalking())return;
-    cst_dialogue::Choice next{++cst_clicked_serial,Level().name().c_str(),key};
+    if(!key||!g_pGameLevel||!Actor())return;
+    const auto& sample=cst_talk_capture.sample();
+    const std::string map=Level().name().c_str();
+    if(!Actor()->IsTalking()&&(!sample.active||sample.map!=map))return;
+    const auto encoded=cst_dialogue::choice_text_encode(key);
+    if(encoded.empty()){
+        Msg("[CST dialogue local] rejected caption: invalid or oversized");
+        return;
+    }
+    cst_dialogue::Choice next{++cst_clicked_serial,map,encoded};
     if(!next.valid())return;
     cst_clicked_choice=std::move(next);cst_clicked_at=cst_dialogue::Clock::now();
-    Msg("[CST dialogue local] serial=%llu key=%s",static_cast<unsigned long long>(cst_clicked_choice.serial),key);
+    Msg("[CST dialogue local] serial=%llu key=%s",static_cast<unsigned long long>(cst_clicked_choice.serial),cst_clicked_choice.text.c_str());
 }
 cst_dialogue::Choice cst_talk_clicked_sample(){
     if(!g_pGameLevel||!Actor()||cst_clicked_choice.map!=Level().name().c_str()||
@@ -31,6 +39,8 @@ cst_dialogue::Choice cst_talk_clicked_sample(){
     return cst_clicked_choice;
 }
 std::string cst_talk_choice_text(const std::string& key){
+    std::string literal;
+    if(cst_dialogue::choice_literal_decode(key,literal))return literal;
     return StringTable().translate(key.c_str()).c_str();
 }
 void cst_talk_choice_reset(){cst_clicked_choice={};cst_clicked_at={};}
