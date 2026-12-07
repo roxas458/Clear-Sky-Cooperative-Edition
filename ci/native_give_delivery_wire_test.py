@@ -76,6 +76,8 @@ with tempfile.TemporaryDirectory() as campaign:
         assert g("NATIVEGIVEWORK 0 2 0 0 0") == "NATIVEGIVEWAIT"
         assert h(f"NATIVEGIVEWORK 0 1 {scope} {hs} 1").split() == debit
         receipt = f"NATIVEGIVERECEIPT 0 1 {scope} {hs} 1 3 bandage_003"
+        assert h(receipt) == "ERR native_give_stale_inventory"
+        bag(h, 1, source)
         assert h(receipt) == "ERR native_give_debit_evidence"
         assert g(f"NATIVEGIVEWORK 0 2 {scope} {hs} 1") == "ERR native_give_identity"
         assert g(f"NATIVEGIVEWORK 0 2 {scope} {gs} 1") == "NATIVEGIVEWAIT"
@@ -96,6 +98,8 @@ with tempfile.TemporaryDirectory() as campaign:
         receipt = f"NATIVEGIVERECEIPT 0 8 {scope} {gs} 1 7 {marker}"
         assert g(receipt) == "ERR native_give_unissued"
         assert " credit " in g(f"NATIVEGIVEWORK 0 8 {scope} {gs} 1")
+        assert g(receipt) == "ERR native_give_stale_inventory"
+        bag(g, 8, [])
         assert g(receipt) == "ERR native_give_credit_evidence"
         bag(g, 8, target)
         assert g(receipt.replace(marker, "wrong_name")) == "ERR native_give_credit_evidence"
@@ -128,6 +132,8 @@ with tempfile.TemporaryDirectory() as campaign:
         assert debit[5:] == [str(hs), "1", "debit", "3", "bandage", "bandage_003", str(bits)]
         assert g("NATIVEGIVEWORK 0 2 0 0 0") == "NATIVEGIVEWAIT"
         receipt = f"NATIVEGIVERECEIPT 0 1 {scope} {hs} 1 3 bandage_003"
+        assert h(receipt) == "ERR native_give_stale_inventory"
+        bag(h, 1, source)
         assert h(receipt) == "ERR native_give_debit_evidence"
         bag(h, 1, [])
         assert h(receipt) == "OK NATIVEGIVERECEIPT"

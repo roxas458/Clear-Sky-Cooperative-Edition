@@ -21,6 +21,7 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
         const auto* record=world.actor_registry.inventory_record(id,now);
         if(!record||grant==world.delivery_peers.end()||grant->second.binding!=actor->binding||
            grant->second.issued!=last)return "ERR native_give_unissued";
+        if(record->at<grant->second.issued_at)return "ERR native_give_stale_inventory";
         const auto before=world.delivery.stage(last);
         const auto result=world.delivery.acknowledge(participant,scope,last,object,name,record->snapshot);
         const auto after=world.delivery.stage(last);
@@ -33,7 +34,11 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
     if(result.rfind("NATIVEGIVE",0)==0){
         cst_delivery::Work issued;
         const unsigned serial=cst_delivery::Work::decode(result,issued)?issued.serial:0;
-        world.delivery_peers[id]={actor->binding,now,result=="NATIVEGIVEIDLE",serial};
+        const auto old=world.delivery_peers.find(id);
+        const auto issued_at=serial&&old!=world.delivery_peers.end()&&
+            old->second.binding==actor->binding&&old->second.issued==serial?
+            old->second.issued_at:now;
+        world.delivery_peers[id]={actor->binding,now,result=="NATIVEGIVEIDLE",serial,issued_at};
     }
     return result;
 }

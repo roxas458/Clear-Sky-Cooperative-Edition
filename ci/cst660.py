@@ -3613,7 +3613,7 @@ server=Path("src/server.cpp")
 edit(server,'#include "cst_native_transfer.hpp"','#include "cst_native_transfer.hpp"\n#include <random>')
 edit(server,"    cst_native_transfer::Book native_give;",'''    cst_native_transfer::Book native_give;
     cst_delivery::Journal<cst_persist::Disk> delivery;
-    struct DeliveryPeer {uint64_t binding; cst_actor_registry::Clock::time_point at; bool caught_up; unsigned issued;};
+    struct DeliveryPeer {uint64_t binding; cst_actor_registry::Clock::time_point at; bool caught_up; unsigned issued; cst_actor_registry::Clock::time_point issued_at{};};
     std::map<unsigned,DeliveryPeer> delivery_peers;''')
 edit(server,"                world.world_archive.attach(world.disk,campaign_id,designated_host);",
     '''                world.world_archive.attach(world.disk,campaign_id,designated_host);
@@ -4131,3 +4131,22 @@ edit(bridge, "        std::string fresh;\n        if(!dynamic_age.fresh(dynamic_
 edit(bridge, "dynamic_pending.clear();dynamic_snapshot.clear();dynamic_age={};dynamic_enabled=false;",
     "dynamic_pending.clear();dynamic_snapshot.clear();dynamic_age={};std::string().swap(dynamic_read_scratch);dynamic_enabled=false;")
 print("CST 0.77.8 Advanced Performance Optimization source milestone applied")
+
+
+# 0.77.9 Complete Source Review — source-only integration fixes.
+edit(root/"cst_entity_engine.inc",
+    "    static uint64_t generation=0,authority=0;",
+    "    static uint64_t generation=0,authority=0,request_epoch=0;")
+edit(root/"cst_entity_engine.inc",
+    "        tracker.clear();owned.clear();generation=request.gen;authority=request.remote.owner;\n    }\n    if(!request.entities||!request.reconcile||request.role!=1){\n        tracker.clear();owned.clear();return 0;\n    }",
+    "        tracker.clear();owned.clear();generation=request.gen;authority=request.remote.owner;\n    }\n    // A temporary authorization interruption does not forget which\n    // native replicas were already created in this registry.\n    if(request_epoch!=request.epoch){tracker.invalidate();request_epoch=request.epoch;}\n    if(!request.entities||!request.reconcile||request.role!=1){\n        tracker.invalidate();return 0;\n    }")
+edit(authority_mail,
+    "if(generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map){",
+    "if(generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map&&\n           reconcile==r.reconcile&&entities==r.entities&&\n           (!r.reconcile||(remote.owner==r.remote.owner&&remote.revision==r.remote.revision&&\n             Clock::now()<=authority_deadline&&Clock::now()<=r.authority_deadline))){")
+edit("tests/authority_mailbox_test.cpp",
+    "    if(box.still_current(r))return 5;",
+    "    if(box.still_current(r))return 5;\n    box.publish(r,\"stale_revision\",1);\n    if(!box.get().first.empty())return 12;")
+edit(bridge,
+    "        const int result=copy_world(story_snapshot,output,capacity);\n        if(result>0)*sample=story_sample_serial;",
+    "        std::string fresh=story_snapshot;\n        const auto evidence=fresh.rfind(\" H \");\n        if(evidence!=std::string::npos){\n            std::istringstream trailer(fresh.substr(evidence+3));\n            uint64_t observation=0;unsigned age=0;\n            const auto elapsed=std::chrono::duration_cast<milliseconds>(Clock::now()-story_received).count();\n            if(!(trailer>>observation>>age)||!observation||age>4000||elapsed<0||\n               !cst_story::end(trailer))return 0;\n            const auto effective=(std::min)(int64_t(4000),int64_t(age)+elapsed);\n            fresh.resize(evidence);\n            fresh+=\" H \"+std::to_string(observation)+\" \"+std::to_string(effective);\n        }\n        const int result=copy_world(fresh,output,capacity);\n        if(result>0)*sample=story_sample_serial;")
+print("CST 0.77.9 Complete Source Review source milestone applied")
