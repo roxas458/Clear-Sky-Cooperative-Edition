@@ -4103,3 +4103,20 @@ print("CST 0.77.5 Advanced Dialogue Synchronization source milestone applied")
 # Keep the legacy interaction overlay diagnostic-only when dynamic_read
 # is present, so the two paths never both change the same object.
 print("CST 0.77.6 Advanced World Object Synchronization source milestone applied")
+
+
+# 0.77.7 Advanced Inventory Stabilization — source-only milestone.
+# Scope worker replies to the exact command and preserve asynchronous delivery.
+edit(bridge,
+    "std::string delivery_request,delivery_reply;\nClock::time_point delivery_reply_at{};",
+    "std::string delivery_request,delivery_reply,delivery_answered;\nClock::time_point delivery_reply_at{};")
+edit(bridge,
+    "delivery_request.clear();delivery_reply.clear();inv_pending.clear();",
+    "delivery_request.clear();delivery_reply.clear();delivery_answered.clear();delivery_reply_at={};inv_pending.clear();")
+edit(bridge,
+    "                        delivery_reply_at=Clock::now();",
+    "                        delivery_answered=work;\n                        delivery_reply_at=Clock::now();")
+edit(bridge,
+    "        delivery_request=q;\n        if(Clock::now()-delivery_reply_at>std::chrono::seconds(3))delivery_reply.clear();\n        const int n=copy_world(delivery_reply,output,capacity);\n        delivery_reply.clear();\n        return n;",
+    "        delivery_request=q;\n        const auto now=Clock::now();\n        if(!cst_delivery::reply_matches(q,delivery_answered,\n            now>=delivery_reply_at&&now-delivery_reply_at<=std::chrono::seconds(3))){\n            delivery_reply.clear();delivery_answered.clear();output[0]=0;return 0;\n        }\n        const int n=copy_world(delivery_reply,output,capacity);\n        delivery_reply.clear();delivery_answered.clear();\n        return n;")
+print("CST 0.77.7 Advanced Inventory Stabilization source milestone applied")

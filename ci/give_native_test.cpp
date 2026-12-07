@@ -96,6 +96,19 @@ void save_reload(CActor& a){
 }
 int main(){
     using namespace cst_delivery;
+    assert(reply_matches("poll A","poll A",true));
+    assert(!reply_matches("poll A","receipt A",true));
+    assert(!reply_matches("receipt B","receipt A",true));
+    assert(!reply_matches("poll A","poll A",false));
+    assert(!reply_matches("","",true));
+    DebitAttempt attempt;
+    assert(attempt.claim(17,1,1,3));
+    assert(!attempt.claim(17,1,1,3));
+    assert(!attempt.claim(17,1,1,4));
+    assert(attempt.claim(17,2,1,3)); // validated replay after a new incarnation
+    assert(attempt.claim(17,2,2,3));
+    assert(!attempt.claim(0,2,3,3));
+    assert(!attempt.claim(17,2,3,65535));
     Cursor cursor{17,1,1,2,7};
     const std::string legacy="old native and script bytes";
     assert(load_footer(legacy.data(),legacy.size(),cursor)==legacy.size()&&!cursor.scope);
@@ -116,6 +129,10 @@ int main(){
     level.Objects.rows[3].data.name="another_bandage";
     frame(work.encode());assert(level.Objects.rows[3].destroys==0);
     level.Objects.rows[3].data=item;frame(work.encode());
+    assert(level.Objects.rows[3].destroys==1&&actor.cst_give_cursor.pending==1);
+    // Client and server may still expose the same object after destruction
+    // was requested. A repeated work grant must not queue a second delete.
+    frame(work.encode());frame(work.encode());
     assert(level.Objects.rows[3].destroys==1&&actor.cst_give_cursor.pending==1);
     save_reload(actor);work.incarnation=actor.incarnation;
     level.Objects.rows.erase(3);

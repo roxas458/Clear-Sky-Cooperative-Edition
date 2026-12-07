@@ -39,6 +39,23 @@ struct Cursor {
             (pending?(pending>last&&pending<=capacity):object==65535);
     }
 };
+// Match asynchronous worker replies to the exact request that produced
+// them. Receipt errors from an old actor or work poll are not actionable.
+inline bool reply_matches(const std::string& requested,const std::string& answered,
+    bool fresh){
+    return fresh&&!requested.empty()&&requested==answered;
+}
+// A destructive action may be issued once per actor incarnation. The
+// native registry can still expose the item for several scheduler passes.
+struct DebitAttempt {
+    Id scope=0,incarnation=0;
+    unsigned serial=0,object=65535;
+    bool claim(Id s,Id i,unsigned n,unsigned id){
+        if(!s||!i||!n||id>=65535)return false;
+        if(scope==s&&incarnation==i&&serial==n)return false;
+        scope=s;incarnation=i;serial=n;object=id;return true;
+    }
+};
 struct Work {
     unsigned actor=65535,slot=0,serial=0;
     Id incarnation=0,scope=0;

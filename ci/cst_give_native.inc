@@ -4,6 +4,7 @@ GiveExchange give_exchange=nullptr;
 std::chrono::steady_clock::time_point next_give{};
 std::string give_receipt;
 uint64_t give_incarnation=0;
+cst_delivery::DebitAttempt give_debit_attempt;
 
 bool give_debit(CLevel& level,CActor& actor,const cst_delivery::Work& work){
     auto& cursor=actor.cst_give_cursor;
@@ -16,6 +17,9 @@ bool give_debit(CLevel& level,CActor& actor,const cst_delivery::Work& work){
     auto* item=smart_cast<CInventoryItem*>(object);
     cst_delivery::Item observed;
     if(!item||!cst_give_item(level,actor,*item,observed)||!(observed==work.entry.item))return false;
+    // Keep checking registry visibility, but do not queue another
+    // destruction while the original engine operation is still pending.
+    if(!give_debit_attempt.claim(work.scope,work.incarnation,work.serial,id))return false;
     cursor.pending=work.serial;cursor.object=id;
     item->object().DestroyObject();
     return false;
@@ -73,7 +77,9 @@ void give_frame(CLevel& level,CActor& actor,std::chrono::steady_clock::time_poin
     const auto incarnation=actor.cst_incarnation();
     auto& cursor=actor.cst_give_cursor;
     if(!incarnation||!cursor.valid())return;
-    if(incarnation!=give_incarnation){give_incarnation=incarnation;give_receipt.clear();}
+    if(incarnation!=give_incarnation){
+        give_incarnation=incarnation;give_receipt.clear();give_debit_attempt={};
+    }
     const std::string identity=std::to_string(actor.ID())+" "+std::to_string(incarnation)+" ";
     const auto poll="NATIVEGIVEWORK "+identity+std::to_string(cursor.scope)+" "+
         std::to_string(cursor.slot)+" "+std::to_string(cursor.last);
@@ -81,7 +87,7 @@ void give_frame(CLevel& level,CActor& actor,std::chrono::steady_clock::time_poin
     char response[513]{};
     if(give_exchange(request.c_str(),response,sizeof(response))<=0)return;
     const std::string reply(response);
-    if(!give_receipt.empty()&&reply=="ACK "+give_receipt&&cursor.pending){
+    if(!give_receipt.empty()&&reply=="ACK "+give_receipt&&cursor.pending&&cursor.observed){
         give_finished(cursor);return;
     }
     if(reply.rfind("ERR ",0)==0){give_receipt.clear();return;}
