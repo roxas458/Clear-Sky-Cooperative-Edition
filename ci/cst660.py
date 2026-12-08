@@ -3912,8 +3912,9 @@ edit(hook,"unsigned(confirmed.gap_history_cleared),native_transition_deferred,co
 # expectation of immediate invalidation now applies only to large changes,
 # new graph cells, invalid ownership or expired leases.
 edit("tests/native_route_test.cpp",
-    "    CHECK(!async.cst_follow(2,&target)&&!async.cst_exact_goal());",
-    """    const auto old_deadline=async.m_cst_until;
+    "    CHECK(async.m_cst_pending_vertex==u32(-1));\n    CHECK(!async.cst_follow(2,&target)&&!async.cst_exact_goal());",
+    """    CHECK(async.m_cst_pending_vertex==u32(-1));
+    const auto old_deadline=async.m_cst_until;
     CHECK(!async.cst_follow(2,&target)&&async.cst_exact_goal());
     CHECK(async.cst_exact_goal()->x==moved.x);
     CHECK(async.m_cst_until==old_deadline);
