@@ -4393,3 +4393,15 @@ print("CST 0.79.2 Guest Animation Recovery source milestone applied")
 # Existing 0.78.7 copies and npc_animation CTest now use the extended policy.
 copyfile("ci/NPC_ANIMATION_SYNC_0793.md","ci-runtime/NPC_ANIMATION_SYNC_0793.md")
 print("CST 0.79.3 NPC Animation Synchronization source milestone applied")
+
+# 0.79.4 NPC Network Update Optimization — source-only milestone.
+# Preserve negotiated single-bulk-per-pass budget and all existing deadlines.
+copyfile("ci/cst_npc_bulk.hpp","src/cst_npc_bulk.hpp")
+copyfile("ci/cst_npc_bulk.hpp","tests/cst_npc_bulk.hpp")
+copyfile("ci/npc_bulk_test.cpp","tests/npc_bulk_test.cpp")
+edit("src/bridge.cpp",'#include "cst_netopt.hpp"','#include "cst_netopt.hpp"\n#include "cst_npc_bulk.hpp"')
+edit("src/bridge.cpp","cst_netopt::choose_bulk(Clock::now(),","cst_netopt::choose_npc_bulk(Clock::now(),")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_npc_bulk_test tests/npc_bulk_test.cpp)\nadd_test(NAME npc_bulk_scheduling COMMAND cst_npc_bulk_test)\nset_tests_properties(npc_bulk_scheduling PROPERTIES TIMEOUT 120)\n")
+copyfile("ci/NPC_NETWORK_UPDATE_0794.md","ci-runtime/NPC_NETWORK_UPDATE_0794.md")
+print("CST 0.79.4 NPC Network Update Optimization source milestone applied")

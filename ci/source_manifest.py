@@ -53,6 +53,7 @@ required.extend([
     "upstream/src/xrGame/cst_animation_recovery.hpp", "tests/cst_animation_recovery.hpp",
     "tests/guest_animation_recovery_test.cpp", "ci-runtime/GUEST_ANIMATION_RECOVERY_0792.md",
     "ci-runtime/NPC_ANIMATION_SYNC_0793.md",
+    "src/cst_npc_bulk.hpp", "tests/cst_npc_bulk.hpp", "tests/npc_bulk_test.cpp", "ci-runtime/NPC_NETWORK_UPDATE_0794.md",
     "src/cst_native_transfer.hpp", "upstream/src/xrGame/cst_peer_contacts.hpp",
     "src/cst_give_delivery.hpp","src/cst_give_save.hpp","upstream/src/xrGame/cst_give_item.hpp",
     "upstream/src/xrGame/cst_give_native.inc","upstream/src/xrGame/cst_give_spawn.inc",

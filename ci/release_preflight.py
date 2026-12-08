@@ -482,6 +482,16 @@ if "--generated" in sys.argv:
     assert "m_cst_rest_until=" not in handover
     assert "cst_native_transition_pending()" in handover and "cst_rest_motion_ready()" in handover
     assert (root / "ci-runtime/NPC_ANIMATION_SYNC_0793.md").is_file()
+    npc_bulk_bridge=(root / "src/bridge.cpp").read_text(encoding="utf-8")
+    assert npc_bulk_bridge.count("cst_netopt::choose_npc_bulk(Clock::now(),")==1
+    assert "cst_netopt::choose_bulk(Clock::now()," not in npc_bulk_bridge
+    assert '#include "cst_npc_bulk.hpp"' in npc_bulk_bridge
+    assert "std::array<Clock::time_point,3>{next_world,next_zone,next_dynamic}" in npc_bulk_bridge
+    for channel in range(3):
+        assert f"bulk_choice=={channel}" in npc_bulk_bridge
+    assert (root / "src/cst_npc_bulk.hpp").read_bytes() == (root / "tests/cst_npc_bulk.hpp").read_bytes() == (root / "ci/cst_npc_bulk.hpp").read_bytes()
+    assert "add_test(NAME npc_bulk_scheduling " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "ci-runtime/NPC_NETWORK_UPDATE_0794.md").is_file()
     assert "object().cst_rest_parked()," in animation
     flags = "(def->flags&{})!=0"
     flag_args = ",".join(flags.format(f) for f in ("esmStopAtEnd", "esmFX", "esmRootMover", "esmNoMix"))
