@@ -4378,3 +4378,13 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_native_actor_reload_test tests/native_actor_reload_test.cpp)\nadd_test(NAME native_actor_reload COMMAND cst_native_actor_reload_test)\n")
 copyfile("ci/NATIVE_ACTOR_RELOAD_0791.md","ci-runtime/NATIVE_ACTOR_RELOAD_0791.md")
 print("CST 0.79.1 Native Actor Reload Fix source milestone applied")
+
+# 0.79.2 Guest Animation Recovery — source-only milestone.
+# The canonical native visual uses checked per-part playback and bounded retry.
+copyfile("ci/cst_animation_recovery.hpp",root/"cst_animation_recovery.hpp")
+copyfile("ci/cst_animation_recovery.hpp","tests/cst_animation_recovery.hpp")
+copyfile("ci/guest_animation_recovery_test.cpp","tests/guest_animation_recovery_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_guest_animation_recovery_test tests/guest_animation_recovery_test.cpp)\nadd_test(NAME guest_animation_recovery COMMAND cst_guest_animation_recovery_test)\n")
+copyfile("ci/GUEST_ANIMATION_RECOVERY_0792.md","ci-runtime/GUEST_ANIMATION_RECOVERY_0792.md")
+print("CST 0.79.2 Guest Animation Recovery source milestone applied")

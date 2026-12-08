@@ -417,6 +417,13 @@ if "--generated" in sys.argv:
     assert 'std::clamp(now-t.delay,q.front().time,q.back().time)' in player_buffer
     assert "add_test(NAME network_interpolation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "add_test(NAME player_animation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert "add_test(NAME guest_animation_recovery " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "upstream/src/xrGame/cst_animation_recovery.hpp").read_bytes() == (root / "tests/cst_animation_recovery.hpp").read_bytes()
+    assert "cst_animation_recovery::play_parts(MAX_PARTS" in apply_pose
+    assert "locomotion_retry_.due(seconds)" in apply_pose and "locomotion_retry_.result(seconds,!retry_needed)" in apply_pose
+    assert "torso_retry_.due(seconds)" in remote_visual and "torso_retry_.result(seconds,played)" in remote_visual
+    assert "locomotion_retry_.clear();torso_retry_.clear();" in remote_visual
+    assert (root / "ci-runtime/GUEST_ANIMATION_RECOVERY_0792.md").is_file()
     assert "add_test(NAME player_lifecycle " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "add_test(NAME npc_motion " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "add_test(NAME npc_animation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")

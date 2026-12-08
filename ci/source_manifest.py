@@ -50,6 +50,8 @@ required.extend([
     "upstream/src/xrGame/cst_census_order.hpp", "tests/cst_census_order.hpp", "tests/census_order_test.cpp", "ci-runtime/ALIFE_PERFORMANCE_0788.md",
     "ci-runtime/PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md", "ci-runtime/CST_0.79.0_README.txt", "ci-runtime/CST_README.txt",
     "tests/cst_hud_world.hpp", "tests/native_actor_reload_test.cpp", "ci-runtime/NATIVE_ACTOR_RELOAD_0791.md",
+    "upstream/src/xrGame/cst_animation_recovery.hpp", "tests/cst_animation_recovery.hpp",
+    "tests/guest_animation_recovery_test.cpp", "ci-runtime/GUEST_ANIMATION_RECOVERY_0792.md",
     "src/cst_native_transfer.hpp", "upstream/src/xrGame/cst_peer_contacts.hpp",
     "src/cst_give_delivery.hpp","src/cst_give_save.hpp","upstream/src/xrGame/cst_give_item.hpp",
     "upstream/src/xrGame/cst_give_native.inc","upstream/src/xrGame/cst_give_spawn.inc",

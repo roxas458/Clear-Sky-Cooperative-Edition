@@ -11,6 +11,7 @@
 #include "cst_engine_opt.hpp"
 #include "cst_remote_frame_budget.hpp"
 #include "cst_player_animation.hpp"
+#include "cst_animation_recovery.hpp"
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
 // Resolve the attachment only from the receiving game's local LTX data.
@@ -107,7 +108,8 @@ class CstRemotePlayerObject final : public CGameObject {
     cst_player_anim::Cycle previous_cycle_=cst_player_anim::Cycle::idle;
     MotionID locomotion_cycle_;
     bool pose_cycle_initialized_=false,cycle_started_=false;
-    unsigned fallback_reported_=0;
+    unsigned cycle_reported_=0;
+    cst_animation_recovery::Retry locomotion_retry_,torso_retry_;
     Fbox fallback_box_{};
     CCF_Shape* body_query_=nullptr;
     unsigned body_stance_=~0u;
@@ -202,14 +204,15 @@ class CstRemotePlayerObject final : public CGameObject {
         held_section_="-";
         held_guide_=u16(-1);
     }
-    void update_torso(IKinematicsAnimated& anim,const std::string& section,unsigned motion){
+    void update_torso(IKinematicsAnimated& anim,const std::string& section,unsigned motion,double seconds){
         if(full_body_phase_){
             torso_motion_=~0u;
-            torso_cycle_.invalidate();
+            torso_cycle_.invalidate();torso_retry_.clear();
             return;
         }
         const bool changed=section!=torso_section_;
-        if(!changed&&motion==torso_motion_)return;
+        if(!changed&&motion==torso_motion_&&!torso_retry_.due(seconds))return;
+        const bool recovering=torso_retry_.pending();
         if(changed){
             torso_section_=section;
             torso_slot_=0;
@@ -224,14 +227,17 @@ class CstRemotePlayerObject final : public CGameObject {
         const auto* neutral_def=neutral.valid()?anim.LL_GetMotionDef(neutral):nullptr;
         const auto part=neutral_def?neutral_def->bone_or_part:anim.LL_PartID("torso");
         if(part>=MAX_PARTS){
-            if(changed)Msg("[CST torso] local=%u section=%s result=no_torso_partition",unsigned(ID()),section.c_str());
+            if(changed||!recovering)Msg("[CST torso] local=%u section=%s result=no_torso_partition",unsigned(ID()),section.c_str());
+            torso_retry_.result(seconds,false);
             return;
         }
         auto cycle=anim.ID_Cycle_Safe(cst_equipment::torso_cycle(torso_slot_,motion).c_str());
         const auto* def=cycle.valid()?anim.LL_GetMotionDef(cycle):nullptr;
         if(!def||def->bone_or_part!=part)cycle=neutral;
-        if(cycle.valid()&&cycle!=torso_cycle_&&anim.PlayCycle(cycle,TRUE))torso_cycle_=cycle;
-        if(changed)Msg("[CST torso] local=%u section=%s slot=%u part=%u result=%s",
+        bool played=cycle.valid()&&cycle==torso_cycle_;
+        if(cycle.valid()&&!played&&anim.PlayCycle(cycle,TRUE)){torso_cycle_=cycle;played=true;}
+        torso_retry_.result(seconds,played);
+        if(changed||(recovering&&played)||(!recovering&&!played))Msg("[CST torso] local=%u section=%s slot=%u part=%u result=%s",
             unsigned(ID()),section.c_str(),torso_slot_,unsigned(part),
             !cycle.valid()||cycle!=torso_cycle_?"unavailable":cycle==neutral?"neutral":"equipped");
     }
@@ -519,12 +525,14 @@ public:
         if(!p.alive)movement_.clear();
         const auto gait=p.alive?movement_.update(p.motion,p.x,p.z,seconds):Gait::idle;
         const auto desired=select(gait,p.alive?static_cast<unsigned>(grounding):0u,p.alive?p.motion:0u);
-        const bool transition=!pose_cycle_initialized_||desired!=previous_cycle_;
+        const bool transition=!pose_cycle_initialized_||desired!=previous_cycle_||locomotion_retry_.due(seconds);
         const bool equipped_before=!attachments_.empty()||held_.visual;
         if(transition){
             const bool was_full_body=full_body_phase_;
             const auto preferred=candidates(desired);
             const char* used=nullptr;
+            bool failed_start=false;
+            const bool recovering=locomotion_retry_.pending();
             auto play=[&](const char* name){
                 if(!name)return false;
                 const auto cycle=anim->ID_Cycle_Safe(name);
@@ -536,7 +544,11 @@ public:
                 // Adjacent states can resolve to the same asset. Preserve its
                 // phase rather than blending it back to the first frame.
                 if(!cycle_started_||cycle!=locomotion_cycle_){
-                    if(!anim->PlayCycle(cycle,cycle_started_?TRUE:FALSE)&&!all)return false;
+                    const BOOL mix=cycle_started_?TRUE:FALSE;
+                    const bool started=all?cst_animation_recovery::play_parts(MAX_PARTS,[&](unsigned part){
+                        return anim->LL_PlayCycle(static_cast<u16>(part),cycle,mix,nullptr,nullptr)!=nullptr;
+                    }):anim->PlayCycle(cycle,mix)!=nullptr;
+                    if(!started){failed_start=true;return false;}
                     locomotion_cycle_=cycle;cycle_started_=true;
                 }
                 full_body_phase_=all;used=name;
@@ -551,10 +563,12 @@ public:
             if(!played&&ground_cycle!=desired)played=try_names(candidates(ground_cycle));
             if(!played&&desired!=Cycle::idle)played=try_names(candidates(Cycle::idle));
             const unsigned bit=1u<<static_cast<unsigned>(desired);
-            if((!played||used!=preferred[0])&&!(fallback_reported_&bit)){
-                fallback_reported_|=bit;
-                Msg("[CST player animation] local=%u requested=%s selected=%s",
-                    unsigned(ID()),preferred[0],used?used:"unavailable");
+            const bool retry_needed=!played||failed_start;
+            locomotion_retry_.result(seconds,!retry_needed);
+            if(!(cycle_reported_&bit)||(recovering&&!retry_needed)){
+                cycle_reported_|=bit;
+                Msg("[CST player animation] local=%u requested=%s selected=%s full_body=%u retry=%u",
+                    unsigned(ID()),preferred[0],used?used:"unavailable",unsigned(full_body_phase_),unsigned(retry_needed));
             }
             // An unsupported cycle on an already visible model must not
             // retire and recreate the remote object every frame.
@@ -569,7 +583,7 @@ public:
         const unsigned visual_motion=gait==Gait::crouch_idle||gait==Gait::crouch_walk?4u:
             gait==Gait::sprint?3u:gait==Gait::run?2u:gait==Gait::walk?1u:0u;
         const auto old_torso=torso_cycle_;
-        update_torso(*anim,p.alive?observed.held:"-",visual_motion);
+        update_torso(*anim,p.alive?observed.held:"-",visual_motion,seconds);
         anim->UpdateTracks();
         if(auto* bones=Visual()->dcast_PKinematics()){
             cst_engine_opt::Measure measure(bone_perf_);
@@ -608,7 +622,8 @@ public:
     void net_Destroy() override {
         appearance_cache_.clear();
         movement_.clear();pose_cycle_initialized_=false;cycle_started_=false;
-        locomotion_cycle_.invalidate();full_body_phase_=false;fallback_reported_=0;
+        locomotion_cycle_.invalidate();full_body_phase_=false;cycle_reported_=0;
+        locomotion_retry_.clear();torso_retry_.clear();
         previous_cycle_=cst_player_anim::Cycle::idle;
         torso_motion_=~0u;torso_cycle_.invalidate();
         pose_perf_={};bone_perf_={};next_perf_log_={};
