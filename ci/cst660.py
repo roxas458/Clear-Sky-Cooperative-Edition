@@ -4274,3 +4274,13 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_npc_motion_test tests/npc_motion_test.cpp)\nadd_test(NAME npc_motion COMMAND cst_npc_motion_test)\n")
 copyfile("ci/NPC_MOVEMENT_0786.md","ci-runtime/NPC_MOVEMENT_0786.md")
 print("CST 0.78.6 NPC Movement Synchronization source milestone applied")
+
+# 0.78.7 NPC Animation Stabilization — source milestone only.
+# The shared rest header includes the reviewed finite occurrence tracker.
+for folder in (Path("src"),Path("engine"),root,Path("tests")):
+    copyfile("ci/cst_finite_replay.hpp",folder/"cst_finite_replay.hpp")
+copyfile("ci/npc_animation_test.cpp","tests/npc_animation_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_npc_animation_test tests/npc_animation_test.cpp)\nadd_test(NAME npc_animation COMMAND cst_npc_animation_test)\n")
+copyfile("ci/NPC_ANIMATION_0787.md","ci-runtime/NPC_ANIMATION_0787.md")
+print("CST 0.78.7 NPC Animation Stabilization source milestone applied")

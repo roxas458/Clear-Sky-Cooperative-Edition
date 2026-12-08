@@ -410,6 +410,10 @@ if "--generated" in sys.argv:
     assert "add_test(NAME player_animation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "add_test(NAME player_lifecycle " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "add_test(NAME npc_motion " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert "add_test(NAME npc_animation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    for directory in ("src","engine","upstream/src/xrGame","tests"):
+        assert (root / directory / "cst_finite_replay.hpp").read_bytes() == (root / "ci/cst_finite_replay.hpp").read_bytes()
+    assert (root / "ci-runtime/NPC_ANIMATION_0787.md").is_file()
     assert "cst_npc_motion::retain_goal(" in follow_source
     assert "cst_npc_motion::path_settled(" in movement_source
     assert "cst_npc_motion::reached(" in (root / "upstream/src/xrGame/stalker_movement_manager_base.cpp").read_text(encoding="utf-8")

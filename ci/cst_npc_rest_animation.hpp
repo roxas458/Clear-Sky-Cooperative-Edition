@@ -3,6 +3,7 @@
 #include <string>
 #include <cmath>
 #include <algorithm>
+#include "cst_finite_replay.hpp"
 namespace cst_rest_animation {
 // Classification of observed visual motion names, never a script command.
 enum class Activity { None, Music, Meal, Conversation, Gesture, Chores };
@@ -188,28 +189,6 @@ inline bool tracks_required(bool native_requested,bool cst_playing){
 inline bool mix_rest(bool first,bool specific,bool no_mix){
     return !no_mix&&!(first&&specific);
 }
-inline constexpr unsigned unknown_phase=1000;
-// Suppress replay of a completed finite clip while the same observed
-// occurrence is renewed. A new name or a clear phase wrap is a new occurrence.
-class FiniteReplay {
-    std::string name_;
-    unsigned phase_=unknown_phase;
-    bool complete_=false;
-public:
-    void clear(){name_.clear();phase_=unknown_phase;complete_=false;}
-    // Return true only for a new finite occurrence, including same-name
-    // phase wrap while the old native blend is still alive.
-    bool observe(const std::string& name,unsigned phase,bool finite){
-        if(!finite||phase>=unknown_phase){clear();return false;}
-        const bool new_occurrence=name_!=name||
-            (phase_>=750&&phase_<unknown_phase&&phase<=250);
-        if(new_occurrence)complete_=false;
-        name_=name;phase_=phase;
-        return new_occurrence;
-    }
-    void finish(){if(!name_.empty())complete_=true;}
-    bool blocked()const{return complete_;}
-};
 inline bool phase_valid(unsigned phase){return phase<=unknown_phase;}
 inline unsigned sample_phase(float current,float total,bool once){
     if(!std::isfinite(current)||!std::isfinite(total)||current<0||total<=.001f)return unknown_phase;

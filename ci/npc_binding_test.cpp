@@ -631,9 +631,12 @@ int main(){
     assert(!finite.observe("sit_0_idle_3",950,true));assert(finite.blocked());
     finite.observe("sit_0_idle_3",500,true);assert(finite.blocked());
     finite.observe("sit_0_idle_3",900,true);assert(finite.blocked());
-    assert(finite.observe("sit_0_idle_3",100,true));assert(!finite.blocked());
-    assert(!finite.observe("sit_0_idle_3",850,true));
+    assert(!finite.observe("sit_0_idle_3",100,true));assert(finite.blocked());
+    assert(!finite.observe("sit_0_idle_3",100,true));assert(finite.blocked());
     assert(finite.observe("sit_0_idle_3",150,true));assert(!finite.blocked());
+    assert(!finite.observe("sit_0_idle_3",850,true));
+    assert(!finite.observe("sit_0_idle_3",150,true));
+    assert(finite.observe("sit_0_idle_3",190,true));assert(!finite.blocked());
     finite.finish();assert(finite.observe("sit_2_idle_1",900,true));assert(!finite.blocked());
     finite.finish();finite.observe("sit_2_idle_1",1000,false);assert(!finite.blocked());
     finite.observe("sit_0_idle_3",900,true);finite.finish();finite.clear();assert(!finite.blocked());
