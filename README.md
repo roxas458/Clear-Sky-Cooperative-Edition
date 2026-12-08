@@ -5,7 +5,7 @@ Experimental cooperative modification for S.T.A.L.K.E.R.: Clear Sky, based on Op
 **Development milestone: 0.79.6 — Repository & Native Source Restructure**  
 **Runtime distribution: 0.79.0 (Build 103 last playable baseline).**
 
-Migration prepared; source snapshot not yet published.
+Native C++ source snapshot imported; Windows and gameplay validation pending.
 
 ## Source layout
 

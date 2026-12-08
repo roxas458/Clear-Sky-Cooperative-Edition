@@ -1,0 +1,11 @@
+{
+  "game_dir": "C:/Games/ClearSky-CST-Test",
+  "game_exe": "C:/Games/ClearSky-CST-Test/bin/xrEngine.exe",
+  "build_dir": "build",
+  "server_ip": "127.0.0.1",
+  "bind_ip": "127.0.0.1",
+  "port": 27040,
+  "host_name": "Host",
+  "guest_name": "Guest",
+  "game_args": []
+}

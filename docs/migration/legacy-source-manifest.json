@@ -1,0 +1,481 @@
+{
+  "version": "0.79.0",
+  "compiled": false,
+  "gameplay_validated": false,
+  "source_commit": "3783928303f504eb79ae28e75f342c9e802e7df9",
+  "openxray_commit": "e973013044fd9afcfa4eb214a811988d14b71a0d",
+  "overlays": [
+    {
+      "path": "ci/cst103.py",
+      "sha256": "accb9753aee31bacfde18b8bdc9284442ee0faad014936675756e8b00b8f239f"
+    },
+    {
+      "path": "ci/cst104.py",
+      "sha256": "a49a409b5c1e201af9ef94becddd9a5c0606e81907c1f1a7efd143f972967322"
+    },
+    {
+      "path": "ci/cst110.py",
+      "sha256": "429078372a8c26aa93b60cd244426febf5b6ed8a975b0b86eef2bbdf44480878"
+    },
+    {
+      "path": "ci/cst120.py",
+      "sha256": "44eff232890faa058c79c433bbb8dde5f077e2a342248b2bf4c863a83aa83e3e"
+    },
+    {
+      "path": "ci/cst130.py",
+      "sha256": "a7d507c8f04e57478692da48ea53c16de733eb9c9210192cf06383811ea28ee4"
+    },
+    {
+      "path": "ci/cst140.py",
+      "sha256": "1febb6f9e10c9a1115772da7d53dac1e5247441ce1ba567b05adf0980777c375"
+    },
+    {
+      "path": "ci/cst150.py",
+      "sha256": "f42c12a0703bb351aded8af1f891ab9ce1a8260e798a9f101bc423fbe82abe8a"
+    },
+    {
+      "path": "ci/cst151.py",
+      "sha256": "a3501c3c375dd3997fdb0f0e5c13b1c544a080a26c69d3d03d2cbba166dafd1a"
+    },
+    {
+      "path": "ci/cst155.py",
+      "sha256": "4801d46b7320daf6a91d5a618d996d549458aeab1b88639d8210d9f480c39693"
+    },
+    {
+      "path": "ci/cst160.py",
+      "sha256": "a06e26b9601e29ba181549784890f16c03abf90f6438e213933643d664f2b827"
+    },
+    {
+      "path": "ci/cst161.py",
+      "sha256": "05250cbd95cf6161320746963a49b8490335fefd6a5759ebed47308006fd08fa"
+    },
+    {
+      "path": "ci/cst162.py",
+      "sha256": "f2a8ca99c428440fda1b359227a5684c96411a2af178cba5df2403e97b6c0dc7"
+    },
+    {
+      "path": "ci/cst163.py",
+      "sha256": "88cd1b48963cfa7ee0d8b10da09450a11e4e08177929e3f6f34cfa5e3b744e26"
+    },
+    {
+      "path": "ci/cst164.py",
+      "sha256": "16dd47348435fd24a0182cdb49a71b0d5854a8fe55e927e7ba01d8d9788433b8"
+    },
+    {
+      "path": "ci/cst165.py",
+      "sha256": "ec97f7fa26dde2f9af10df280fce169db83604a32ec52b5635dee68a3bba5577"
+    },
+    {
+      "path": "ci/cst166.py",
+      "sha256": "5d91c8e89fd8610f887cbfc5c4106a0ceb22f50c4906582b682ea36516b89cf2"
+    },
+    {
+      "path": "ci/cst167.py",
+      "sha256": "281dbcc7307368a1b461cde2e5551e8ef932b37d2d2fb065d8af4d8eec6eddaa"
+    },
+    {
+      "path": "ci/cst168.py",
+      "sha256": "0e618c667a626d1098124d0917d889104688e92f0b40694d2ffc428e524a1220"
+    },
+    {
+      "path": "ci/cst170.py",
+      "sha256": "735f8c182e6c0542f6b792adfbd3a5b98bce50ed902ab72ac3ff66795d1a482b"
+    },
+    {
+      "path": "ci/cst180.py",
+      "sha256": "1d2b370e3a0d74f43baed9a3d5dce58bd3ee4cf5be65b48524436fe20f81c829"
+    },
+    {
+      "path": "ci/cst190.py",
+      "sha256": "2c8d1d18aafab6e932f50335ae4b7ec4548ce1ba3c82ec3b421adda02f58e729"
+    },
+    {
+      "path": "ci/cst200.py",
+      "sha256": "b7b5aae9e3c593ed4f235bb0e121860e1c52e58f383dd966d31672937ff4f874"
+    },
+    {
+      "path": "ci/cst210.py",
+      "sha256": "afd4576052a84ee24b45c97f5749278550ff3c45c20de21439ac33d75c5351ef"
+    },
+    {
+      "path": "ci/cst220.py",
+      "sha256": "f5a247e3f0f374a8bac40680fd5e8d4e78d1c899246167e1c8c266065ccdb722"
+    },
+    {
+      "path": "ci/cst230.py",
+      "sha256": "3735a75d2f55d83e9efb6c7b58564a508dccafbfea4aabc58026fcd7715ebc06"
+    },
+    {
+      "path": "ci/cst240.py",
+      "sha256": "bfb90759643ac43bf52d5742411ef8b8561ef0d6b8471bfda6970e135364778f"
+    },
+    {
+      "path": "ci/cst250.py",
+      "sha256": "72905e3c69981f6ce481d000b6dfa0c643e3df93c00451740619f60dc086d2fd"
+    },
+    {
+      "path": "ci/cst260.py",
+      "sha256": "f6f7514e16d13a54bc281e0b5f075485e8b9c6b7fe829575780daf5f1d505200"
+    },
+    {
+      "path": "ci/cst270.py",
+      "sha256": "bc83cce3f32884af27e42b9846bb5f68a1116576b839bdccb67527eba6aec7ce"
+    },
+    {
+      "path": "ci/cst280.py",
+      "sha256": "e1f4cb7c63765590832e4da56e1ab725dbe8028c105f915112dad476dfa944f2"
+    },
+    {
+      "path": "ci/cst290.py",
+      "sha256": "92ed925369ca9a0d52bb4f33cafb2eb92bfb076f1ee89142560f580efc8be0a1"
+    },
+    {
+      "path": "ci/cst300.py",
+      "sha256": "384ed2afa952bfa6f291f328ed963fb32e6f216f12cccd0a1be081918e7c689c"
+    },
+    {
+      "path": "ci/cst310.py",
+      "sha256": "bc16d166e9a1432a377e7eb0610d1938dd497b295c12a199f5091b20bb1161d9"
+    },
+    {
+      "path": "ci/cst320.py",
+      "sha256": "84550f96444fddd24306a169f0657166945236e3dac028fb19a1cfa36e059ca0"
+    },
+    {
+      "path": "ci/cst330.py",
+      "sha256": "6fc738e033b429a9f78be369486b9a8864563d8af11b0319e40eac62121940cb"
+    },
+    {
+      "path": "ci/cst340.py",
+      "sha256": "1b666353bc57521e334f60e7568d0971df418dba5ef827c25ed860e3c0cfdeaf"
+    },
+    {
+      "path": "ci/cst350.py",
+      "sha256": "ce5701df15beb05aff36adec5ddcbf7d8fd22ffd4f5bbd7e214eb6c3e93c4186"
+    },
+    {
+      "path": "ci/cst360.py",
+      "sha256": "d66c173da55b35bf22351511e25158f9301692b5bbc68da2262dbd29481be3dc"
+    },
+    {
+      "path": "ci/cst370.py",
+      "sha256": "3d1187575a4760daa3168a76ebf5ac667eca8f2ed587052ae1e5ef4a1cfea4be"
+    },
+    {
+      "path": "ci/cst380.py",
+      "sha256": "f3f794027ac0e31b643e9af78f79282574f7c8d9c932f19307dea31526eac6fd"
+    },
+    {
+      "path": "ci/cst390.py",
+      "sha256": "cf226f93fe64731c8eaa0f8b9ae3d6934c12fca1d5fa15ee5880d790358af195"
+    },
+    {
+      "path": "ci/cst400.py",
+      "sha256": "1c3d39d76d19113353d03d61a09c1c525757af07fe1005c0c2d5480e7f30b7dd"
+    },
+    {
+      "path": "ci/cst410.py",
+      "sha256": "8cd0eca4e7ac3aebfc4e461e747d938a41adfaf596e13f9d6e7c4f8cb3272044"
+    },
+    {
+      "path": "ci/cst420.py",
+      "sha256": "a7d36f5363e39b51106330b21b0f452ec9da7e9c46e7dacfd6482b700031265f"
+    },
+    {
+      "path": "ci/cst421.py",
+      "sha256": "7ff3656bc9f936c153fc163fe94fa6a7cd193d42af7327ec859428fe1b1b3b88"
+    },
+    {
+      "path": "ci/cst430.py",
+      "sha256": "11ed3916e83ea861a23aed0a74825162f381942f0ac6511488179deb74bcb4d7"
+    },
+    {
+      "path": "ci/cst440.py",
+      "sha256": "a74c33af2a6c38ff24771038e0a9041b3c0aec9606c1117be037acae43fb5a10"
+    },
+    {
+      "path": "ci/cst450.py",
+      "sha256": "b10e9da4235114f4031efe26f8231d5fecef86a4012724c77302f183fa72f09a"
+    },
+    {
+      "path": "ci/cst460.py",
+      "sha256": "7b9a6d1b7ee1749c91d528455359dcae2996e01d78f02d59d58ccc64b5d6fc62"
+    },
+    {
+      "path": "ci/cst470.py",
+      "sha256": "c6b1e59686c73c7f52ec5f8f4cc61a26c482c1725bb584adc1fd0d7b19236f62"
+    },
+    {
+      "path": "ci/cst480.py",
+      "sha256": "9625fa8662f3fe298479db7f4c6d5029e979ffdba34e6c0b4ef777fd607f4ad9"
+    },
+    {
+      "path": "ci/cst490.py",
+      "sha256": "395a06733ff8d92e8882adc31935e0d7ec10bef0acdf17fc57636d5353b8a022"
+    },
+    {
+      "path": "ci/cst500.py",
+      "sha256": "f2cb441a86c0f4f337476033c57bb83221c53a3959b4686083a6cc1b511349d5"
+    },
+    {
+      "path": "ci/cst501.py",
+      "sha256": "228590e7de03ef31e74b4d5a1cda722c4a8e766121a8f017564ac03794ef9ef6"
+    },
+    {
+      "path": "ci/cst502.py",
+      "sha256": "84fca253dec596552d3417ed2a7003553d70395bad4c726b77ef4186dd699f21"
+    },
+    {
+      "path": "ci/cst503.py",
+      "sha256": "ece5863b98bd5723f163b8d307679661617334d0a4faa13fa2084200c671ae4c"
+    },
+    {
+      "path": "ci/cst600.py",
+      "sha256": "5b1fe12554e063aae559221f0f4b09473c0bedefdb684da183b1369099fdd0af"
+    },
+    {
+      "path": "ci/cst601.py",
+      "sha256": "ac0ce52499068cbd117e142d590230e7b54ac423d6fc575c621b215a02edadcb"
+    },
+    {
+      "path": "ci/cst610.py",
+      "sha256": "51e58f7a2325df30b839fa5481f06da64f8385409af96758bec033b5d5d8914a"
+    },
+    {
+      "path": "ci/cst620.py",
+      "sha256": "59e649463c1e3cc2f8f4f4e8ecb3313a1a7649fb8b9f7fc0ce294dd7518c4881"
+    },
+    {
+      "path": "ci/cst630.py",
+      "sha256": "5725689b31aad010507beb0e356d69543a5c0494bc41d0074439729b0dd4d93f"
+    },
+    {
+      "path": "ci/cst640.py",
+      "sha256": "7936603810603fe64f3749cea3c98532b07addbf83a438e29b3b3f1538d820ba"
+    },
+    {
+      "path": "ci/cst641.py",
+      "sha256": "2f5b85ff32b8a039dbd15b31e234a42fc611c4be1e7122f4c555f6e6f677b335"
+    },
+    {
+      "path": "ci/cst642.py",
+      "sha256": "f990aa9a3a26be86f4770163c3afc0b5b9c8ed34722ea23a7297a2399b2a27cc"
+    },
+    {
+      "path": "ci/cst643.py",
+      "sha256": "12a9bf2e92e89b2b9321508a9f59f92928b9b63217c1909bc453c18d081357ce"
+    },
+    {
+      "path": "ci/cst644.py",
+      "sha256": "beb1386cf99748b25c38a9faa9478c11ca4367ed4aa713db4ba22aceaa93108e"
+    },
+    {
+      "path": "ci/cst645.py",
+      "sha256": "d11f44c4b6abedca489d825491060751dd7f301b164b9936fa18a0d311f5c845"
+    },
+    {
+      "path": "ci/cst646.py",
+      "sha256": "847a89ef4fdbc164d495b9f7a973418406edbec5f9d31bac9d95b55cec6ed339"
+    },
+    {
+      "path": "ci/cst647.py",
+      "sha256": "fb46b7e35c5f822ab0ed791900b37ab8fd3b9d6e39e4967cbc5d18d80e3f9af6"
+    },
+    {
+      "path": "ci/cst648.py",
+      "sha256": "959f09a200bcf7a9dac01d18eebdd866dc08b6faac72955ffdde71166080ba21"
+    },
+    {
+      "path": "ci/cst650.py",
+      "sha256": "a1c7ab085f381f20fc50a56f211918aef81e4556e6201026b6244f7065450ede"
+    },
+    {
+      "path": "ci/cst651.py",
+      "sha256": "867b03d5993e789fe9e28cc465948b1e83228f5b022006379957a2015234b96f"
+    },
+    {
+      "path": "ci/cst652.py",
+      "sha256": "ef8ad263fc0406afe11a35744c9050f30d32f96475adea5b5aefcab79ff15937"
+    },
+    {
+      "path": "ci/cst653.py",
+      "sha256": "651b6b5094e4ad5fd707545623db6d1376d517cb9c50ffb5b40d68e56b9e2a4f"
+    },
+    {
+      "path": "ci/cst654.py",
+      "sha256": "e347003a6d4709159bf304867469959e02d878af5ab2802e7b395e694b850095"
+    },
+    {
+      "path": "ci/cst655.py",
+      "sha256": "d999bedac0d9fb04a8554e4f38e435fb7e30086a99760ae43d63745544bec65f"
+    },
+    {
+      "path": "ci/cst660.py",
+      "sha256": "62decde657ea783cc1f74e2950b25d41ded33564729b9749526cb1fea49f3691"
+    }
+  ],
+  "generated_files": {
+    "src/server.cpp": "86015c6bd45cbf9cfee197555a1820e4a027a310ac1cbcab075dbb3817c30925",
+    "src/bridge.cpp": "3d4a9e325fa34507fe0b9ae1ad7db0a062c45daf74cdb448cd995b4bda5481de",
+    "src/bridge.h": "fc80a598ed139c5daba849609ec93074d6fd34018b296ec6a8b11a46551b6861",
+    "src/remote_players.hpp": "a6b9ffe89b4a4584b57627267d9dc5b31d7e551a5c7df49d15e36dab2b1f9c3e",
+    "src/cst_coop_menu.cpp": "1794bd7ae84875529a7fd14860fbea49c7f206e93f5eb7a6cdd2409b0cdb16f2",
+    "src/cst_server_browser.hpp": "57f982f034c361b57cf331c67f4f7d74dde6cc79179854c7b0fe7b21d3e8a115",
+    "src/cst_admin.hpp": "aed5c5b2769ac487865b34a57bff68d9d681c4466104cfccc22332042a739d87",
+    "src/cst_actor_registry.hpp": "e6020e312cf957e0e1fd0797a4c6987b89650c0878ae4b223792e42c39a17c16",
+    "src/cst_unified_alife.hpp": "99f528be03d828583cfe1dad1c898171694251cfe782e8620de54f395ab54fc9",
+    "tests/shared_alife_test.cpp": "9065e271f1aa243815b546aef87ac81f33ee37a023b2b0a5e615ac38fc255e69",
+    "tests/shared_squads_test.cpp": "524b4bd367e5551eb7dad1997103f48d6b3d194839aa4108481ce4f3fe24a4e0",
+    "src/cst_environment_sync.hpp": "4cc0bd05d4cdb8494a408fd59226103838dfc9bea3d1de676d25d0b46c8fe7c7",
+    "upstream/src/xrGame/cst_environment_sync.hpp": "4cc0bd05d4cdb8494a408fd59226103838dfc9bea3d1de676d25d0b46c8fe7c7",
+    "tests/environment_sync_test.cpp": "f1d92d260a4f648241d122864dd0459a4587a4551d00af12eac928c686323a2e",
+    "src/cst_object_reservation.hpp": "bff9e35a79ecba964980a820bf271e09cadc55fbcdf760e311f99262329f4221",
+    "tests/object_reservation_test.cpp": "20e4607d776da3926aa5b2c49b01aa01d7344aa7bdb96dbdb866e9e73a4cc8fc",
+    "src/cst_world_archive.hpp": "fcba150d277c28433694cd02fcb0136d69de15c410b701a2fd5bcf4e97c10ca4",
+    "tests/world_archive_test.cpp": "833699e0cdebb70fe7142171b8108bfba06763021d81035b91f7e2f52aef4423",
+    "ci/world_archive_wire_test.py": "5faa89185832e0125c7d9490fb7848a145f95f7e8409e43fbb92c2a7a80e4715",
+    "ci/object_reservation_wire_test.py": "e91d01e1b87ee6a3ad0709478c2434b6e96625f06a99d9a42018d537d4c95da5",
+    "ci/shared_squads_wire_test.py": "8fd6c7d47dd2fd88c43c5ae30840abfb4dbf4b095fb0e810d6626eaed45215e6",
+    "ci/shared_alife_wire_test.py": "57dbe92b97bb9665292c93711dae0a0336a0a8d7770cf720cf6b602d8a755eb1",
+    "tests/npc_lifecycle_test.cpp": "799d2d570050b347ef8dd188bde9675ec69890e142ed446263f3ddfb68c63648",
+    "src/cst_world_authority.hpp": "c119b489c19411bcf4a9fe476bb144d8b54b3e21039c5909a6634f67af394909",
+    "src/cst_campaign_progress.hpp": "1092977f868cc1d108bcb9608b8918357dbfa710f98434967be9ec5dbc3eccac",
+    "src/cst_campaign_revision.hpp": "bb6df40e56c94dd0efb7630595258ff3bfd2f6dc72cc1e9c189ae5c5b6f1c408",
+    "src/cst_character_profiles.hpp": "357f94ea3eda15df29a7ea02db93eede70e0f7c54ef752d5b56046104e14e02d",
+    "src/cst_replication_lab.hpp": "56d8c7f502cc7466932fc440e6ad8b5c3d39e5c68fddf5f73763182f2fed97f5",
+    "ci/beta_audit.py": "a9b7f79caa4b56f90c4ae5eca6f8d8175e2828f0fdd26b7709c5c439ab44b9f1",
+    "src/cst_beta_menu.inc": "38e6c8372bc7ffb8decbb7e47dac29a79fef37d484236b775d2e09b5f187bcb6",
+    "src/cst_native_model.hpp": "502ac8ddb95f63f51abacbe7f7d617570891329ad56bfc26bc5058f84643e7c2",
+    "src/cst_native_probe.inc": "e7e19e87640004e6a2eed28bda605c95a13c55f69e1d50f81970af1186d4200d",
+    "src/cst_pre_session.hpp": "ecb1ec9056349ed7f30c72ae9a0adddba76330fc6be5aaa200a61aef6937119b",
+    "src/cst_pre_helper.inc": "7d16bdc1b394ab0fc89af31e4630765c6e6ef4a49b482ef5ca214a52fcd072d7",
+    "upstream/src/xrGame/ui/cst_pre_menu.inc": "af63623b60eda62f674d7e6c1744e3c4cbaf941d4829aca6328cbbeca0e0c241",
+    "tests/pre_session_test.cpp": "35c162d117fafaac0097168a36865fe73c330ba389dbfb1b3543bfc432b7bfcb",
+    "engine/cst_npc_binding.hpp": "db2b21ebff052c90ae683c011df05afffe123fd80871ffa84447c5adf88dc579",
+    "upstream/src/xrGame/cst_npc_binding.hpp": "db2b21ebff052c90ae683c011df05afffe123fd80871ffa84447c5adf88dc579",
+    "tests/npc_binding_test.cpp": "f5b2c9eaa2cbd9e3dcd9584489b618c4e23bcbf9c99c059908f8452f81a30dae",
+    "engine/cst_entity_replication.hpp": "9cd2abb9e08ce358c7e88180d68db36fef8495f918649326f45f96ab44a80be7",
+    "upstream/src/xrGame/cst_entity_replication.hpp": "9cd2abb9e08ce358c7e88180d68db36fef8495f918649326f45f96ab44a80be7",
+    "upstream/src/xrGame/cst_entity_engine.inc": "7c9bff77e1040373b2e4937ae432e9465450d55e473456a6087def1df1c9e61b",
+    "tests/entity_replication_test.cpp": "fcb88257158916342ea1a6dc551ca7d343bd4043bb35c4b7bf1133ffbdf9ed1d",
+    "engine/cst_ai_authority.hpp": "2b45023c66564084933b6e85f6fca06e699f2044ecb697ef736cf9c3c82afe80",
+    "upstream/src/xrGame/cst_ai_authority.hpp": "2b45023c66564084933b6e85f6fca06e699f2044ecb697ef736cf9c3c82afe80",
+    "tests/ai_authority_test.cpp": "9602a55292cd7e0b6412778740f005c5c60b6f80ac7c75874cdeb89633897aaa",
+    "src/cst_combat_journal.hpp": "bb892ac753f5af921835e059d44300222cd80a97a6f93007c7ff03ebbcc104e9",
+    "src/cst_combat_view.hpp": "6ec095db8e49606a81a8f01786856b57eef97c3173073aa8c0c1aa17a235338d",
+    "upstream/src/xrGame/cst_combat_view.hpp": "6ec095db8e49606a81a8f01786856b57eef97c3173073aa8c0c1aa17a235338d",
+    "tests/combat_journal_test.cpp": "a032ee5a1b196d3c7075cea886ab6725f940e0f3c0ada8202b0fe52313d45687",
+    "ci/combat_journal_wire_test.py": "b274cb6749f5ceec563d81e080ce0585095c2534d67ba5e36b85d5c57699b903",
+    "ci/actor_lifecycle_wire_test.py": "2cac4e33e8f826ed8ed03dab7d5f93b0a1fb55711062e134575c8678bb1d960e",
+    "src/cst_lobby.hpp": "99ab0ed62949f643a5f5392e75e32ea9ebc33538ea1ea86c737f0ad705881a2c",
+    "upstream/src/xrGame/cst_lobby.hpp": "99ab0ed62949f643a5f5392e75e32ea9ebc33538ea1ea86c737f0ad705881a2c",
+    "tests/lobby_test.cpp": "58dc984a4bb1cab41be89c762ed536b55d75fd7d600334a6d8c769602b168f59",
+    "ci/cst_lobby_api.inc": "32bcb918a213b749c95c61311461756d41288cd43d2c0d6bf180bb19786740bd",
+    "tests/cst_native_model_test.cpp": "2d4532ca26a041a9648c47eabccfc50e0e6011cea398c1104069635b67dbf5e2",
+    "upstream/src/xrGame/ui/cst_native_page.inc": "cb84c5147992fc4e21279d8436b23ee63696b4be4ce6a4a5b90c5ef803ac05a7",
+    "upstream/src/xrGame/ui/cst_native_storage.inc": "3f7af47a2eb1d16f065bb71c18f1029782ceaac011e7c2253e5e036a9f05c85c",
+    "ci/verify_beta_zip.py": "39072a6126695b8ae4fa9b11760da4a45f750c354deefcc118560d27b8395eb1",
+    "tests/replication_lab_test.cpp": "20d6d5e72177a0d2b3a4069e73ee4653646825c28f64c780cc1005ab871dd22b",
+    "tests/character_profiles_test.cpp": "b91af9ce0347aafaeb499084607a74e9cf1e8e9e347ee03183f38b2f7cb46758",
+    "tests/campaign_revision_test.cpp": "277e5123740a1a5f4877874bcdfb2315cbcc4dbe2178fd815fb2e6ca1b258922",
+    "src/cst_shared_saves.hpp": "7a91b5a5be1b5b1c392d823e4f7408e3b54a0d3fa30dc90316e71b3bfc47162e",
+    "upstream/src/xrGame/cst_engine_hook.hpp": "547e1bce49bc6b0828fceab607a54a39b1c9059afb329c2306d62d2f462813dd",
+    "upstream/src/xrGame/Actor_Network.cpp": "1d473d2d2882d45bfdab5d0eb4ccc78e87f510a074beadc2240a1e6997a8ab25",
+    "upstream/src/xrGame/ui/UIMMShniaga.cpp": "1185f2f5a8287d30de153a1a68811bec82b0dfa2cbb8fe66e148888e987f79f1",
+    "CMakeLists.txt": "fd5e76b23088db5beaf9a5e0f32c4b57edc6240720adb34f556c09eae8c57d00",
+    "src/cst_campaign_recovery.hpp": "6444cd4daf5d3b1c67c54c5a09345d4f579cad04f00f084e8230d5b9aa807a98",
+    "src/cst_character_archive.hpp": "9f3bed493b956ef03aca0ba821c04f161f3bbb3f21eafac6c7a7e3e6c5fdd737",
+    "src/cst_native_inventory.hpp": "f2f7f6b33d10aa75b1207673d51f57540509205a0539df7ee0b93c7d14862268",
+    "src/cst_player_equipment.hpp": "4df79a2a39eecd806b85a4cadc0dee01d69b036820cd199f8bc82b22c15483a4",
+    "src/cst_quest_execution.hpp": "95297eb709d47ec28a8ab6881dc944524d0103bcc0484ee530868502acf9414e",
+    "src/cst_quest_progress.hpp": "cdaf4d32dfcb1e96131c4854a16f2afa07baffccb35155e63f886be80d94493f",
+    "src/cst_netopt.hpp": "6e5049fa24e6b9adb96892f5f4a57024cf306de5f067a2281b4185b83189ea05",
+    "src/cst_persistent_world.hpp": "20c73726c625ffc5258b3bda3c3e1bdb2f40e8c3957e1e659404501f83beadce",
+    "src/cst_story.hpp": "ebfa76a634c54c7f74788545deba2ae40f74310fa5c5009931026338e4ec9b85",
+    "src/cst_zone_census.hpp": "9013ae91371b5abaf08010ba99a4a9955210e3b2fe314c058fa9659da3202144",
+    "engine/cst_native_player_lifetime.hpp": "607cc2730b47bf7e75cf55f7c906da60e6c932dfbbb56d5136214795f4b3e591",
+    "engine/cst_population.hpp": "c545472f9ae3825f2eee7709814c7076d193e459e5f85bf421a222dba13a116e",
+    "upstream/src/xrGame/cst_native_player_lifetime.hpp": "607cc2730b47bf7e75cf55f7c906da60e6c932dfbbb56d5136214795f4b3e591",
+    "upstream/src/xrGame/cst_native_remote_object.inc": "3e450ee32e24bc0b300e6b902a65c176390857e2d30c86751ae33d7dc2d6a9bd",
+    "upstream/src/xrGame/cst_native_inventory.hpp": "f2f7f6b33d10aa75b1207673d51f57540509205a0539df7ee0b93c7d14862268",
+    "upstream/src/xrGame/cst_player_equipment.hpp": "4df79a2a39eecd806b85a4cadc0dee01d69b036820cd199f8bc82b22c15483a4",
+    "upstream/src/xrGame/cst_population.hpp": "c545472f9ae3825f2eee7709814c7076d193e459e5f85bf421a222dba13a116e",
+    "upstream/src/xrGame/cst_quest_execution.hpp": "95297eb709d47ec28a8ab6881dc944524d0103bcc0484ee530868502acf9414e",
+    "upstream/src/xrGame/cst_quest_progress.hpp": "cdaf4d32dfcb1e96131c4854a16f2afa07baffccb35155e63f886be80d94493f",
+    "tests/native_player_lifetime_test.cpp": "619de9af85b1aeb5b0569ed4e6fd89f94d9985e3f5390b3ddad8f51b75bf7706",
+    "tests/player_equipment_test.cpp": "325f421cf864c07ae97e728360409de5a75980cdb42a409bb041a5f496d12ec7",
+    "tests/door_confirmations_test.cpp": "de4560be03105f489d78ee5b79f8b23dedf96eddc0c7ee5a9164d6f7fae054b4",
+    "tests/cst_quest_journal_test.cpp": "304b96528b80018f0e2a01b54480bb11422530f9f26428a414f0b6512cf0352f",
+    "tests/actor_registry_test.cpp": "f7df26c76f37bada0d14baa5d9ac8e14705f889d39fe55aadbe1776b4019d172",
+    "tests/netopt_test.cpp": "362a0271121bf768d7b4a1bcf955b59b1333b57f857cfc39a3efde3bd4112234",
+    "upstream/src/xrGame/cst_npc_follow.inc": "43481308d493815f7ab5e27958c02abbd8dc68e00715c45b1e8971c9a08aef67",
+    "upstream/src/xrGame/cst_stalker_rest_animation.inc": "03cfd6a788a6021991981b476aab2381b7d9054c8ba786ae600d570188f216ed",
+    "upstream/src/xrGame/cst_npc_rest_animation.hpp": "4ce8d8cd35b858b71511466ee17695683dd54a5b8adf2c078e7073a654f95f0c",
+    "tests/native_route_test.cpp": "5b8522bbca0d41d1cd796d00b75e1f30fae3c22f87e210d8f7ead9e644c4cc36",
+    "ci-runtime/NPC_WORLD_STABILIZATION_0770.md": "bbaab360511293764ac2c3dfd7b4173d7926973b20eb90f9d674cd03362e87ea",
+    "src/cst_remote_frame_budget.hpp": "1daf94b3c9801e6666f21018b58275464d0943815d71063a711aeb8885dbe43d",
+    "upstream/src/xrGame/cst_remote_frame_budget.hpp": "1daf94b3c9801e6666f21018b58275464d0943815d71063a711aeb8885dbe43d",
+    "tests/remote_frame_budget_test.cpp": "9034d43a7776dac9c0a3a255ead35f9d1baa1cf5b1c617abf7cd6487e9b99acc",
+    "ci-runtime/ENGINE_PERFORMANCE_0782.md": "ac5af638774be7935e77b1aab4ac94c06582fcea1e4482b7c3f2811394edf003",
+    "tests/network_interpolation_test.cpp": "3884fdd2f29b44ed9f0e68693af8ee9a955a08c11fbdcf2a3a3870483ebe0ad5",
+    "ci-runtime/NETWORK_INTERPOLATION_0783.md": "5a1c6ee52b26bd99e39b82cce95a988b8d5f1c8f50c9d6ab0d3b20386fb540a5",
+    "src/cst_player_animation.hpp": "c0ecbe0be63b10ae89f4dce3366c47cdd1a4c410f219f55bd0140f163268f94d",
+    "upstream/src/xrGame/cst_player_animation.hpp": "c0ecbe0be63b10ae89f4dce3366c47cdd1a4c410f219f55bd0140f163268f94d",
+    "tests/player_animation_test.cpp": "e415eb43bc8b1636f6ceb6d33a949353b453a2cdb1e3bd6a847a919dbdde51e0",
+    "ci-runtime/PLAYER_ANIMATION_0784.md": "3cb74bd2300cb7b2b910a97b725bfeb610f4de4baa54813258a1d235cf52e099",
+    "src/cst_player_lifecycle.hpp": "bf145496f1939c87ba874bdb0c794920f781b00c7a8d6781ce8ccd2406a532bb",
+    "tests/player_lifecycle_test.cpp": "fbda1b9b8478ea599821ce9ba68f2dde8da25ad480afcd6082b53dd7db624b7b",
+    "ci-runtime/PLAYER_LIFECYCLE_0785.md": "db984383ceed2527d8a993a0d14053336cf145dcf195301d12dc8cb06dd926bd",
+    "tests/cst_player_lifecycle.hpp": "bf145496f1939c87ba874bdb0c794920f781b00c7a8d6781ce8ccd2406a532bb",
+    "tests/multiplayer_stability_test.cpp": "67d4df56c291f7bfe4d9417b65631e6938e2cc327579fefaa4cb9f769829f2e7",
+    "ci-runtime/MULTIPLAYER_STABILITY_0789.md": "930c2ec8422e9f6c4b233fa9f2993c33aff90919a5e4c5a8b6a13fff1fb643cc",
+    "upstream/src/xrGame/cst_npc_motion.hpp": "0a9eb5ac6836d109153dd8c82693ff81ed4be6b88ede6c93266f48a246b36497",
+    "tests/cst_npc_motion.hpp": "0a9eb5ac6836d109153dd8c82693ff81ed4be6b88ede6c93266f48a246b36497",
+    "tests/npc_motion_test.cpp": "e93b1c2a9ef3c432a27ec31b9daebeac1a90eb55ac8a744750d4fe4dbb08b5fe",
+    "ci-runtime/NPC_MOVEMENT_0786.md": "8ed26e30bd4faaf57cb34cb301b35ca18754f22c56116f9cf72a9680c05ac748",
+    "src/cst_finite_replay.hpp": "d38287d16d189d7f1955b8731821b1a12ad6febdcc32a7cfd7e3be797491befd",
+    "engine/cst_finite_replay.hpp": "d38287d16d189d7f1955b8731821b1a12ad6febdcc32a7cfd7e3be797491befd",
+    "upstream/src/xrGame/cst_finite_replay.hpp": "d38287d16d189d7f1955b8731821b1a12ad6febdcc32a7cfd7e3be797491befd",
+    "tests/cst_finite_replay.hpp": "d38287d16d189d7f1955b8731821b1a12ad6febdcc32a7cfd7e3be797491befd",
+    "tests/npc_animation_test.cpp": "38023abe9a34bcb2ebdb9a4ed2be49089d8e6ac6f16f522aa1a02222ae391c23",
+    "ci-runtime/NPC_ANIMATION_0787.md": "e5c43e1ad5f62e64e2dd02fae4728312b7e91e853ae2fe3f84da0f01fb21ddf0",
+    "upstream/src/xrGame/cst_census_order.hpp": "71b7d944d98b14911feea5f0a9d511331827aad54e6c6468a8a3d585010c6aab",
+    "tests/cst_census_order.hpp": "71b7d944d98b14911feea5f0a9d511331827aad54e6c6468a8a3d585010c6aab",
+    "tests/census_order_test.cpp": "3b516d9963cf60bc5adcadc89e02544bffe8c1cabd662b15e26603f8d4f37342",
+    "ci-runtime/ALIFE_PERFORMANCE_0788.md": "8ac1b92327cc3d91bd2c230476f5c7d4b60e346a46499106402792f7ce0284e9",
+    "ci-runtime/PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md": "670b2f47c01dc5ffdab476df911f07f1cdcc85cad9d3a6e007669c02e9f18019",
+    "ci-runtime/CST_0.79.0_README.txt": "09f0683eecd2d24e2a666e5b903d11e2291808e0f6c40923d736cbbeb9db9a99",
+    "ci-runtime/CST_README.txt": "94b3ac756da671f61a6f5408604c9d2f1194f85f66523a7938249d43b9341569",
+    "tests/cst_hud_world.hpp": "20b3fa06acce34e8b96bbcc8a54a680e7e6e212609468d09dd3b90e9aeccb9a3",
+    "tests/native_actor_reload_test.cpp": "d50092e367dd37bc14e74c6377f2290a002ba09858fb53106ffdb32a91672ce5",
+    "ci-runtime/NATIVE_ACTOR_RELOAD_0791.md": "ee436654a2261e907ab7dc816fe848e8c6d9c3c350c25bd818e26984a64b0804",
+    "upstream/src/xrGame/cst_animation_recovery.hpp": "7aa28a9514dfd4b8b42b03aa55817a1e99b3e480b6f89a734371da0f0a985b3a",
+    "tests/cst_animation_recovery.hpp": "7aa28a9514dfd4b8b42b03aa55817a1e99b3e480b6f89a734371da0f0a985b3a",
+    "tests/guest_animation_recovery_test.cpp": "04f7eca2989a380c2128735999c7b818660237e7cca0074bce2956caca57c838",
+    "ci-runtime/GUEST_ANIMATION_RECOVERY_0792.md": "2a621a6aec561b99403292eb397acda41c18ddf97a960c91bf2e51cd79059e07",
+    "ci-runtime/NPC_ANIMATION_SYNC_0793.md": "956bb99710cdc2fe37ede70d3a22317372a39fba54d06335af0437597d4093a9",
+    "src/cst_npc_bulk.hpp": "4a301e9fc389d5761e5000d00714cc179571cfc1f44ed1aea47db7005b8146c4",
+    "tests/cst_npc_bulk.hpp": "4a301e9fc389d5761e5000d00714cc179571cfc1f44ed1aea47db7005b8146c4",
+    "tests/npc_bulk_test.cpp": "ee2c752eba8e7215a7603c1ab41923e328a5ed8fdc4ecffc351400ad4a036c09",
+    "ci-runtime/NPC_NETWORK_UPDATE_0794.md": "58f2dd63b2dfe208cf99b9ecec168d6ebf483c722ab0d7f57c66c6ac9cfeedcd",
+    "tests/cst_ai_authority.hpp": "2b45023c66564084933b6e85f6fca06e699f2044ecb697ef736cf9c3c82afe80",
+    "tests/npc_position_test.cpp": "9ae9c9a6200689b07ac1d8cd68f5dda5145be55ed985245bb410b5b26ff3754e",
+    "ci-runtime/NPC_POSITION_RECONCILIATION_0795.md": "124328d86e76d273f6254df68957b04f5689b0ce4303ca1d2447513e6d8b22b6",
+    "src/cst_native_transfer.hpp": "3cd9289a3ddf6bfd105dfed40a7e229da18d9c8f998a154aa5f32502b4cab39b",
+    "upstream/src/xrGame/cst_peer_contacts.hpp": "f5d53f7b440c1dab5773dd910081b3ba3d9430da1764a9b9123bd3db4f4b96a0",
+    "src/cst_give_delivery.hpp": "84fb70b621356ceabe3d973fdc147b8377f2022a00d2a5eff57f0c85641352bb",
+    "src/cst_give_save.hpp": "f3b0dfe310fc847b2469eadd95b7deec1798ee1bb24efe3cfb49c774fadf2ecc",
+    "upstream/src/xrGame/cst_give_item.hpp": "22613b83ea9069b980202dee083e8114f77daf8362425b729c6b5a41adc9866d",
+    "upstream/src/xrGame/cst_give_native.inc": "7424d44b416e20b04f5c933834538b83fd2249a8d38ea7fce0ec61ffd8d19985",
+    "upstream/src/xrGame/cst_give_spawn.inc": "50ff0be13cde6abfed5d7174caa2eae4677176a37eb0e2dde9ff01e1bc9fdd7e",
+    "upstream/src/xrGame/GameObject.cpp": "3ca7840285b4a78e6b722a57a37bed3a5b7578fe8378750fec947872f1a75ab4",
+    "src/cst_give_client.hpp": "f8a173c6c4f0e0f8a8e9d53531b0d03a380abae1ed917115730fd5b09e68a2c8",
+    "upstream/src/xrGame/cst_give_client.hpp": "f8a173c6c4f0e0f8a8e9d53531b0d03a380abae1ed917115730fd5b09e68a2c8",
+    "upstream/src/xrGame/ui/cst_give_ui.inc": "dcab67011d73d5d100ad18b3a783557185d83275e435aaf9ef9d0032829991f8",
+    "upstream/src/xrGame/ui/UIActorMenuInventory.cpp": "4b2fd5f1fbf7b11e8fd1cf97b59027178fb22e60ff3454c916a292aa623f59f4",
+    "upstream/src/xrGame/ui/UIActorMenu.cpp": "0e6b73a1b35c87ff2fa0a42c29b685fc9a6b7017aabc38f7473c7d50336f43fe",
+    "upstream/src/xrGame/ui/UIActorMenu_action.cpp": "a5e73da9c3106689100cbd347c3dab51b4926727724485c4999c20cd07870634",
+    "upstream/src/xrGame/Level_Bullet_Manager.cpp": "7b27618f3a231be3e422ae4a71a32d8176e0a28cf98f6dd677fa2e01bf2f62fa",
+    "upstream/src/xrGame/Level_Bullet_Manager.h": "40d81751c7566fda27c16b6bebdb165ee8f0a482f589af57f4e4b7c008d5ea3d"
+  }
+}
