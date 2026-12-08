@@ -43,6 +43,7 @@ required.extend([
     "src/cst_player_animation.hpp", "upstream/src/xrGame/cst_player_animation.hpp",
     "tests/player_animation_test.cpp", "ci-runtime/PLAYER_ANIMATION_0784.md",
     "src/cst_player_lifecycle.hpp", "tests/player_lifecycle_test.cpp", "ci-runtime/PLAYER_LIFECYCLE_0785.md",
+    "upstream/src/xrGame/cst_npc_motion.hpp", "tests/cst_npc_motion.hpp", "tests/npc_motion_test.cpp", "ci-runtime/NPC_MOVEMENT_0786.md",
     "src/cst_native_transfer.hpp", "upstream/src/xrGame/cst_peer_contacts.hpp",
     "src/cst_give_delivery.hpp","src/cst_give_save.hpp","upstream/src/xrGame/cst_give_item.hpp",
     "upstream/src/xrGame/cst_give_native.inc","upstream/src/xrGame/cst_give_spawn.inc",

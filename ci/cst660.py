@@ -4232,3 +4232,45 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_player_lifecycle_test tests/player_lifecycle_test.cpp)\nadd_test(NAME player_lifecycle COMMAND cst_player_lifecycle_test)\n")
 copyfile("ci/PLAYER_LIFECYCLE_0785.md","ci-runtime/PLAYER_LIFECYCLE_0785.md")
 print("CST 0.78.5 Player Lifecycle & Respawn source milestone applied")
+
+# 0.78.6 NPC Movement Synchronization — source milestone only.
+# Keep engine navigation, graph restrictions and the existing lease authority.
+copyfile("ci/cst_npc_motion.hpp",root/"cst_npc_motion.hpp")
+copyfile("ci/cst_npc_motion.hpp","tests/cst_npc_motion.hpp")
+copyfile("ci/npc_motion_test.cpp","tests/npc_motion_test.cpp")
+edit(follow,'bool CMovementManager::cst_follow(u32 vertex,const Fvector* exact)',
+    '#include "cst_npc_motion.hpp"\n\nbool CMovementManager::cst_follow(u32 vertex,const Fvector* exact)')
+edit(follow,'''    m_cst_vertex = vertex;
+    m_cst_exact=exact!=nullptr;
+    if(exact){
+        m_cst_goal=*exact;''',
+    '''    // A small same-cell update renews a live checked point without
+    // shifting the goal after every new snapshot. Never retain it across
+    // a path ownership change, an expired lease or an inaccessible point.
+    const auto epoch=cst_ai_authority::current();
+    const bool retain_exact=exact&&m_cst_exact&&
+        m_path_type==MovementManager::ePathTypeLevelPath&&
+        level_dest_vertex_id()==m_cst_vertex&&
+        cst_npc_motion::retain_goal(m_cst_vertex==vertex,
+            (m_cst_epoch==epoch||m_cst_epoch+1==epoch)&&
+                cst_ai_authority::time_valid(m_cst_until,Device.dwTimeGlobal),
+            ai().level_graph().inside(vertex,m_cst_goal)&&restrictions().accessible(m_cst_goal),
+            exact->x-m_cst_goal.x,exact->y-m_cst_goal.y,exact->z-m_cst_goal.z);
+    m_cst_vertex = vertex;
+    m_cst_exact=exact!=nullptr;
+    if(exact){
+        if(!retain_exact)m_cst_goal=*exact;''')
+edit(move_source,'#include "cst_ai_authority.hpp"',
+    '#include "cst_ai_authority.hpp"\n#include "cst_npc_motion.hpp"')
+edit(stalker_move,'#include "cst_ai_authority.hpp"',
+    '#include "cst_ai_authority.hpp"\n#include "cst_npc_motion.hpp"')
+edit(stalker_move,'    const bool cst_was_running=movement_type()==eMovementTypeRun;',
+    '    const bool cst_was_moving=movement_type()!=eMovementTypeStand;\n    const bool cst_was_running=movement_type()==eMovementTypeRun;')
+edit(stalker_move,'const bool reached=cst_ai_authority::position_aligned(at.x-goal->x,at.y-goal->y,at.z-goal->z,true);',
+    'const bool reached=cst_npc_motion::reached(at.x-goal->x,at.y-goal->y,at.z-goal->z,cst_was_moving);')
+edit(move_source,'cst_ai_authority::position_aligned(at.x-m_cst_goal.x,at.y-m_cst_goal.y,at.z-m_cst_goal.z,true)',
+    'cst_npc_motion::path_settled(at.x-m_cst_goal.x,at.y-m_cst_goal.y,at.z-m_cst_goal.z)')
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_npc_motion_test tests/npc_motion_test.cpp)\nadd_test(NAME npc_motion COMMAND cst_npc_motion_test)\n")
+copyfile("ci/NPC_MOVEMENT_0786.md","ci-runtime/NPC_MOVEMENT_0786.md")
+print("CST 0.78.6 NPC Movement Synchronization source milestone applied")
