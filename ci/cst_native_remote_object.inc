@@ -505,8 +505,7 @@ public:
         const auto& observed=*cached;
         const auto grounding=observed.actor.grounding;
         if(!initialized_||getDestroy()||!Visual()||!matches_peer({p.id,p.binding,p.incarnation})||
-           !motion_filter_.update({p.x,p.y,p.z,p.yaw},cst_native_player::MotionFilter::Clock::now(),
-               cst_equipment::surface_height(grounding)))return false;
+           !motion_filter_.accept_buffered({p.x,p.y,p.z,p.yaw},pose_started))return false;
         auto* anim=Visual()->dcast_PKinematicsAnimated();
         if(!anim)return false;
         // Jump/fall/landing phase changes may switch a cycle, but changes

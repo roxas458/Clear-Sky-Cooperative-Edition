@@ -52,6 +52,14 @@ private:
 public:
     void clear(){ready_=false;current_={};last_={};}
     const Transform& current()const{return current_;}
+    // The managed native peer receives the bridge's already-interpolated
+    // transform. A second low-pass filter adds latency and can rebase on a
+    // large rendered-frame gap. Preserve validation and exact shared pose.
+    bool accept_buffered(const Transform& target,Clock::time_point now=Clock::now()){
+        if(!valid_transform(target)||(ready_&&now<last_))return false;
+        current_=target;current_.yaw=std::remainder(target.yaw,tau);
+        ready_=true;last_=now;return true;
+    }
     bool update(const Transform& target,Clock::time_point now=Clock::now(),bool exact_height=false){
         if(!valid_transform(target)||(ready_&&now<last_))return false;
         const float dx=target.x-current_.x,dy=target.y-current_.y,dz=target.z-current_.z;

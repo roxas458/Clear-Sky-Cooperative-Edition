@@ -38,6 +38,8 @@ required.extend([
     "tests/native_route_test.cpp", "ci-runtime/NPC_WORLD_STABILIZATION_0770.md",
     "src/cst_remote_frame_budget.hpp", "upstream/src/xrGame/cst_remote_frame_budget.hpp",
     "tests/remote_frame_budget_test.cpp", "ci-runtime/ENGINE_PERFORMANCE_0782.md",
+    "src/remote_players.hpp", "tests/network_interpolation_test.cpp",
+    "ci-runtime/NETWORK_INTERPOLATION_0783.md",
     "src/cst_native_transfer.hpp", "upstream/src/xrGame/cst_peer_contacts.hpp",
     "src/cst_give_delivery.hpp","src/cst_give_save.hpp","upstream/src/xrGame/cst_give_item.hpp",
     "upstream/src/xrGame/cst_give_native.inc","upstream/src/xrGame/cst_give_spawn.inc",

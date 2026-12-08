@@ -956,7 +956,11 @@ edit(p,'''!replica_number(incarnation,p.incarnation)||(!p.binding!=!p.incarnatio
 edit(p,'if(require_replica&&!has_replica)return false;',
     'if((require_replica&&!has_replica)||(require_appearance&&!has_appearance))return false;')
 edit(p,'a.binding!=b.binding||a.incarnation!=b.incarnation)return false;',
-    'a.binding!=b.binding||a.incarnation!=b.incarnation||a.appearance!=b.appearance)return false;')
+    '''a.binding!=b.binding||a.incarnation!=b.incarnation)return false;
+        // Appearance includes held items, attachments, torch, health and
+        // view direction. Only the canonical mesh prefix is a model change.
+        if(a.appearance.compare(0,a.appearance.find_first_of("@+%~"),
+            b.appearance,0,b.appearance.find_first_of("@+%~"))!=0)return false;''')
 bridge=Path("src/bridge.cpp")
 edit(bridge,'bool replica_stream=false;','bool replica_stream=false,appearance_stream=false;')
 edit(bridge,'replica_stream?"STATE4":"STATE2"','appearance_stream?"STATE6":replica_stream?"STATE4":"STATE2"')
@@ -4188,3 +4192,10 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_remote_frame_budget_test tests/remote_frame_budget_test.cpp)\nadd_test(NAME remote_frame_budget COMMAND cst_remote_frame_budget_test)\n")
 copyfile("ci/ENGINE_PERFORMANCE_0782.md","ci-runtime/ENGINE_PERFORMANCE_0782.md")
 print("CST 0.78.2 Engine Performance Optimization source milestone applied")
+
+# 0.78.3 Network Interpolation — source milestone only.
+copyfile("ci/network_interpolation_test.cpp","tests/network_interpolation_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_network_interpolation_test tests/network_interpolation_test.cpp)\nadd_test(NAME network_interpolation COMMAND cst_network_interpolation_test)\n")
+copyfile("ci/NETWORK_INTERPOLATION_0783.md","ci-runtime/NETWORK_INTERPOLATION_0783.md")
+print("CST 0.78.3 Network Interpolation source milestone applied")

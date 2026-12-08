@@ -398,6 +398,16 @@ if "--generated" in sys.argv:
     assert "std::set<std::string> wanted(desired.begin(),desired.end())" not in remote_visual
     assert apply_pose.index("anim->UpdateTracks()") < apply_pose.index("cst_remote_perf::force_bones(") < apply_pose.index("bones->CalculateBones();")
     assert "report_pose_perf(pose_started);" in apply_pose
+    assert "motion_filter_.accept_buffered({p.x,p.y,p.z,p.yaw},pose_started)" in apply_pose
+    assert "motion_filter_.update(" not in apply_pose
+    player_buffer = (root / "src/remote_players.hpp").read_text(encoding="utf-8")
+    assert 'a.appearance!=b.appearance' not in player_buffer
+    assert 'a.appearance.find_first_of("@+%~")' in player_buffer
+    assert 'a.binding!=b.binding||a.incarnation!=b.incarnation' in player_buffer
+    assert 't.playhead+1.25*dt' in player_buffer
+    assert 'std::clamp(now-t.delay,q.front().time,q.back().time)' in player_buffer
+    assert "add_test(NAME network_interpolation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "ci-runtime/NETWORK_INTERPOLATION_0783.md").is_file()
     assert "[CST perf remote]" in remote_visual
     assert "appearance_cache_.clear();" in remote_visual.split("void net_Destroy()",1)[1]
     for folder in ("src","upstream/src/xrGame"):

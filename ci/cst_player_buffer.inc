@@ -3,7 +3,7 @@
 struct TimedPose { Pose pose; double time; };
 struct Track {
     std::deque<TimedPose> samples;
-    mutable double playhead=-1;
+    mutable double playhead=-1, last_render=-1;
     double interval=.10, jitter=.03, delay=.22;
 };
 class Players {
@@ -16,10 +16,22 @@ class Players {
         return p;
     }
     static Pose sample(const Track& t,double now) {
-        // A rising buffer delay must never rewind a visible character.
-        const double at=std::max(t.playhead,now-t.delay);
-        t.playhead=at;
+        // One monotonic, arrival-time playback clock. Never let the clock
+        // run past the newest observation while the network is stalled.
         const auto& q=t.samples;
+        const double goal=std::clamp(now-t.delay,q.front().time,q.back().time);
+        if(t.playhead<0){
+            t.playhead=goal;t.last_render=now;
+        }else if(now>=t.last_render){
+            const double dt=now-t.last_render;
+            // Delay reductions and resumed delivery may require catch-up,
+            // but must not jump the playhead. Repeated reads at the same
+            // timestamp do not advance it. No speculative extrapolation.
+            t.playhead=std::max(q.front().time,
+                std::max(t.playhead,std::min(goal,t.playhead+1.25*dt)));
+            t.last_render=now;
+        }
+        const double at=t.playhead;
         if(at<=q.front().time)return q.front().pose;
         for(size_t i=1;i<q.size();++i)if(at<=q[i].time){
             const auto& a=q[i-1];const auto& b=q[i];
@@ -60,7 +72,10 @@ public:
                 }else if(gap==0)t.samples.pop_back();
             }
             t.samples.push_back({p,now});
-            while(t.samples.size()>64||(t.samples.size()>2&&now-t.samples[1].time>1.4))
+            // Retain the active interpolation bracket unless the hard
+            // memory limit requires eviction.
+            while(t.samples.size()>64||(t.samples.size()>2&&
+                now-t.samples[1].time>1.4&&t.samples[1].time<=t.playhead))
                 t.samples.pop_front();
             next.emplace(p.id,std::move(t));
         }
@@ -68,7 +83,7 @@ public:
     }
     std::vector<Pose> visible(const std::string& level,double now) const{
         std::vector<Pose> result;
-        if(received<0||now-received>1.5)return result;
+        if(!std::isfinite(now)||received<0||now-received>1.5)return result;
         for(const auto& kv:tracks)if(kv.second.samples.back().pose.level==level)
             result.push_back(sample(kv.second,now));
         return result;
