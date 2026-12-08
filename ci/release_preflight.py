@@ -414,6 +414,12 @@ if "--generated" in sys.argv:
     for directory in ("src","engine","upstream/src/xrGame","tests"):
         assert (root / directory / "cst_finite_replay.hpp").read_bytes() == (root / "ci/cst_finite_replay.hpp").read_bytes()
     assert (root / "ci-runtime/NPC_ANIMATION_0787.md").is_file()
+    zone_source=(root / "upstream/src/xrGame/cst_zone_engine.hpp").read_text(encoding="utf-8")
+    assert "cst_census_order::sort(rows," in zone_source
+    assert "return cst_zone::key(a)<cst_zone::key(b);" not in zone_source
+    assert (root / "upstream/src/xrGame/cst_census_order.hpp").read_bytes() == (root / "tests/cst_census_order.hpp").read_bytes()
+    assert "add_test(NAME census_order " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "ci-runtime/ALIFE_PERFORMANCE_0788.md").is_file()
     assert "cst_npc_motion::retain_goal(" in follow_source
     assert "cst_npc_motion::path_settled(" in movement_source
     assert "cst_npc_motion::reached(" in (root / "upstream/src/xrGame/stalker_movement_manager_base.cpp").read_text(encoding="utf-8")

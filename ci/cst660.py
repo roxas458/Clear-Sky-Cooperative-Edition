@@ -4284,3 +4284,21 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_npc_animation_test tests/npc_animation_test.cpp)\nadd_test(NAME npc_animation COMMAND cst_npc_animation_test)\n")
 copyfile("ci/NPC_ANIMATION_0787.md","ci-runtime/NPC_ANIMATION_0787.md")
 print("CST 0.78.7 NPC Animation Stabilization source milestone applied")
+
+# 0.78.8 A-Life Performance — source milestone only.
+# Keep complete registry traversal, ambiguity counts and original row budget.
+copyfile("ci/cst_census_order.hpp",root/"cst_census_order.hpp")
+copyfile("ci/cst_census_order.hpp","tests/cst_census_order.hpp")
+copyfile("ci/census_order_test.cpp","tests/census_order_test.cpp")
+edit(zone,'#include "cst_zone_mailbox.hpp"',
+    '#include "cst_zone_mailbox.hpp"\n#include "cst_census_order.hpp"')
+edit(zone,'''    std::sort(rows.begin(),rows.end(),[](const auto& a,const auto& b){
+        auto rank=[](const auto& r){return r.kind=="squad"?0:r.free_movement?1:2;};
+        if(rank(a)!=rank(b))return rank(a)<rank(b);
+        return cst_zone::key(a)<cst_zone::key(b);
+    });''',
+    '''    cst_census_order::sort(rows,[](const auto& row){return cst_zone::key(row);});''')
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_census_order_test tests/census_order_test.cpp)\nadd_test(NAME census_order COMMAND cst_census_order_test)\n")
+copyfile("ci/ALIFE_PERFORMANCE_0788.md","ci-runtime/ALIFE_PERFORMANCE_0788.md")
+print("CST 0.78.8 A-Life Performance source milestone applied")
