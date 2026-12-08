@@ -1,49 +1,27 @@
 name: CST Windows alpha build
 on:
+  push:
+    branches:
+      - cst/0.16.4-lan
+    paths:
+      - ci/BUILD_REQUEST.txt
   workflow_dispatch:
     inputs:
+      source_only:
+        description: Generate and verify sources only (no compilation or packaging)
+        type: boolean
+        default: false
       openxray_ref:
         description: OpenXRay branch or exact commit
         default: e973013044fd9afcfa4eb214a811988d14b71a0d
         required: true
-  push:
-    paths:
-      - Clear_Sky_Together_0.10.0_Cloud_Build.zip
-      - .github/workflows/windows-build.yml
-      - ci/cst103.py
-      - ci/cst104.py
-      - ci/cst110.py
-      - ci/cst_session.hpp
-      - ci/session_test.py
-      - ci/cst120.py
-      - ci/cst_npc_detail.hpp
-      - ci/living_test.cpp
-      - ci/living_wire_test.py
-      - ci/cst130.py
-      - ci/cst_inventory.hpp
-      - ci/inventory_test.py
-      - ci/cst140.py
-      - ci/cst_gui.cpp
-      - ci/cst_interactions.hpp
-      - ci/interactions_test.py
-      - ci/cst150.py
-      - ci/cst_story.hpp
-      - ci/story_test.py
-      - ci/cst151.py
-      - ci/cst_native_npc.hpp
-      - ci/native_npc_test.cpp
-      - ci/cst155.py
-      - ci/cst_alife_expansion.hpp
-      - ci/expansion_test.cpp
-      - ci/cst160.py
-      - ci/cst_zone_census.hpp
-      - ci/cst_zone_mailbox.hpp
-      - ci/cst_zone_engine.hpp
-      - ci/zone_test.cpp
-      - ci/zone_wire_test.py
-      - ci/cst_launcher.cpp
+  # Build only on explicit marker changes or workflow_dispatch.
+
 permissions:
   contents: read
+concurrency:
+  group: cst-windows-${{ github.ref }}-${{ inputs.source_only || false }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-2022
@@ -68,6 +46,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Static source preflight and package regression
+        run: |
+          python ci/release_preflight.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/build_native_ui_asset.py --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/release_package_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/world_probe_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: microsoft/setup-msbuild@v2
       - uses: NuGet/setup-nuget@v2
       - name: Check and apply CST source hook
@@ -279,7 +267,202 @@ jobs:
         run: |
           python ci/cst160.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.1 stability fixes
+        shell: pwsh
+        run: |
+          python ci/cst161.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.2 campaign travel
+        run: |
+          python ci/cst162.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST campaign checkpoints and Russian launcher
+        run: |
+          python ci/cst163.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.4 isolated LAN mode
+        run: |
+          python ci/cst164.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.5 adaptive locomotion and co-op presets
+        run: |
+          python ci/cst165.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.6 player interaction
+        run: |
+          python ci/cst166.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.7 live team status
+        run: |
+          python ci/cst167.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.8 scalable A-Life
+        run: |
+          python ci/cst168.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.17.0 unified A-Life foundation
+        run: |
+          python ci/cst170.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.18.0 shared world inventory
+        run: |
+          python ci/cst180.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.19.0 story together
+        run: |
+          python ci/cst190.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.20.0 Dynamic World
+        run: |
+          python ci/cst200.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.21.0 Persistent World
+        run: |
+          python ci/cst210.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.22.0 Network Optimization
+        run: |
+          python ci/cst220.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.23.0 Native Interface
+        run: |
+          python ci/cst230.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.24.0 Stability Update
+        run: |
+          python ci/cst240.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.25.0 Campaign Integration
+        run: |
+          python ci/cst250.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.26.0 Cooperative Gameplay
+        run: |
+          python ci/cst260.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.27.0 Advanced Save System
+        run: |
+          python ci/cst270.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.28.0 Engine Optimization
+        run: |
+          python ci/cst280.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.29.0 Release Preparation
+        run: |
+          python ci/cst290.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.30.0 Alpha Milestone
+        run: |
+          python ci/cst300.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst310.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst320.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst330.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst340.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst350.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst360.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst370.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst380.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst390.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst400.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst410.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst420.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst421.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst430.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst440.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst450.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst460.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst470.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst480.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst490.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst500.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst501.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst502.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst503.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst600.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst601.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst610.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst620.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst630.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst640.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst641.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst642.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst643.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst644.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst645.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst646.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst647.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst648.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst650.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst651.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst652.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst653.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst654.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst655.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst660.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/release_preflight.py --generated
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record generated-source manifest
+        run: |
+          python ci/beta_audit.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/source_manifest.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload source-only report
+        if: ${{ inputs.source_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: CST-0.79.0-source-diagnostics
+          path: source-diagnostics/
+          if-no-files-found: error
       - name: Build and test CST
+        if: ${{ !inputs.source_only }}
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -299,17 +482,114 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/zone_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/checkpoint_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/launcher_ru_test.py build/Debug/cst_gui.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/lan_profile_test.py build/Debug/cst_launcher.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/pose_state_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/presence_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/party_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/alife_scale_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/native_stash_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/campaign_sync_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/dynamic_world_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/persistent_world_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/netopt_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/stability_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/campaign_gate_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/teamplay_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/save_history_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/travel_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/campaign_catalog_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cutscene_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/dialogue_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/live_join_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/actor_registry_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/unified_alife_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/campaign_progress_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/shared_saves_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/server_browser_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst_scale_benchmark.py build/Debug/cst_server.exe --rounds 5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/admin_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/architecture_stability_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/replica_identity_wire_test.py build/Debug/cst_server.exe build/Debug/cst_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/world_authority_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/npc_lifecycle_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/campaign_revision_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/character_profiles_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/replication_lab_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/lobby_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/pre_session_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_lifecycle_wire_test.py build/Debug/cst_server.exe build/Debug/cst_coop_menu.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/shutdown_trace_wire_test.py build/Debug/cst_shutdown_trace_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_transition_test.py build/Debug/cst_launcher.exe build/Debug/cst_transition_fixture.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_give_delivery_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/actor_lifecycle_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/shared_alife_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/combat_journal_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/shared_squads_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/object_reservation_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/world_archive_wire_test.py build/Debug/cst_server.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ctest --test-dir build -C Debug --output-on-failure
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Restore engine dependencies
+        if: ${{ !inputs.source_only }}
         working-directory: upstream
         run: nuget restore src/engine.sln
       - name: Build patched OpenXRay
+        if: ${{ !inputs.source_only }}
         working-directory: upstream/src
-        run: msbuild engine.sln /m /p:Configuration=Mixed /p:Platform=x64
+        run: msbuild engine.sln /m /p:Configuration=Mixed /p:Platform=x64 /bl:../../engine-build.binlog
       - name: Stage network binaries with engine
+        if: ${{ !inputs.source_only }}
         shell: pwsh
         run: |
           $dest = 'upstream/bin/x64/Mixed'
@@ -318,10 +598,12 @@ jobs:
           Copy-Item build/Release/cst_server.exe $dest
           Copy-Item build/Release/cst_client.exe $dest
       - name: Package engine
+        if: ${{ !inputs.source_only }}
         working-directory: upstream
         shell: cmd
         run: misc\windows\xr_pack_build.cmd Mixed x64
       - name: Prepare test artifact
+        if: ${{ !inputs.source_only }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path out | Out-Null
@@ -333,22 +615,47 @@ jobs:
             if (!(Test-Path "out/bin/$name")) { throw "Missing $name" }
           }
           Copy-Item build/Release/cst_launcher.exe out/bin/
-          Copy-Item build/Release/cst_gui.exe out/CST_LAUNCHER.exe
+          Copy-Item build/Release/cst_coop_menu.exe out/bin/
+          # Public launcher retired. Keep the two internal native services only.
+          # Generic CoP-oriented resources conflict with Clear Sky. Preserve the user's original files.
+          Remove-Item -Recurse -Force out/patches -ErrorAction SilentlyContinue
+          Remove-Item -Force out/fsgame.ltx -ErrorAction SilentlyContinue
           Copy-Item ci-runtime/* out/
+          python ci/build_native_ui_asset.py out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & out/bin/cst_launcher.exe --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (!(Test-Path out/CST_LAUNCHER.exe)) { throw 'Missing unified launcher' }
+          if ((Test-Path out/CST_LAUNCHER.exe) -or (Test-Path out/bin/cst_gui.exe) -or (Test-Path out/cst_gui.exe)) { throw 'Unexpected retired public launcher' }
           if (Get-ChildItem out -Filter 'CST_*.cmd') { throw 'Unexpected legacy CMD files' }
-          $check = Start-Process -FilePath (Resolve-Path out/CST_LAUNCHER.exe) -ArgumentList '--self-test' -Wait -PassThru
-          if ($check.ExitCode -ne 0) { exit $check.ExitCode }
           git -C upstream rev-parse HEAD | Set-Content out/OPENXRAY_COMMIT.txt
       - name: Verify packaged CST engine hook
+        if: ${{ !inputs.source_only }}
         shell: pwsh
         run: |
-          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.16.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          python -c "from pathlib import Path; import hashlib; a=Path('upstream/bin/x64/Mixed/xrGame.dll').read_bytes(); b=Path('out/bin/xrGame.dll').read_bytes(); assert b'[CST 0.79.0] frame hook active:' in b, 'CST hook missing from packaged DLL'; assert hashlib.sha256(a).digest()==hashlib.sha256(b).digest(), 'Packaged DLL differs from built DLL'; print('CST diagnostic hook verified in packaged xrGame.dll')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and verify installable experimental ZIP
+        if: ${{ !inputs.source_only }}
+        run: |
+          python ci/release_package.py out release $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/verify_beta_zip.py release/CST-0.79.0-Windows-x64-EXPERIMENTAL.zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.source_only }}
         with:
-          name: CST-0.16.0-Windows-x64-EXPERIMENTAL
-          path: out/
+          name: CST-0.79.0-Windows-x64-EXPERIMENTAL
+          path: release/
           if-no-files-found: error
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CST-0.79.0-build-diagnostics
+          path: |
+            source-diagnostics/
+            engine-build.binlog
+            build/Testing/Temporary/LastTest.log
+            build/Testing/Temporary/LastTestsFailed.log
+          if-no-files-found: ignore
+          retention-days: 7

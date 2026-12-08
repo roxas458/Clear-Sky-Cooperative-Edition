@@ -34,6 +34,8 @@ int main(){
     host.kind="mutant";local=host;local.id=99;local.x=1;
     assert(match({{7,host}},{local}).size()==1&&step(local,host,p));
     Gate gate;
+    assert(!gate.accept(1,0,"marsh"));
+    assert(!gate.accept(1,10,"-"));
     assert(gate.accept(1,10,"marsh"));
     assert(!gate.accept(1,10,"marsh")&&!gate.accept(1,9,"marsh"));
     assert(gate.accept(1,11,"marsh"));

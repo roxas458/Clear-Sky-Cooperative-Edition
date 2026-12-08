@@ -22,6 +22,17 @@ int main(){
     assert(t.confirmed(v).empty());++v.revision;v.census.rows.push_back(r);
     assert(t.confirmed(v).empty());v.census.rows.pop_back();++v.revision;
     assert(t.confirmed(v).empty());++v.revision;assert(t.confirmed(v).count(key(r)));
+    v.revision+=2;
+    assert(t.confirmed(v).empty()); // The guest missed the server's clear during a reload.
+    ++v.revision;assert(t.confirmed(v).count(key(r)));
+    ++v.revision;v.census.scope="garbage";
+    assert(t.confirmed(v).empty());
+    ++v.revision;v.census.rows[0].team=2;
+    assert(t.confirmed(v).empty());
+    ++v.revision;assert(t.confirmed(v).count(key(r)));
+    ++v.owner;++v.revision;
+    assert(t.confirmed(v).empty());
+    ++v.revision;assert(t.confirmed(v).count(key(r)));
     assert(parse(store.view(2),v)&&!v.owner);
     auto bad=a;bad.areas[0].online=2;assert(!valid(bad));
     bad=a;bad.rows[0].graph=100;assert(!valid(bad));

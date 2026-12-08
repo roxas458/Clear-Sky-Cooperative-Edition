@@ -1,0 +1,11 @@
+# Preserve exact source bytes when importing generated Windows sources.
+src/** -text
+engine/** -text
+tests/** -text
+tools/** -text
+ci-runtime/** -text
+windows/** -text
+docs/migration/** -text
+CMakeLists.txt -text
+alpha_config.json -text
+README.md -text

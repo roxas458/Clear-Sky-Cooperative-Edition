@@ -1,0 +1,9 @@
+# CST 0.75.3 — Native NPC Attachment Synchronization
+
+Candidate for visible accessories actually registered in a stalker's native CAttachmentOwner. Host publishes up to three canonical section names using optional J metadata. Empty observation is unknown; "-" is explicitly empty. Two consecutive unique identity/model/profile observations are required. Existing ordinary or limited script-visual authority remains unchanged. At most 24 nearby (30 m) NPC grants per accepted frame.
+
+Receiver uses its own attachable_items allowlist and LTX visual, attach_bone_name, attach_angle_offset and attach_position_offset; verifies local asset and bone. Only missing render-only models are displayed using the local skeleton transform. Native attachments or active inventory item with the same section suppress duplicates. Never create inventory, gameplay objects, sounds, pickups or save data. Lease expiry and reload/reinit/reattach/destruction retire presentation; an invalid generation is invisible. Local native extras are not hidden or modified. Remote section names are not arbitrary paths.
+
+Limitations: actual musical instruments/food may be managed by scripts or active items outside CAttachmentOwner. Those and actual weapon/equipment/inventory ownership, audio, arbitrary script props, exact runtime bone offsets and full host authority remain separate. Asset/config availability and render-thread lifecycle require real Windows validation. No build requested; last confirmed playable binary 0.74.7.
+
+Manual acceptance: inspect identical NPCs at campfires, compare accessories, remove/change activity, observe duplicate suppression with native items, distance, map change, reconnect, exit, reload, and missing model or bone. Check 0.74.7 shutdown regression. Full compile, CTest and gameplay pending.
