@@ -2,10 +2,10 @@
 
 **Clear Sky: Cooperative Edition (CSCE)** is an independent experimental cooperative modification for S.T.A.L.K.E.R.: Clear Sky, based on OpenXRay. It is not an official edition of the game.
 
-**Development milestone: 0.79.7 — Project Rebranding**  
+**Development milestone: 0.79.8 — Complete CSCE Rebranding**  
 **Runtime distribution: 0.79.0 (Build 103 last playable baseline).**
 
-Native C++ source snapshot imported and public branding updated; Windows and gameplay validation pending. The planned 0.80.0 distribution name is `CSCE-0.80.0-Windows-x64.zip`. Current version numbers and experimental status are unchanged. Legacy internal CST binary, configuration and save identifiers remain for compatibility.
+Native C++ source snapshot imported and public branding updated; Windows and gameplay validation pending. The planned 0.80.0 distribution name is `CSCE-0.80.0-Windows-x64.zip`. Current version numbers and experimental status are unchanged. The technical naming migration is documented in [docs/REBRANDING.md](docs/REBRANDING.md). Legacy ABI, configuration and save identifiers remain for compatibility.
 
 ## Source layout
 

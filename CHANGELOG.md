@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.79.8 — Complete CSCE Rebranding
+- Migrate source filenames, CMake targets, executable/DLL names, namespaces and diagnostics.
+- Preserve legacy C ABI, environment, protocol, console commands and save formats.
+- The migration must pass source and focused standalone tests before publication; Windows engine and gameplay validation remain pending.
+
 ## 0.79.7 — Project Rebranding
 - Public project identity: Clear Sky: Cooperative Edition (CSCE).
 - Updated launcher, setup window and server display names, documentation and ZIP naming.
