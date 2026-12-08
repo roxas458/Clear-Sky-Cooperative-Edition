@@ -32,7 +32,7 @@ The native C++ source tree is now the primary development tree on `main`. The or
 
 ## Repository maintenance
 
-The obsolete bootstrap ZIP, historical generator scripts and their intermediate C++ and documentation inputs have been removed from the active tree. The active source, runtime guides, tests and original import manifests are preserved. Historical material is available in the [legacy branch](https://github.com/roxas458/Clear-Sky-Together/tree/cst/0.16.4-lan) and [audited native import](https://github.com/roxas458/Clear-Sky-Together/commit/dc77ef71a948e547e7516b462c5a051a21d7a0e4).
+The obsolete bootstrap ZIP, historical generator scripts and their intermediate C++ and documentation inputs have been removed from the active tree. The active source, runtime guides, tests and original import manifests are preserved. Historical material is available in the [legacy branch](https://github.com/roxas458/Clear-Sky-Cooperative-Edition/tree/cst/0.16.4-lan) and [audited native import](https://github.com/roxas458/Clear-Sky-Cooperative-Edition/commit/dc77ef71a948e547e7516b462c5a051a21d7a0e4).
 
 ## Project status
 

@@ -22,8 +22,8 @@ Install Git, Python 3.12, CMake, Visual Studio 2022 with C++ tooling and
 NuGet. From the main branch:
 
 ```powershell
-git clone --branch main https://github.com/roxas458/Clear-Sky-Together.git
-cd Clear-Sky-Together
+git clone --branch main https://github.com/roxas458/Clear-Sky-Cooperative-Edition.git
+cd Clear-Sky-Cooperative-Edition
 git clone https://github.com/OpenXRay/xray-16.git upstream
 git -C upstream checkout e973013044fd9afcfa4eb214a811988d14b71a0d
 git -C upstream submodule update --init --recursive
