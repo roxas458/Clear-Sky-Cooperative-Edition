@@ -426,6 +426,11 @@ if "--generated" in sys.argv:
     assert (root / "upstream/src/xrGame/cst_npc_motion.hpp").read_bytes() == (root / "tests/cst_npc_motion.hpp").read_bytes()
     assert (root / "ci-runtime/NPC_MOVEMENT_0786.md").is_file()
     assert "life_history=std::move(proposed);" in player_buffer
+    assert "proposed.accept(p.id,p.binding,p.incarnation,p.alive,p.level,present)" in player_buffer
+    assert "present.insert(p.id).second" in player_buffer
+    assert (root / "src/cst_player_lifecycle.hpp").read_bytes() == (root / "tests/cst_player_lifecycle.hpp").read_bytes()
+    assert "add_test(NAME multiplayer_stability " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "ci-runtime/MULTIPLAYER_STABILITY_0789.md").is_file()
     assert "life_history.clear();" in player_buffer
     assert (root / "ci-runtime/PLAYER_LIFECYCLE_0785.md").is_file()
     assert (root / "src/cst_player_animation.hpp").read_bytes() == (root / "upstream/src/xrGame/cst_player_animation.hpp").read_bytes()

@@ -47,5 +47,20 @@ int main(){
     CHECK(players.visible("cordon",3.3)[0].binding==13);
     players.clear();p.binding=1;players.update({p},1,4.);
     CHECK(players.visible("marsh",4.)[0].binding==1);
+    // A long-lived peer must survive other guests churning through the
+    // history capacity. Put the newcomer first to exercise atomic protection.
+    cst::Players long_session;
+    auto first=p;first.id=2;first.binding=1;first.incarnation=1;first.level="marsh";
+    auto second=first;second.id=3;second.binding=2;
+    long_session.update({first,second},1,1.);
+    for(unsigned id=4;id<600;++id){
+        auto newcomer=first;newcomer.id=id;newcomer.binding=id;
+        const double now=1.+id*.1;
+        long_session.update({newcomer,first,second},1,now);
+        CHECK(long_session.visible("marsh",now).size()==3);
+    }
+    auto duplicate=first;duplicate.x=42;
+    long_session.update({first,duplicate,second},1,61.);
+    CHECK(long_session.visible("marsh",61.).size()==3);
     std::cout<<"PASS lifecycle ordering, respawn, absence, timeout and session reset\n";
 }

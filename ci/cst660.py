@@ -4302,3 +4302,21 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_census_order_test tests/census_order_test.cpp)\nadd_test(NAME census_order COMMAND cst_census_order_test)\n")
 copyfile("ci/ALIFE_PERFORMANCE_0788.md","ci-runtime/ALIFE_PERFORMANCE_0788.md")
 print("CST 0.78.8 A-Life Performance source milestone applied")
+
+# 0.78.9 Multiplayer Stability Review — source milestone only.
+# Protect every peer in the current complete snapshot before updating history.
+edit(remote,'''        auto proposed=life_history;
+        for(const auto& p:ps)
+            if(p.id!=self&&!proposed.accept(p.id,p.binding,p.incarnation,p.alive,p.level))return;''',
+    '''        std::set<unsigned> present;
+        for(const auto& p:ps)
+            if(p.id!=self&&!present.insert(p.id).second)return;
+        auto proposed=life_history;
+        for(const auto& p:ps)
+            if(p.id!=self&&!proposed.accept(p.id,p.binding,p.incarnation,p.alive,p.level,present))return;''')
+copyfile("ci/cst_player_lifecycle.hpp","tests/cst_player_lifecycle.hpp")
+copyfile("ci/multiplayer_stability_test.cpp","tests/multiplayer_stability_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_multiplayer_stability_test tests/multiplayer_stability_test.cpp)\nadd_test(NAME multiplayer_stability COMMAND cst_multiplayer_stability_test)\n")
+copyfile("ci/MULTIPLAYER_STABILITY_0789.md","ci-runtime/MULTIPLAYER_STABILITY_0789.md")
+print("CST 0.78.9 Multiplayer Stability Review source milestone applied")

@@ -43,6 +43,7 @@ required.extend([
     "src/cst_player_animation.hpp", "upstream/src/xrGame/cst_player_animation.hpp",
     "tests/player_animation_test.cpp", "ci-runtime/PLAYER_ANIMATION_0784.md",
     "src/cst_player_lifecycle.hpp", "tests/player_lifecycle_test.cpp", "ci-runtime/PLAYER_LIFECYCLE_0785.md",
+    "tests/cst_player_lifecycle.hpp", "tests/multiplayer_stability_test.cpp", "ci-runtime/MULTIPLAYER_STABILITY_0789.md",
     "upstream/src/xrGame/cst_npc_motion.hpp", "tests/cst_npc_motion.hpp", "tests/npc_motion_test.cpp", "ci-runtime/NPC_MOVEMENT_0786.md",
     "src/cst_finite_replay.hpp", "engine/cst_finite_replay.hpp", "upstream/src/xrGame/cst_finite_replay.hpp",
     "tests/cst_finite_replay.hpp", "tests/npc_animation_test.cpp", "ci-runtime/NPC_ANIMATION_0787.md",

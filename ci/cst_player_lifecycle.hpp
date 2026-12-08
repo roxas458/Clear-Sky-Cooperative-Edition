@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <algorithm>
+#include <set>
 namespace cst_player_life {
 // Bindings are allocated monotonically by one server session. Keep recent
 // identities even when a peer disappears from the visible pose list.
@@ -17,8 +18,11 @@ class History {
 public:
     void clear(){latest_.clear();retired_floor_=0;}
     bool accept(unsigned id,std::uint64_t binding,std::uint64_t incarnation,
-                unsigned alive,const std::string& map){
-        if(!id||alive>1||map.empty()||(!binding!=!incarnation))return false;
+                unsigned alive,const std::string& map,
+                const std::set<unsigned>& present={}){
+        constexpr std::uint64_t max_identity=9007199254740991ULL;
+        if(!id||alive>1||map.empty()||(!binding!=!incarnation)||
+           binding>max_identity||incarnation>max_identity)return false;
         // Legacy/unbound rows are handled by existing visibility rules.
         if(!binding)return true;
         const auto old=latest_.find(id);
@@ -29,10 +33,17 @@ public:
                 return incarnation==p.incarnation&&alive==p.alive&&map==p.map;
         }else if(binding<=retired_floor_)return false;
         latest_[id]={binding,incarnation,alive,map};
-        // Bound memory during long-running sessions with repeated joins.
+        // Never retire a still-present peer merely because other players
+        // have reconnected many times. Protect the entire incoming snapshot.
         if(latest_.size()>256){
-            const auto oldest=std::min_element(latest_.begin(),latest_.end(),
-                [](const auto& a,const auto& b){return a.second.binding<b.second.binding;});
+            auto oldest=latest_.end();
+            for(auto it=latest_.begin();it!=latest_.end();++it){
+                if(it->first==id||present.count(it->first))continue;
+                if(oldest==latest_.end()||it->second.binding<oldest->second.binding)oldest=it;
+            }
+            // Managed snapshots have at most four players. Reject an
+            // impossible over-capacity protected set without keeping it.
+            if(oldest==latest_.end()){latest_.erase(id);return false;}
             retired_floor_=(std::max)(retired_floor_,oldest->second.binding);
             latest_.erase(oldest);
         }
