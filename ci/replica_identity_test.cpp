@@ -38,9 +38,17 @@ int main(){
     assert(players.visible("marsh",1.13)[0].appearance==attached);
     assert(!cst::parse(base+" 8 2 "+mesh+"@../bad",poses,true,true));
     assert(cst::parse(base+" 8 2 "+mesh,poses,true,true));
+    // Same mesh, changed attachments: keep the buffered timeline.
+    // The last observation must not instantly jump the rendered pose.
+    poses[0].x=2.f;
     players.update(poses,1,1.14);
-    assert(players.visible("marsh",1.14)[0].appearance==mesh);
-    players.update({},1,1.2);
-    assert(players.visible("marsh",1.2).empty());
+    const auto buffered=players.visible("marsh",1.14);
+    assert(buffered.size()==1&&buffered[0].appearance==attached&&buffered[0].x==1.f);
+    // Once the playhead catches up, both presentation and position must
+    // reflect the newest sample. No new packet is required.
+    const auto caught_up=players.visible("marsh",1.50);
+    assert(caught_up.size()==1&&caught_up[0].appearance==mesh&&caught_up[0].x==2.f);
+    players.update({},1,1.51);
+    assert(players.visible("marsh",1.51).empty());
     std::cout<<"PASS replica identity parser and interpolation boundaries\n";
 }
