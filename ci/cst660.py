@@ -4208,3 +4208,27 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_player_animation_test tests/player_animation_test.cpp)\nadd_test(NAME player_animation COMMAND cst_player_animation_test)\n")
 copyfile("ci/PLAYER_ANIMATION_0784.md","ci-runtime/PLAYER_ANIMATION_0784.md")
 print("CST 0.78.4 Player Animation Synchronization source milestone applied")
+
+# 0.78.5 Player Lifecycle & Respawn — source milestone only.
+copyfile("ci/cst_player_lifecycle.hpp","src/cst_player_lifecycle.hpp")
+remote=Path("src/remote_players.hpp")
+edit(remote,'#include "cst_player_equipment.hpp"', '#include "cst_player_equipment.hpp"\n#include "cst_player_lifecycle.hpp"')
+edit(remote,'    std::map<unsigned,Track> tracks;', '    std::map<unsigned,Track> tracks;\n    cst_player_life::History life_history;')
+edit(remote,'void clear(){tracks.clear();received=-1;}', 'void clear(){tracks.clear();life_history.clear();received=-1;}')
+edit(remote,'        if(received>=0&&now-received>1.5)clear();', '''        // Validate the entire snapshot before changing tracks or freshness.
+        // Old generations must not evict an already respawned player.
+        auto proposed=life_history;
+        for(const auto& p:ps)
+            if(p.id!=self&&!proposed.accept(p.id,p.binding,p.incarnation,p.alive,p.level))return;
+        life_history=std::move(proposed);
+        if(received>=0&&now-received>1.5)tracks.clear();''')
+copyfile("ci/player_lifecycle_test.cpp","tests/player_lifecycle_test.cpp")
+# The replica test previously reused an older binding after testing a newer
+# one. Keep parser coverage but use the current identity for visual tests.
+# Copy the updated regression fixtures after the earlier overlay copies.
+copyfile("ci/replica_identity_test.cpp","tests/replica_identity_test.cpp")
+copyfile("ci/network_interpolation_test.cpp","tests/network_interpolation_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_player_lifecycle_test tests/player_lifecycle_test.cpp)\nadd_test(NAME player_lifecycle COMMAND cst_player_lifecycle_test)\n")
+copyfile("ci/PLAYER_LIFECYCLE_0785.md","ci-runtime/PLAYER_LIFECYCLE_0785.md")
+print("CST 0.78.5 Player Lifecycle & Respawn source milestone applied")

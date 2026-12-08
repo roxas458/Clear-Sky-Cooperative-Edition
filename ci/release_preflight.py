@@ -389,7 +389,7 @@ if "--generated" in sys.argv:
     assert 'LL_BoneID(pSettings->r_string(section,"light_trace_bone"))' in remote_visual
     assert "item.trace_bone,item.trace_visible,torch_on)" in remote_visual
     assert "torch_light_->set_active(false)" in remote_visual and "torch_light_.destroy()" in remote_visual
-    assert apply_pose.index("previous_motion_=p.motion;previous_grounding_=grounding;\n        }") < apply_pose.index("update_torso(") < apply_pose.index("anim->UpdateTracks()")
+    assert apply_pose.index("previous_cycle_=desired;pose_cycle_initialized_=true;") < apply_pose.index("update_torso(") < apply_pose.index("anim->UpdateTracks()")
     assert 'actor_bone(*skeleton,one_hand?"weapon_bone2":"weapon_bone1")' in remote_visual
     assert "cst_equipment::held_transform(held_.transform,hand,guide,XFORM(),held_.offset)" in remote_visual
     assert "appearance_cache_.read(p.appearance,cst_equipment::parse_presentation,reused)" in apply_pose
@@ -408,6 +408,10 @@ if "--generated" in sys.argv:
     assert 'std::clamp(now-t.delay,q.front().time,q.back().time)' in player_buffer
     assert "add_test(NAME network_interpolation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "add_test(NAME player_animation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert "add_test(NAME player_lifecycle " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert "life_history=std::move(proposed);" in player_buffer
+    assert "life_history.clear();" in player_buffer
+    assert (root / "ci-runtime/PLAYER_LIFECYCLE_0785.md").is_file()
     assert (root / "src/cst_player_animation.hpp").read_bytes() == (root / "upstream/src/xrGame/cst_player_animation.hpp").read_bytes()
     assert (root / "ci-runtime/PLAYER_ANIMATION_0784.md").is_file()
     assert (root / "ci-runtime/NETWORK_INTERPOLATION_0783.md").is_file()

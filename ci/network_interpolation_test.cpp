@@ -42,11 +42,11 @@ int main(){
     // New identity, mesh, death and map transitions cannot interpolate old poses.
     p.x=22.f;p.appearance="model_b";players.update({p},1,4.7);
     CHECK(players.visible("marsh",4.7)[0].x==22.f);
-    p.x=23.f;++p.incarnation;players.update({p},1,4.8);
+    p.x=23.f;++p.incarnation;++p.binding;players.update({p},1,4.8);
     CHECK(players.visible("marsh",4.8)[0].x==23.f);
-    p.x=24.f;p.alive=0;players.update({p},1,4.9);
+    p.x=24.f;p.alive=0;++p.binding;players.update({p},1,4.9);
     CHECK(players.visible("marsh",4.9)[0].x==24.f);
-    p.x=25.f;p.level="cordon";players.update({p},1,5.);
+    p.x=25.f;p.level="cordon";++p.binding;players.update({p},1,5.);
     CHECK(players.visible("marsh",5.).empty());
     CHECK(players.visible("cordon",5.)[0].x==25.f);
     CHECK(players.visible("cordon",6.51).empty());
