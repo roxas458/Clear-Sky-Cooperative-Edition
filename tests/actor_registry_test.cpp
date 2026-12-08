@@ -1,8 +1,8 @@
-#include "../src/cst_actor_registry.hpp"
-#include "../src/cst_native_transfer.hpp"
-#include "../src/cst_give_client.hpp"
+#include "../src/csce_actor_registry.hpp"
+#include "../src/csce_native_transfer.hpp"
+#include "../src/csce_give_client.hpp"
 #include <cassert>
-#include "../src/cst_character_archive.hpp"
+#include "../src/csce_character_archive.hpp"
 struct CharacterDisk {
     bool fault=false;
     std::map<std::string,std::string> files;
@@ -10,7 +10,7 @@ struct CharacterDisk {
     bool save(const char* name,const std::string& out){if(fault)return false;files[name]=out;return true;}
 };
 #include <iostream>
-using namespace cst_actor_registry;
+using namespace csce_actor_registry;
 int main(){
     Registry r;const auto t=Clock::now();
     assert(!r.observe(1,1,65535,1,"marsh",1,t));
@@ -134,7 +134,7 @@ int main(){
     const auto sb=give.current(1,t)->binding,tb=give.current(2,t)->binding;
     const auto rev=give.inventory_record(1,t)->revision;
     const auto original_inventory=give.inventory_view(1,1,t);
-    using cst_native_transfer::preview;
+    using csce_native_transfer::preview;
     assert(preview(give,1,2,sb,tb,rev,3,true,t).find("NATIVEGIVECHECK 1 ")==0);
     assert(preview(give,1,2,sb,tb,rev,3,true,t).find("bandage 900")!=std::string::npos);
     assert(preview(give,1,2,sb,tb,rev,3,false,t)=="ERR native_give_distance");
@@ -146,20 +146,20 @@ int main(){
     assert(preview(give,1,2,sb,tb,rev,3,true,t+std::chrono::seconds(4))=="ERR native_give_identity");
     assert(give.inventory_view(1,1,t)==original_inventory); // no mutation
     // Negotiation cannot mutate the native inventories or create an item.
-    cst_give_client::Selection selection{2,0,3,tb,"marsh",{"bandage",900,1,0}};
-    const auto command=cst_give_client::select(selection);
-    assert(cst_give_client::command(command));
+    csce_give_client::Selection selection{2,0,3,tb,"marsh",{"bandage",900,1,0}};
+    const auto command=csce_give_client::select(selection);
+    assert(csce_give_client::command(command));
     std::istringstream selection_wire(command.substr(command.find(' ')+1));
-    cst_give_client::Selection parsed_selection;
-    assert(cst_give_client::read_selection(selection_wire,parsed_selection)&&parsed_selection==selection);
-    assert(!cst_give_client::command(command+" 1"));
-    assert(!cst_give_client::command("NATIVEGIVEINBOX\nHIDE"));
-    assert(!cst_give_client::command("NATIVEGIVEDECIDE 1 1 1 deliver"));
-    assert(cst_give_client::command("NATIVEGIVEINBOX"));
-    cst_native_transfer::Book book;
+    csce_give_client::Selection parsed_selection;
+    assert(csce_give_client::read_selection(selection_wire,parsed_selection)&&parsed_selection==selection);
+    assert(!csce_give_client::command(command+" 1"));
+    assert(!csce_give_client::command("NATIVEGIVEINBOX\nHIDE"));
+    assert(!csce_give_client::command("NATIVEGIVEDECIDE 1 1 1 deliver"));
+    assert(csce_give_client::command("NATIVEGIVEINBOX"));
+    csce_native_transfer::Book book;
     bool is_nearby=true;
     auto close=[&](unsigned,unsigned){return is_nearby;};
-    cst_native_transfer::Request req{1,2,3,sb,tb,rev,1};
+    csce_native_transfer::Request req{1,2,3,sb,tb,rev,1};
     const auto pending=book.request(give,req,close,t);
     assert(pending.find(" pending bandage 900")!=std::string::npos);
     assert(book.request(give,req,close,t)==pending);
@@ -168,12 +168,12 @@ int main(){
     auto next_req=req;next_req.nonce=2;
     assert(book.request(give,next_req,close,t)=="ERR native_give_busy");
     assert(book.inbox(give,2,close,t).find("NATIVEGIVEINBOX 1 1 | ")==0);
-    cst_give_client::Row parsed_row;std::vector<cst_give_client::Row> parsed_inbox;
-    assert(cst_give_client::state(pending,parsed_row)&&parsed_row.from==1&&parsed_row.to==2);
-    assert(cst_give_client::inbox(book.inbox(give,2,close,t),2,parsed_inbox)&&parsed_inbox.size()==1);
-    assert(cst_give_client::command(cst_give_client::decide(parsed_inbox.front(),"accept")));
-    assert(!cst_give_client::inbox(book.inbox(give,2,close,t),3,parsed_inbox));
-    assert(!cst_give_client::state(pending+" extra",parsed_row));
+    csce_give_client::Row parsed_row;std::vector<csce_give_client::Row> parsed_inbox;
+    assert(csce_give_client::state(pending,parsed_row)&&parsed_row.from==1&&parsed_row.to==2);
+    assert(csce_give_client::inbox(book.inbox(give,2,close,t),2,parsed_inbox)&&parsed_inbox.size()==1);
+    assert(csce_give_client::command(csce_give_client::decide(parsed_inbox.front(),"accept")));
+    assert(!csce_give_client::inbox(book.inbox(give,2,close,t),3,parsed_inbox));
+    assert(!csce_give_client::state(pending+" extra",parsed_row));
     assert(book.decide(give,1,1,sb,1,"accept",close,t)=="ERR native_give_recipient");
     assert(book.decide(give,3,1,sb,1,"status",close,t)=="ERR native_give_identity");
     auto approval=book.decide(give,2,1,sb,1,"accept",close,t);
@@ -195,22 +195,22 @@ int main(){
     assert(book.decide(give,1,1,sb,3,"status",close,t).find(" invalidated ")!=std::string::npos);
     assert(book.inbox(give,2,close,t)=="ERR native_give_identity");
     CharacterDisk disk;
-    cst_catalog::Record campaign;campaign.campaign="marsh";campaign.owner="Host";
+    csce_catalog::Record campaign;campaign.campaign="marsh";campaign.owner="Host";
     campaign.players={{"host",1},{"guest",2}};
-    cst_character_archive::Record character;
+    csce_character_archive::Record character;
     character.campaign="marsh";character.name="guest";character.participant=2;
     character.checkpoint=1;character.checkpoint_size=128;character.checkpoint_sum=123;
     character.x=3;character.y=4;character.z=5;
     character.presentation="-~800:500:20:1:100";
     std::istringstream bag("0 1 marsh 1 1 1 3 detector 1000 2 1 E 3 65535");
-    assert(cst_native_inventory::read(bag,character.inventory));
-    cst_character_archive::Archive<CharacterDisk> archive;
+    assert(csce_native_inventory::read(bag,character.inventory));
+    csce_character_archive::Archive<CharacterDisk> archive;
     assert(archive.capture(disk,campaign,character)=="OK CHARACTER saved");
     const auto saved=disk.files.at("character_2.cst");
     character.x=9;
     assert(archive.capture(disk,campaign,character)=="OK CHARACTER unchanged");
     assert(disk.files.at("character_2.cst")==saved);
-    cst_character_archive::Archive<CharacterDisk> restarted;
+    csce_character_archive::Archive<CharacterDisk> restarted;
     assert(restarted.view(disk,campaign,2,1,128,123).find("CHARACTERREAD 2 BOUND")==0);
     assert(restarted.view(disk,campaign,2,1,128,456).find("CHARACTERREAD 2 MISMATCH")==0);
     assert(restarted.view(disk,campaign,2,1,129,123).find("CHARACTERREAD 2 MISMATCH")==0);
@@ -234,8 +234,8 @@ int main(){
     // Old archives remain readable, but cannot be certified by revision alone.
     CharacterDisk old_disk;
     auto old_character=character;old_character.checkpoint_size=old_character.checkpoint_sum=0;
-    old_disk.files["character_2.cst"]=cst_character_archive::encode(old_character);
-    cst_character_archive::Archive<CharacterDisk> old_archive;
+    old_disk.files["character_2.cst"]=csce_character_archive::encode(old_character);
+    csce_character_archive::Archive<CharacterDisk> old_archive;
     assert(old_archive.view(old_disk,campaign,2,1,128,123).find("CHARACTERREAD 2 UNVERIFIED")==0);
     assert(old_archive.capture(old_disk,campaign,character)=="ERR character_archive_unverified");
     character.checkpoint=2;
@@ -243,26 +243,26 @@ int main(){
     assert(old_archive.view(old_disk,campaign,2,2,128,123).find("CHARACTERREAD 2 BOUND")==0);
     // Real inventory observations cannot infer ownership transfer from
     // equal local IDs or partial scans; distinguish slot and item changes.
-    using cst_native_inventory::Snapshot;
+    using csce_native_inventory::Snapshot;
     Snapshot before,after;
     std::istringstream scan_a("0 1 marsh 3 1 3 3 detector 1000 2 1 4 bread 900 1 0 5 bandage 1000 1 0 E 3 65535");
     std::istringstream scan_b("0 1 marsh 3 1 3 3 detector 800 1 0 4 medkit 900 1 0 6 bread 1000 1 0 E 65535 65535");
-    assert(cst_native_inventory::read(scan_a,before)&&cst_native_inventory::read(scan_b,after));
-    auto changes=cst_native_inventory::compare(before,after);
+    assert(csce_native_inventory::read(scan_a,before)&&csce_native_inventory::read(scan_b,after));
+    auto changes=csce_native_inventory::compare(before,after);
     assert(changes.known&&changes.added==1&&changes.removed==1&&changes.replaced==1&&
         changes.relocated==1&&changes.condition_changed==1&&changes.active_changed);
-    cst_native_inventory::Store observations;
+    csce_native_inventory::Store observations;
     assert(observations.put(1,1,before,t)&&observations.put(1,1,after,t));
     assert(observations.current(1,1,t)->changes.replaced==1);
     assert(observations.put(1,1,after,t));
     assert(observations.current(1,1,t)->changes.replaced==1);
     after.complete=false;
-    assert(!cst_native_inventory::compare(before,after).known);
+    assert(!csce_native_inventory::compare(before,after).known);
     assert(observations.put(1,1,after,t)&&!observations.current(1,1,t)->changes.known);
     assert(observations.put(1,2,before,t)&&!observations.current(1,2,t)->changes.known);
     for(const auto* malformed:{"-4294967296 1 marsh 0 1 0","0 +1 marsh 0 1 0",
         "0 1 marsh 0 01 0","0 1 marsh 0 1 0 E -1 65535","0 18446744073709551616 marsh 0 1 0"}){
-        std::istringstream bad(malformed);assert(!cst_native_inventory::read(bad,after));
+        std::istringstream bad(malformed);assert(!csce_native_inventory::read(bad,after));
     }
     std::cout<<"PASS actor lifecycle, inventory observation changes and durable character observations\n";
 }

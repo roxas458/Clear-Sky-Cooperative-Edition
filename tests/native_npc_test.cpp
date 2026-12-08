@@ -1,8 +1,8 @@
-#include "../engine/cst_native_npc.hpp"
+#include "../engine/csce_native_npc.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
-using namespace cst_native;
+using namespace csce_native;
 int main(){
     Entity host{7,"npc","marsh","team_1",2,0,0,1};
     host.detail={true,101,"stalker","guide","actors\\stalker_nebo\\stalker_nebo_1.ogf",0,.75f};

@@ -1,8 +1,8 @@
-#include "../upstream/src/xrGame/cst_zone_mailbox.hpp"
+#include "../upstream/src/xrGame/csce_zone_mailbox.hpp"
 #include <iostream>
 
 int main(){
-    using namespace cst_zone;
+    using namespace csce_zone;
     Mailbox box;
     Snapshot snap;
     snap.owner=1;snap.revision=7;snap.census.scope="marsh";

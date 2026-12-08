@@ -1,7 +1,7 @@
-#include "../engine/cst_world_adapter.hpp"
+#include "../engine/csce_world_adapter.hpp"
 #include <cassert>
 #include <iostream>
-int main(){using namespace cst_adapter;
+int main(){using namespace csce_adapter;
  Entity e{1,"npc","marsh","team_1",1,2,3,1};
  auto batch=capture("marsh",1234567890123ULL,{e,e,{2,"mutant","other","team_2",1,2,3,1}});
  assert(batch=="WBEGIN\nWMETA 1234567890123 unknown\nWENTITY 1 npc marsh team_1 1 2 3 1\nWCOMMIT");

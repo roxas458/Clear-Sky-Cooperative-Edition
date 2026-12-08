@@ -1,11 +1,11 @@
-#include "../src/cst_scale_metrics.hpp"
+#include "../src/csce_scale_metrics.hpp"
 #include <cassert>
 #include <iostream>
 int main(){
-    cst_scale::Metrics m;
+    csce_scale::Metrics m;
     {
-        cst_scale::Connection a(m);
-        {cst_scale::Connection b(m);
+        csce_scale::Connection a(m);
+        {csce_scale::Connection b(m);
          assert(m.active==2&&m.peak_active==2&&m.accepted==2);}
         assert(m.active==1);
         m.request(10,"NETSAME",20);m.transmit(7,true);

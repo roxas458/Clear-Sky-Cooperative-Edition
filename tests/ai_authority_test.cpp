@@ -1,8 +1,8 @@
-#include "../engine/cst_ai_authority.hpp"
+#include "../engine/csce_ai_authority.hpp"
 #include <cassert>
 #include <iostream>
 #include <limits>
-using namespace cst_ai_authority;
+using namespace csce_ai_authority;
 int main(){
     const auto first=current();
     assert(valid(first,1250,100));

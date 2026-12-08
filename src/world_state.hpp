@@ -7,8 +7,8 @@
 #include <string>
 #include <locale>
 #include <chrono>
-#include "cst_npc_detail.hpp"
-namespace cst {
+#include "csce_npc_detail.hpp"
+namespace csce {
 inline constexpr unsigned entity_limit=2048;
 inline constexpr unsigned world_capacity=2u*1024u*1024u;
 inline constexpr unsigned wire_capacity=4u*1024u*1024u;
@@ -19,7 +19,7 @@ inline bool world_token(const std::string& s) {
 }
 inline bool world_end(std::istringstream& s) {s>>std::ws; return s.eof();}
 inline bool world_coord(float x) {return std::isfinite(x)&&std::abs(x)<=100000;}
-struct Entity {unsigned id=0; std::string kind,level,group; float x=0,y=0,z=0; unsigned alive=1; cst_detail::Detail detail{};};
+struct Entity {unsigned id=0; std::string kind,level,group; float x=0,y=0,z=0; unsigned alive=1; csce_detail::Detail detail{};};
 struct Squad {unsigned id=0; std::string faction,level,point;};
 struct Snapshot {
     uint64_t revision=0; unsigned owner=0; uint64_t game_time=0; std::string weather="unknown";
@@ -38,7 +38,7 @@ struct WorldState {
         if(op=="WORLD" && world_end(in)) {
             if(expired()) host_changed();
             std::ostringstream out; out.imbue(std::locale::classic()); out<<std::setprecision(9)<<"WORLD "<<live.revision<<' '<<live.owner<<' '<<live.game_time<<' '<<live.weather;
-            for(const auto& [key,e]:live.entities) {out<<" | E "<<key<<' '<<e.kind<<' '<<e.level<<' '<<e.group<<' '<<e.x<<' '<<e.y<<' '<<e.z<<' '<<e.alive; cst_detail::write(out,e.detail);}
+            for(const auto& [key,e]:live.entities) {out<<" | E "<<key<<' '<<e.kind<<' '<<e.level<<' '<<e.group<<' '<<e.x<<' '<<e.y<<' '<<e.z<<' '<<e.alive; csce_detail::write(out,e.detail);}
             for(const auto& [key,s]:live.squads) out<<" | S "<<key<<' '<<s.faction<<' '<<s.level<<' '<<s.point;
             for(const auto& [key,n]:live.factions) out<<" | G "<<key<<' '<<n;
             return out.str();
@@ -55,7 +55,7 @@ struct WorldState {
         }
         if(op=="WENTITY") {
             Entity e;
-            if(!(in>>e.id>>e.kind>>e.level>>e.group>>e.x>>e.y>>e.z>>e.alive)||!cst_detail::read(in,e.detail)||!e.id||e.id>1000000000|| (e.kind!="npc"&&e.kind!="mutant")||!world_token(e.level)||!world_token(e.group)||!world_coord(e.x)||!world_coord(e.y)||!world_coord(e.z)||e.alive>1) return "ERR invalid_entity";
+            if(!(in>>e.id>>e.kind>>e.level>>e.group>>e.x>>e.y>>e.z>>e.alive)||!csce_detail::read(in,e.detail)||!e.id||e.id>1000000000|| (e.kind!="npc"&&e.kind!="mutant")||!world_token(e.level)||!world_token(e.group)||!world_coord(e.x)||!world_coord(e.y)||!world_coord(e.z)||e.alive>1) return "ERR invalid_entity";
             if(staged.entities.size()>=entity_limit&&!staged.entities.count(e.id)) return "ERR entity_limit";
             staged.entities[e.id]=e;return "OK WENTITY";
         }

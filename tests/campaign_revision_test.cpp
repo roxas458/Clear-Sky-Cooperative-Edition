@@ -1,11 +1,11 @@
-#include "../src/cst_campaign_revision.hpp"
+#include "../src/csce_campaign_revision.hpp"
 #include <cassert>
 struct Player {std::string level;};
 int main(){
-    cst_revision::Campaign c;cst_story::Store story;
+    csce_revision::Campaign c;csce_story::Store story;
     std::map<unsigned,Player> players{{1,{"marsh"}},{2,{"marsh"}}};
-    auto t=cst_story::Clock::now();
-    cst_story::Journal j;j.map="marsh";j.complete=true;j.active="intro";
+    auto t=csce_story::Clock::now();
+    csce_story::Journal j;j.map="marsh";j.complete=true;j.active="intro";
     j.tasks["intro"]={0,1,"112"};
     story.members[1]={j,false,t};story.members[2]={j,false,t};
     c.refresh(story,1,players,t);

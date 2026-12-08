@@ -17,7 +17,7 @@
 #include "character_info.h"
 #include "specific_character.h"
 #ifdef XRGAME_EXPORTS
-#include "../xrGame/cst_npc_detail.hpp"
+#include "../xrGame/csce_npc_detail.hpp"
 #endif
 #endif
 
@@ -1958,5 +1958,5 @@ void CSE_ALifeOnlineOfflineGroup::FillProps(LPCSTR pref, PropItemVec& values) { 
 #endif
 
 #ifdef XRGAME_EXPORTS
-#include "cst_spawn_profile_native.inc"
+#include "csce_spawn_profile_native.inc"
 #endif

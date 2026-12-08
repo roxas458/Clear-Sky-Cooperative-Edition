@@ -8,8 +8,8 @@
 
 #include "pch_script.h"
 #include "movement_manager.h"
-#include "cst_ai_authority.hpp"
-#include "cst_npc_motion.hpp"
+#include "csce_ai_authority.hpp"
+#include "csce_npc_motion.hpp"
 #include "movement_manager_space.h"
 #include "game_location_selector.h"
 #include "level_location_selector.h"
@@ -158,7 +158,7 @@ void CMovementManager::update_path()
     if(m_cst_exact&&cst_follow_active()){
         const auto& at=object().Position();
         if(object().ai_location().level_vertex_id()==m_cst_vertex&&
-           cst_npc_motion::path_settled(at.x-m_cst_goal.x,at.y-m_cst_goal.y,at.z-m_cst_goal.z)){
+           csce_npc_motion::path_settled(at.x-m_cst_goal.x,at.y-m_cst_goal.y,at.z-m_cst_goal.z)){
             // The stalker movement update already selects Stand for this
             // reached host point. Do not construct a path to itself.
             return;
@@ -169,7 +169,7 @@ void CMovementManager::update_path()
             const bool old_finite=std::isfinite(old.x)&&std::isfinite(old.y)&&std::isfinite(old.z);
             const bool old_inside=old_finite&&graph.inside(m_cst_vertex,old);
             const bool old_accessible=old_inside&&restrictions().accessible(old);
-            if(cst_ai_authority::detail_goal_changed(old_inside,old_accessible,
+            if(csce_ai_authority::detail_goal_changed(old_inside,old_accessible,
                 old.x-m_cst_goal.x,old.y-m_cst_goal.y,old.z-m_cst_goal.z)){
                 detail().set_dest_position(m_cst_goal);
                 m_path_actuality=false;
@@ -487,6 +487,6 @@ Fvector CMovementManager::target_position() const
     return (detail().path()[detail().last_patrol_point()].position);
 }
 
-#include "cst_npc_follow.inc"
+#include "csce_npc_follow.inc"
 
 

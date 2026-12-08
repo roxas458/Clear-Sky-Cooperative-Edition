@@ -1,8 +1,8 @@
 #pragma once
 #include <string>
 #ifdef _WIN32
-#include "cst_native_model.hpp"
-#include "cst_pre_session.hpp"
+#include "csce_native_model.hpp"
+#include "csce_pre_session.hpp"
 #endif
 #include "xrUICore/Windows/UIWindow.h"
 
@@ -119,10 +119,10 @@ protected:
     void CstPanelRefresh();
     bool CstPanelMouse(EUIMessages action);
     std::string m_cst_campaign="story_01",m_cst_name="Host",m_cst_guest_name="Guest",m_cst_ip="127.0.0.1",m_cst_status,m_cst_backup;
-    cst_native::Page m_cst_page=cst_native::Page::Home,m_cst_browser_return=cst_native::Page::Home;
-    cst_native::Action m_cst_field=cst_native::Action::Name;
-    cst_native::Editor m_cst_editor;
-    std::vector<cst_native::Row> m_cst_rows;
+    csce_native::Page m_cst_page=csce_native::Page::Home,m_cst_browser_return=csce_native::Page::Home;
+    csce_native::Action m_cst_field=csce_native::Action::Name;
+    csce_native::Editor m_cst_editor;
+    std::vector<csce_native::Row> m_cst_rows;
     std::vector<std::string> m_cst_entries,m_cst_saved;
     std::size_t m_cst_offset=0;
     bool m_cst_abandoned=false;
@@ -130,8 +130,8 @@ protected:
     void* m_cst_probe_pipe=nullptr;
     unsigned long long m_cst_probe_started=0,m_cst_probe_checked=0;
     std::string m_cst_detail,m_cst_browser_message;
-    std::vector<cst_native::ServerRow> m_cst_server_rows;
-    const cst_native::ServerRow* CstServer(const std::string& ip) const;
+    std::vector<csce_native::ServerRow> m_cst_server_rows;
+    const csce_native::ServerRow* CstServer(const std::string& ip) const;
     void CstRefresh();
     void CstStopProbe();
     void CstPollProbe();
@@ -146,12 +146,12 @@ protected:
     unsigned long long m_cst_room_sent=0;
     std::string m_cst_room_args;
     std::string m_cst_room_buffer,m_cst_room_message;
-    cst_pre::View m_cst_room_view;
+    csce_pre::View m_cst_room_view;
     void CstRoomStop();
     void CstRoomBegin(const std::string& args);
     void CstRoomSend(const char* op);
     void CstRoomPoll();
-    void CstPage(cst_native::Page page);
+    void CstPage(csce_native::Page page);
     void CstBack();
     std::string& CstField();
     unsigned m_cst_mode=0,m_cst_slots=4;

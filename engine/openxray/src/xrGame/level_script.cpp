@@ -9,7 +9,7 @@
 #include "pch_script.h"
 #include "Level.h"
 #include "ai/stalker/ai_stalker.h"
-#include "cst_native_player_lifetime.hpp"
+#include "csce_native_player_lifetime.hpp"
 #include "Actor.h"
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
@@ -54,9 +54,9 @@ static luabind::object cst_npc_players(unsigned observer_id,float radius)
     auto* npc=smart_cast<CAI_Stalker*>(Level().Objects.net_Find(static_cast<u16>(observer_id)));
     if(!npc||npc->getDestroy()||!npc->g_Alive())return result;
     const auto& pos=npc->Position();
-    const auto peers=cst_native_player::recognition.nearby(
+    const auto peers=csce_native_player::recognition.nearby(
         reinterpret_cast<std::uintptr_t>(&Level()),{pos.x,pos.y,pos.z,0.f},radius,
-        [&](const cst_native_player::Presence& peer){
+        [&](const csce_native_player::Presence& peer){
             const auto id=static_cast<u16>(peer.handle.id);
             auto* object=Level().Objects.net_Find(id);
             return object&&reinterpret_cast<std::uintptr_t>(object)==peer.handle.instance&&
@@ -1020,4 +1020,4 @@ void CLevel::script_register(lua_State* luaState)
     ];
 }
 
-#include "cst_cutscene_capture.inc"
+#include "csce_cutscene_capture.inc"

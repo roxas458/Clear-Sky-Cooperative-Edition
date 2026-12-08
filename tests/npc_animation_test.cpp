@@ -1,6 +1,6 @@
-#include "cst_finite_replay.hpp"
+#include "csce_finite_replay.hpp"
 #include <iostream>
-using namespace cst_rest_animation;
+using namespace csce_rest_animation;
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<'\n';return 1;}}while(0)
 int main(){
     FiniteReplay r;

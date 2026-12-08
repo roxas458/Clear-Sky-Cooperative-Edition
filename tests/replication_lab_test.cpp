@@ -1,7 +1,7 @@
-#include "../src/cst_replication_lab.hpp"
+#include "../src/csce_replication_lab.hpp"
 #include <cassert>
 int main(){
-    using namespace cst_lab;
+    using namespace csce_lab;
     Room room;room.configure(32);
     auto t=Clock::now();
     unsigned ids[32]{};

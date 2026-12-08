@@ -7,8 +7,8 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
-#include "cst_ai_authority.hpp"
-#include "cst_npc_motion.hpp"
+#include "csce_ai_authority.hpp"
+#include "csce_npc_motion.hpp"
 #include "stalker_movement_manager_base.h"
 #include "stalker_movement_manager_space.h"
 #include "script_entity_action.h"
@@ -574,14 +574,14 @@ void stalker_movement_manager_base::update(u32 time_delta)
     m_current = m_target;
     if(const auto* goal=cst_exact_goal()){
         const auto& at=object().Position();
-        const bool reached=cst_npc_motion::reached(at.x-goal->x,at.y-goal->y,at.z-goal->z,cst_was_moving);
+        const bool reached=csce_npc_motion::reached(at.x-goal->x,at.y-goal->y,at.z-goal->z,cst_was_moving);
         m_current.m_path_type=MovementManager::ePathTypeLevelPath;
         m_current.desired_position(goal);
         if(reached)m_current.m_movement_type=eMovementTypeStand;
         else {
             if(m_current.m_movement_type==eMovementTypeStand)m_current.m_movement_type=eMovementTypeWalk;
             if(m_current.m_movement_type==eMovementTypeWalk&&m_current.m_body_state==eBodyStateStand&&
-               cst_ai_authority::route_catchup(at.x-goal->x,at.y-goal->y,at.z-goal->z,cst_was_running))
+               csce_ai_authority::route_catchup(at.x-goal->x,at.y-goal->y,at.z-goal->z,cst_was_running))
                 m_current.m_movement_type=eMovementTypeRun;
         }
     }

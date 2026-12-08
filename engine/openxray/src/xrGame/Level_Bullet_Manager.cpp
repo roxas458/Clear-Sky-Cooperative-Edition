@@ -634,9 +634,9 @@ bool CBulletManager::trajectory_check_error(Fvector& previous_position, collide:
     // A client-only participant is not an ordinary engine hit target.
     // Keep stock world/object occlusion first, then consume a local game
     // contact without sending a native hit event to a reserved peer ID.
-    cst_peer_contacts::Hit peer_contact;
+    csce_peer_contacts::Hit peer_contact;
     const bool peer_hit=m_cst_local_actor!=u16(-1)&&bullet.parent_id==m_cst_local_actor&&
-        cst_peer_contacts::first(m_cst_peer_contacts,{start.x,start.y,start.z},
+        csce_peer_contacts::first(m_cst_peer_contacts,{start.x,start.y,start.z},
             {start_to_target.x,start_to_target.y,start_to_target.z},distance,peer_contact);
     const float query_range=peer_hit?peer_contact.distance:distance;
     collide::ray_defs RD(start, start_to_target, query_range, CDB::OPT_FULL_TEST, collide::rqtBoth);
@@ -933,8 +933,8 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
         auto* actor=smart_cast<CActor*>(Level().CurrentControlEntity());
         if(actor&&actor->g_Alive()){
             m_cst_local_actor=actor->ID();
-            m_cst_peer_contacts=cst_native_player::recognition.contacts(
-                reinterpret_cast<std::uintptr_t>(&Level()),[&](const cst_native_player::Presence& peer){
+            m_cst_peer_contacts=csce_native_player::recognition.contacts(
+                reinterpret_cast<std::uintptr_t>(&Level()),[&](const csce_native_player::Presence& peer){
                     const auto id=static_cast<u16>(peer.handle.id);
                     auto* object=Level().Objects.net_Find(id);
                     return object&&reinterpret_cast<std::uintptr_t>(object)==peer.handle.instance&&

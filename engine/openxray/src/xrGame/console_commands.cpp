@@ -60,7 +60,7 @@
 #endif // DEBUG
 
 string_path g_last_saved_game;
-#include "cst_save_consumer.inc"
+#include "csce_save_consumer.inc"
 
 #ifdef DEBUG
 extern float air_resistance_epsilon;

@@ -186,7 +186,7 @@ public:
 
     IC void clear_ids() {
         // QuickLoad normally removes all client objects before this call.
-        if(!m_cst_peer_ids.empty())Msg("! [CST] transient reservations survived ID reset");
+        if(!m_cst_peer_ids.empty())Msg("! [CSCE] transient reservations survived ID reset");
         m_cst_peer_ids.clear();
         m_tID_Generator = id_generator_type();
     }

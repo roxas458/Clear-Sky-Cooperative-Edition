@@ -3,7 +3,7 @@
 #include "alife_registry_wrappers.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "GameTask.h"
-#include "cst_quest_execution.hpp"
+#include "csce_quest_execution.hpp"
 #include "Level.h"
 #include "map_manager.h"
 #include "map_location.h"
@@ -229,9 +229,9 @@ void CGameTaskManager::UpdateTasks()
                         cst_local_root+=st==eTaskStateCompleted?'2':st==eTaskStateInProgress?'1':st==eTaskStateFail?'0':'x';
                     }
                 }
-                const bool cst_root_ready=cst_quest_execution::Gate::root_ready(cst_local_root);
+                const bool cst_root_ready=csce_quest_execution::Gate::root_ready(cst_local_root);
                 if(state==eTaskStateInProgress&&(i!=ROOT_TASK_OBJECTIVE||cst_root_ready)&&
-                   cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&
+                   csce_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&
                    t->m_ReceiveTime==t->m_TimeToComplete&&
                    !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&
                    obj.m_complete_lua_functions.empty()&&obj.m_fail_lua_functions.empty()&&
@@ -242,14 +242,14 @@ void CGameTaskManager::UpdateTasks()
                     bool valid=true;
                     for(const auto& flag:obj.m_completeInfos){
                         const char* key=flag.c_str();
-                        if(!key||!cst_story::token(key)){valid=false;break;}
+                        if(!key||!csce_story::token(key)){valid=false;break;}
                         required.emplace_back(key);
                     }
-                    if(valid&&cst_quest_execution::gate.completed(
+                    if(valid&&csce_quest_execution::gate.completed(
                         Level().name().c_str()?Level().name().c_str():"",
                         t->m_ID.c_str()?t->m_ID.c_str():"",
                         static_cast<unsigned>(t->GetTaskType()),static_cast<unsigned>(objectives),
-                        static_cast<unsigned>(i),required,cst_story::Clock::now(),cst_local_root)){
+                        static_cast<unsigned>(i),required,csce_story::Clock::now(),cst_local_root)){
                         state=eTaskStateCompleted;cst_remote_completion=true;
                     }
                 }
@@ -259,32 +259,32 @@ void CGameTaskManager::UpdateTasks()
                 // No root task, Lua predicates, scripted side effects or
                 // info-portion grants are eligible for this first gate.
                 if(state==eTaskStateCompleted&&i!=ROOT_TASK_OBJECTIVE&&
-                   cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&
+                   csce_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&
                    t->m_ReceiveTime==t->m_TimeToComplete&&
                    !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&
                    obj.m_complete_lua_functions.empty()&&obj.m_fail_lua_functions.empty()&&
                    obj.m_lua_functions_on_complete.empty()&&obj.m_lua_functions_on_fail.empty()&&
                    obj.m_infos_on_complete.empty()&&obj.m_infos_on_fail.empty()&&
                    !obj.m_pScriptHelper.not_empty()&&
-                   !cst_quest_execution::gate.permits(Level().name().c_str()?Level().name().c_str():"",
+                   !csce_quest_execution::gate.permits(Level().name().c_str()?Level().name().c_str():"",
                        t->m_ID.c_str()?t->m_ID.c_str():"",static_cast<unsigned>(t->GetTaskType()),
                        static_cast<unsigned>(objectives),static_cast<unsigned>(i)))continue;
                 // Delay only comparable declarative roots while host is
                 // still in progress. Local story is never permanently blocked.
                 if(state==eTaskStateCompleted&&i==ROOT_TASK_OBJECTIVE&&cst_root_ready&&
-                   cst_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&
+                   csce_quest_execution::supported_type(static_cast<unsigned>(t->GetTaskType()))&&
                    t->m_ReceiveTime==t->m_TimeToComplete&&
                    !obj.m_completeInfos.empty()&&obj.m_failInfos.empty()&&
                    obj.m_complete_lua_functions.empty()&&obj.m_fail_lua_functions.empty()&&
                    obj.m_lua_functions_on_complete.empty()&&obj.m_lua_functions_on_fail.empty()&&
                    obj.m_infos_on_complete.empty()&&obj.m_infos_on_fail.empty()&&
                    !obj.m_pScriptHelper.not_empty()&&
-                   !cst_quest_execution::gate.root_permits(Level().name().c_str()?Level().name().c_str():"",
+                   !csce_quest_execution::gate.root_permits(Level().name().c_str()?Level().name().c_str():"",
                        t->m_ID.c_str()?t->m_ID.c_str():"",static_cast<unsigned>(t->GetTaskType()),cst_local_root))
                     continue;
                 if ((state == eTaskStateFail) || (state == eTaskStateCompleted)){
                     if(cst_remote_completion)
-                        Msg("[CST quest] Confirmed host objective %s:%u",t->m_ID.c_str(),unsigned(i));
+                        Msg("[CSCE quest] Confirmed host objective %s:%u",t->m_ID.c_str(),unsigned(i));
                     SetTaskState(t, state, i);
                 }
             }

@@ -1,8 +1,8 @@
-#include "cst_ai_authority.hpp"
+#include "csce_ai_authority.hpp"
 #include <iostream>
 #include <limits>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<'\n';return 1;}}while(0)
-using namespace cst_ai_authority;
+using namespace csce_ai_authority;
 int main(){
     CHECK(!route_catchup(3.99f,0,0,false));
     CHECK(route_catchup(4,0,0,false));

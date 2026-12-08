@@ -1,51 +1,51 @@
 #include "net.hpp"
-#include "cst_netopt.hpp"
+#include "csce_netopt.hpp"
 #include "remote_players.hpp"
 #include "world_state.hpp"
-#include "cst_session.hpp"
-#include "cst_world_authority.hpp"
-#include "cst_party.hpp"
-#include "cst_lobby.hpp"
-#include "cst_inventory.hpp"
-#include "cst_native_stash.hpp"
-#include "cst_teamplay.hpp"
-#include "cst_persistent_world.hpp"
-#include "cst_save_history.hpp"
-#include "cst_campaign_catalog.hpp"
-#include "cst_actor_registry.hpp"
-#include "cst_player_equipment.hpp"
-#include "cst_native_transfer.hpp"
+#include "csce_session.hpp"
+#include "csce_world_authority.hpp"
+#include "csce_party.hpp"
+#include "csce_lobby.hpp"
+#include "csce_inventory.hpp"
+#include "csce_native_stash.hpp"
+#include "csce_teamplay.hpp"
+#include "csce_persistent_world.hpp"
+#include "csce_save_history.hpp"
+#include "csce_campaign_catalog.hpp"
+#include "csce_actor_registry.hpp"
+#include "csce_player_equipment.hpp"
+#include "csce_native_transfer.hpp"
 #include <random>
-#include "cst_give_client.hpp"
-#include "cst_character_archive.hpp"
-#include "cst_unified_alife.hpp"
-#include "cst_world_archive.hpp"
-#include "cst_campaign_boot.hpp"
-#include "cst_cutscene.hpp"
-#include "cst_dialogue.hpp"
-#include "cst_campaign_progress.hpp"
-#include "cst_campaign_revision.hpp"
-#include "cst_shared_saves.hpp"
-#include "cst_character_profiles.hpp"
-#include "cst_server_browser.hpp"
-#include "cst_scale_metrics.hpp"
-static cst_scale::Metrics cst_transport_metrics;
-#include "cst_replication_lab.hpp"
-static cst_lab::Room cst_replication_lab;
+#include "csce_give_client.hpp"
+#include "csce_character_archive.hpp"
+#include "csce_unified_alife.hpp"
+#include "csce_world_archive.hpp"
+#include "csce_campaign_boot.hpp"
+#include "csce_cutscene.hpp"
+#include "csce_dialogue.hpp"
+#include "csce_campaign_progress.hpp"
+#include "csce_campaign_revision.hpp"
+#include "csce_shared_saves.hpp"
+#include "csce_character_profiles.hpp"
+#include "csce_server_browser.hpp"
+#include "csce_scale_metrics.hpp"
+static csce_scale::Metrics cst_transport_metrics;
+#include "csce_replication_lab.hpp"
+static csce_lab::Room cst_replication_lab;
 static bool cst_lab_enabled=false;
-#include "cst_admin.hpp"
-static cst_admin::Gate cst_access;
-#include "cst_pre_session.hpp"
-#include "cst_local_service.hpp"
-#include "cst_combat_journal.hpp"
-static cst_pre::Room cst_pre_room;
-static cst_combat::Journal cst_combat_journal;
-#include "cst_interactions.hpp"
-#include "cst_dynamic_world.hpp"
-#include "cst_story.hpp"
-#include "cst_quest_progress.hpp"
-#include "cst_campaign_recovery.hpp"
-#include "cst_zone_census.hpp"
+#include "csce_admin.hpp"
+static csce_admin::Gate cst_access;
+#include "csce_pre_session.hpp"
+#include "csce_local_service.hpp"
+#include "csce_combat_journal.hpp"
+static csce_pre::Room cst_pre_room;
+static csce_combat::Journal cst_combat_journal;
+#include "csce_interactions.hpp"
+#include "csce_dynamic_world.hpp"
+#include "csce_story.hpp"
+#include "csce_quest_progress.hpp"
+#include "csce_campaign_recovery.hpp"
+#include "csce_zone_census.hpp"
 #include <atomic>
 #include <cmath>
 #include <iostream>
@@ -55,44 +55,44 @@ static cst_combat::Journal cst_combat_journal;
 #include <thread>
 #include <cctype>
 #include <iomanip>
-#include "cst_travel.hpp"
-#include "cst_campaign_gate.hpp"
-#include "cst_checkpoint.hpp"
-struct Player { std::string name, level; float x=0,y=0,z=0,yaw=0; unsigned motion=0,outfit=0; std::string faction="-"; unsigned alive=1; cst_sync::Clock::time_point presence_at{}; };
+#include "csce_travel.hpp"
+#include "csce_campaign_gate.hpp"
+#include "csce_checkpoint.hpp"
+struct Player { std::string name, level; float x=0,y=0,z=0,yaw=0; unsigned motion=0,outfit=0; std::string faction="-"; unsigned alive=1; csce_sync::Clock::time_point presence_at{}; };
 struct World {
     std::mutex mutex;
     unsigned next=1, host=0;
     std::map<unsigned,Player> players;
     std::map<std::string,bool> flags;
-    cst::WorldState alife;
-    cst_sync::Session coop;
-    cst_authority::Scope authority;
-    cst_inv::Ledger inventory;
-    cst_persist::Disk disk;
-    cst_catalog::Campaign<cst_persist::Disk> campaign;
-    cst_progress::Progress<cst_persist::Disk> progress;
-    cst_shared_saves::Store<cst_persist::Disk> shared_saves;
-    cst_actor_registry::Registry actor_registry;
-    cst_native_transfer::Book native_give;
-    cst_delivery::Journal<cst_persist::Disk> delivery;
-    struct DeliveryPeer {uint64_t binding; cst_actor_registry::Clock::time_point at; bool caught_up; unsigned issued; cst_actor_registry::Clock::time_point issued_at{};};
+    csce::WorldState alife;
+    csce_sync::Session coop;
+    csce_authority::Scope authority;
+    csce_inv::Ledger inventory;
+    csce_persist::Disk disk;
+    csce_catalog::Campaign<csce_persist::Disk> campaign;
+    csce_progress::Progress<csce_persist::Disk> progress;
+    csce_shared_saves::Store<csce_persist::Disk> shared_saves;
+    csce_actor_registry::Registry actor_registry;
+    csce_native_transfer::Book native_give;
+    csce_delivery::Journal<csce_persist::Disk> delivery;
+    struct DeliveryPeer {uint64_t binding; csce_actor_registry::Clock::time_point at; bool caught_up; unsigned issued; csce_actor_registry::Clock::time_point issued_at{};};
     std::map<unsigned,DeliveryPeer> delivery_peers;
-    cst_character_archive::Archive<cst_persist::Disk> characters;
-    cst_campaign_recovery::Archive<cst_persist::Disk> campaign_recovery;
+    csce_character_archive::Archive<csce_persist::Disk> characters;
+    csce_campaign_recovery::Archive<csce_persist::Disk> campaign_recovery;
     std::string campaign_capture_status="NOT_ATTEMPTED";
-    cst_persist::Stash stash;
-    cst_inter::Store interactions;
-    cst_unified::DynamicStore dynamic_world;
-    cst_world_archive::Archive<cst_persist::Disk> world_archive;
-    cst_story::Store story;
-    cst_revision::Campaign campaign_revision;
-    cst_lobby::Room lobby;
-    cst_character::Store<cst_persist::Disk> character_profiles;
-    cst_travel::Council travel;
+    csce_persist::Stash stash;
+    csce_inter::Store interactions;
+    csce_unified::DynamicStore dynamic_world;
+    csce_world_archive::Archive<csce_persist::Disk> world_archive;
+    csce_story::Store story;
+    csce_revision::Campaign campaign_revision;
+    csce_lobby::Room lobby;
+    csce_character::Store<csce_persist::Disk> character_profiles;
+    csce_travel::Council travel;
     bool campaign_guard=false;
-    cst_teamplay::Store teamplay;
-    cst_save_history::Checkpoint checkpoint;
-    cst_unified::ZoneStore zone;
+    csce_teamplay::Store teamplay;
+    csce_save_history::Checkpoint checkpoint;
+    csce_unified::ZoneStore zone;
 } world;
 std::string designated_host;
 std::atomic<unsigned> connections{0};
@@ -110,8 +110,8 @@ std::string state_line(bool detailed,bool presence=false,bool replica=false,unsi
             const bool fresh=binding&&binding->map==p.level&&binding->alive==p.alive;
             out<<' '<<(fresh?binding->binding:0)<<' '<<(fresh?binding->incarnation:0);
             if(appearance){
-                cst_equipment::Presentation visual;
-                if(fresh)cst_equipment::parse_presentation(binding->appearance,visual);
+                csce_equipment::Presentation visual;
+                if(fresh)csce_equipment::parse_presentation(binding->appearance,visual);
                 out<<' '<<(appearance==2&&fresh?binding->appearance:visual.mesh);
             }
         }
@@ -121,11 +121,11 @@ std::string state_line(bool detailed,bool presence=false,bool replica=false,unsi
 }
 // Caller holds world.mutex: roster, map and stats are from one consistent view.
 std::string party_line(unsigned self) {
-    cst_party::Snapshot s;s.self=self;s.host=world.host;
-    const auto now=cst_sync::Clock::now();
+    csce_party::Snapshot s;s.self=self;s.host=world.host;
+    const auto now=csce_sync::Clock::now();
     for(const auto& row:world.players){
         const auto& p=row.second;
-        cst_party::Member m;m.id=row.first;m.name=p.name;m.map="-";m.faction="-";
+        csce_party::Member m;m.id=row.first;m.name=p.name;m.map="-";m.faction="-";
         const auto* actor=world.actor_registry.current(row.first,now);
         const bool bound=actor&&actor->map==p.level&&actor->alive==p.alive;
         if(!p.level.empty()&&now-p.presence_at<=std::chrono::seconds(3)&&
@@ -135,13 +135,13 @@ std::string party_line(unsigned self) {
             const auto age=world.coop.updated.find(m.id);
             if(stats!=world.coop.players.end()&&age!=world.coop.updated.end()&&
                now-age->second<=std::chrono::seconds(4)&&stats->second.map==m.map){
-                m.health=cst_party::percent(stats->second.health);
-                m.power=cst_party::percent(stats->second.power);
+                m.health=csce_party::percent(stats->second.health);
+                m.power=csce_party::percent(stats->second.power);
             }
         }
         s.members.push_back(std::move(m));
     }
-    return cst_party::write(s);
+    return csce_party::write(s);
 }
 std::string process(unsigned& id, const std::string& line,const std::string& handoff={}) {
     {
@@ -152,20 +152,20 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
             const auto h=world.players.find(world.host);
             const auto* actor=world.actor_registry.current(world.host);
             const bool live=h!=world.players.end()&&actor&&actor->map==h->second.level&&!h->second.level.empty();
-            cst_browser::Info info;
-            info.build=cst_browser::version;
+            csce_browser::Info info;
+            info.build=csce_browser::version;
             info.campaign=world.campaign.enabled()?world.campaign.meta().campaign:"-";
             info.host=world.campaign.enabled()?world.campaign.meta().owner:
                 (h!=world.players.end()?h->second.name:"-");
-            if(!cst_catalog::name_ok(info.host))info.host="-";
+            if(!csce_catalog::name_ok(info.host))info.host="-";
             info.map=live?h->second.level:"-";
-            if(!cst_catalog::name_ok(info.map)||info.map=="-")info.map="-";
-            info.phase=cst_catalog::phase_name(cst_catalog::phase(world.host,info.map!="-"));
+            if(!csce_catalog::name_ok(info.map)||info.map=="-")info.map="-";
+            info.phase=csce_catalog::phase_name(csce_catalog::phase(world.host,info.map!="-"));
             info.players=static_cast<unsigned>(world.players.size());
-            info.slots=world.campaign.enabled()?world.campaign.meta().slots:cst_catalog::max_online;
+            info.slots=world.campaign.enabled()?world.campaign.meta().slots:csce_catalog::max_online;
             info.checkpoint=world.checkpoint.published.empty()?0:world.checkpoint.revision;
             info.disk=world.disk.fault?"fault":"ok";
-            return cst_browser::encode(info);
+            return csce_browser::encode(info);
         }
     }
     std::istringstream in(line); in.imbue(std::locale::classic()); std::string op; in>>op;
@@ -204,17 +204,17 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
     if(op=="POS" || op=="POSE") {
         std::string level; float x,y,z,yaw=0; unsigned motion=0,outfit=0;
         if(!(in>>level>>x>>y>>z) || !token(level) || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) || std::abs(x)>100000 || std::abs(y)>100000 || std::abs(z)>100000) return "ERR invalid_position";
-        if(op=="POSE" && (!(in>>yaw>>motion>>outfit)||!cst::valid_pose(yaw,motion,outfit))) return "ERR invalid_pose";
+        if(op=="POSE" && (!(in>>yaw>>motion>>outfit)||!csce::valid_pose(yaw,motion,outfit))) return "ERR invalid_pose";
         std::string faction="-";unsigned alive=1;
-        if(presence&&(!(in>>faction>>alive)||!cst::token(faction)||alive>1))return "ERR invalid_profile";
+        if(presence&&(!(in>>faction>>alive)||!csce::token(faction)||alive>1))return "ERR invalid_profile";
         unsigned native_id=0;uint64_t incarnation=0;
-        if(native_actor&&(!(in>>native_id>>incarnation)||!cst_actor_registry::valid(native_id,incarnation)))
+        if(native_actor&&(!(in>>native_id>>incarnation)||!csce_actor_registry::valid(native_id,incarnation)))
             return "ERR actor_identity";
         std::string appearance="-";
-        if(appearance_pose&&(!(in>>appearance)||!(attachment_pose?cst_equipment::valid_presentation(appearance):cst_equipment::valid_wire(appearance))))return "ERR actor_appearance";
+        if(appearance_pose&&(!(in>>appearance)||!(attachment_pose?csce_equipment::valid_presentation(appearance):csce_equipment::valid_wire(appearance))))return "ERR actor_appearance";
         if(attachment_pose){
-            cst_equipment::Presentation state;
-            if(!cst_equipment::parse_presentation(appearance,state)||
+            csce_equipment::Presentation state;
+            if(!csce_equipment::parse_presentation(appearance,state)||
                 (state.actor.present&&!alive&&state.actor.health))return "ERR actor_condition";
         }
         if(!end(in)) return "ERR invalid_position";
@@ -222,7 +222,7 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
             return "ERR actor_binding";
         if(native_actor)world.actor_registry.appearance(id,appearance);
         else world.actor_registry.hide(id);
-        auto& p=world.players.at(id); if(p.level!=level) std::cout<<"[MAP] "<<p.name<<" -> "<<level<<std::endl; if(p.level!=level) {world.dynamic_world.reservations.leave(id);if(!p.level.empty())world.stash.scope_changed();world.teamplay.remove(id);world.travel.changed(id);world.story.remove(id),world.campaign_revision.remove(id);world.coop.remove(id),world.authority.remove(id),world.character_profiles.remove(id); if(id==world.host&&!p.level.empty()){(world.alife.host_changed(),cst_combat_journal.clear());world.inventory.clear_ground();world.interactions.clear();world.dynamic_world.clear();world.zone.clear();}} p.level=level; p.x=x; p.y=y; p.z=z; p.yaw=yaw; p.motion=motion; p.outfit=outfit;p.faction=faction;p.alive=alive;p.presence_at=cst_sync::Clock::now(); if(combined)return state_line(true,presence,replica_pose,appearance_pose?(attachment_pose?2u:1u):0u); return op=="POSE"?"OK POSE":"OK POS";
+        auto& p=world.players.at(id); if(p.level!=level) std::cout<<"[MAP] "<<p.name<<" -> "<<level<<std::endl; if(p.level!=level) {world.dynamic_world.reservations.leave(id);if(!p.level.empty())world.stash.scope_changed();world.teamplay.remove(id);world.travel.changed(id);world.story.remove(id),world.campaign_revision.remove(id);world.coop.remove(id),world.authority.remove(id),world.character_profiles.remove(id); if(id==world.host&&!p.level.empty()){(world.alife.host_changed(),cst_combat_journal.clear());world.inventory.clear_ground();world.interactions.clear();world.dynamic_world.clear();world.zone.clear();}} p.level=level; p.x=x; p.y=y; p.z=z; p.yaw=yaw; p.motion=motion; p.outfit=outfit;p.faction=faction;p.alive=alive;p.presence_at=csce_sync::Clock::now(); if(combined)return state_line(true,presence,replica_pose,appearance_pose?(attachment_pose?2u:1u):0u); return op=="POSE"?"OK POSE":"OK POS";
     }
     if(op=="HIDE" && end(in)) { world.dynamic_world.reservations.leave(id); world.lobby.invalidate(); world.actor_registry.hide(id); world.stash.scope_changed();world.teamplay.remove(id); if(!world.players.at(id).level.empty())world.travel.changed(id); world.story.remove(id),world.campaign_revision.remove(id); if(id==world.host&&!world.players.at(id).level.empty()){(world.alife.host_changed(),cst_combat_journal.clear());world.inventory.clear_ground();world.interactions.clear();world.dynamic_world.clear();world.zone.clear();} world.coop.remove(id),world.authority.remove(id),world.character_profiles.remove(id); world.players.at(id).level.clear(); return "OK HIDE"; }
     if(op=="FACTIONINFO"||op=="FACTIONSTABLE"||op=="FACTIONEVENTS"){
@@ -230,14 +230,14 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         registry.expire(world.host);
         if(op=="FACTIONINFO")return end(in)?registry.faction_info():"ERR faction_arguments";
         std::string a,b,c,d;uint64_t epoch=0,revision=0,offset=0,count=0;
-        if(!(in>>a>>b>>c)||!cst_authority::number(a,epoch))return "ERR faction_page";
+        if(!(in>>a>>b>>c)||!csce_authority::number(a,epoch))return "ERR faction_page";
         if(op=="FACTIONEVENTS"){
-            if(!end(in)||!cst_authority::number(b,offset)||!cst_authority::number(c,count)||
+            if(!end(in)||!csce_authority::number(b,offset)||!csce_authority::number(c,count)||
                !count||count>32)return "ERR faction_page";
             return registry.faction_history(epoch,offset,static_cast<unsigned>(count));
         }
-        if(!(in>>d)||!end(in)||!cst_authority::number(b,revision)||!cst_authority::number(c,offset)||
-           !cst_authority::number(d,count)||offset>cst_zone::row_limit||!count||count>32)
+        if(!(in>>d)||!end(in)||!csce_authority::number(b,revision)||!csce_authority::number(c,offset)||
+           !csce_authority::number(d,count)||offset>csce_zone::row_limit||!count||count>32)
             return "ERR faction_page";
         return registry.faction_stable_page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
     }
@@ -246,14 +246,14 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         registry.expire(world.host);
         if(op=="TERRITORYINFO")return end(in)?registry.territory_info():"ERR territory_arguments";
         std::string a,b,c,d;uint64_t epoch=0,revision=0,offset=0,count=0;
-        if(!(in>>a>>b>>c)||!cst_authority::number(a,epoch))return "ERR territory_page";
+        if(!(in>>a>>b>>c)||!csce_authority::number(a,epoch))return "ERR territory_page";
         if(op=="TERRITORYEVENTS"){
-            if(!end(in)||!cst_authority::number(b,offset)||!cst_authority::number(c,count)||
+            if(!end(in)||!csce_authority::number(b,offset)||!csce_authority::number(c,count)||
                !count||count>32)return "ERR territory_page";
             return registry.territory_history(epoch,offset,static_cast<unsigned>(count));
         }
-        if(!(in>>d)||!end(in)||!cst_authority::number(b,revision)||!cst_authority::number(c,offset)||
-           !cst_authority::number(d,count)||offset>cst_zone::row_limit||!count||count>32)return "ERR territory_page";
+        if(!(in>>d)||!end(in)||!csce_authority::number(b,revision)||!csce_authority::number(c,offset)||
+           !csce_authority::number(d,count)||offset>csce_zone::row_limit||!count||count>32)return "ERR territory_page";
         if(op=="FACTIONPAGE")return registry.faction_page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
         if(op=="TERRITORYSAMPLE")return registry.territory_sample(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
         return registry.territory_page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
@@ -263,14 +263,14 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         registry.expire(world.host);
         if(op=="SQUADINFO")return end(in)?registry.squad_info():"ERR squad_arguments";
         std::string a,b,c,d,group;uint64_t epoch=0,revision=0,offset=0,count=0,id=0;
-        if(!(in>>a>>b)||!cst_authority::number(a,epoch)||!cst_authority::number(b,revision))
+        if(!(in>>a>>b)||!csce_authority::number(a,epoch)||!csce_authority::number(b,revision))
             return "ERR squad_page";
         if(op=="SQUADMEMBERS"){
-            if(!(in>>group)||group.size()<2||group[0]!='A'||!cst_authority::number(group.substr(1),id)||!id)
+            if(!(in>>group)||group.size()<2||group[0]!='A'||!csce_authority::number(group.substr(1),id)||!id)
                 return "ERR squad_page";
         }
-        if(!(in>>c>>d)||!end(in)||!cst_authority::number(c,offset)||!cst_authority::number(d,count)||
-           offset>cst_zone::row_limit||!count||count>32)return "ERR squad_page";
+        if(!(in>>c>>d)||!end(in)||!csce_authority::number(c,offset)||!csce_authority::number(d,count)||
+           offset>csce_zone::row_limit||!count||count>32)return "ERR squad_page";
         if(op=="SQUADMEMBERS")return registry.squad_members(epoch,revision,id,static_cast<unsigned>(offset),static_cast<unsigned>(count));
         return registry.squad_page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
     }
@@ -279,10 +279,10 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         registry.expire(world.host);
         if(op=="ALIFESHARED")return end(in)?registry.shared_info():"ERR alife_query";
         std::string a,b,c,d;uint64_t epoch=0,revision=0,offset=0,count=0;
-        if(!(in>>a>>b>>c>>d)||!end(in)||!cst_authority::number(a,epoch)||
-           !cst_authority::number(b,revision)||!cst_authority::number(c,offset)||
-           !cst_authority::number(d,count)||offset>cst_zone::row_limit||
-           !count||count>cst_unified::npc_page_limit)return "ERR alife_page";
+        if(!(in>>a>>b>>c>>d)||!end(in)||!csce_authority::number(a,epoch)||
+           !csce_authority::number(b,revision)||!csce_authority::number(c,offset)||
+           !csce_authority::number(d,count)||offset>csce_zone::row_limit||
+           !count||count>csce_unified::npc_page_limit)return "ERR alife_page";
         return registry.shared_page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
     }
     if(op=="NPCINFO"||op=="NPCPAGE"||op=="NPCEVENTS"){
@@ -291,15 +291,15 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         if(op=="NPCINFO")return end(in)?registry.npc_info():"ERR npc_query";
         std::string a,b,c,d;uint64_t epoch=0,revision=0,offset=0,count=0;
         if(op=="NPCPAGE"){
-            if(!(in>>a>>b>>c>>d)||!end(in)||!cst_authority::number(a,epoch)||
-               !cst_authority::number(b,revision)||!cst_authority::number(c,offset)||
-               !cst_authority::number(d,count)||offset>cst_zone::row_limit||
-               !count||count>cst_unified::npc_page_limit)return "ERR npc_page";
+            if(!(in>>a>>b>>c>>d)||!end(in)||!csce_authority::number(a,epoch)||
+               !csce_authority::number(b,revision)||!csce_authority::number(c,offset)||
+               !csce_authority::number(d,count)||offset>csce_zone::row_limit||
+               !count||count>csce_unified::npc_page_limit)return "ERR npc_page";
             return registry.npc_page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
         }
-        if(!(in>>a>>b>>c)||!end(in)||!cst_authority::number(a,epoch)||
-           !cst_authority::number(b,revision)||!cst_authority::number(c,count)||
-           !count||count>cst_unified::npc_page_limit)return "ERR npc_page";
+        if(!(in>>a>>b>>c)||!end(in)||!csce_authority::number(a,epoch)||
+           !csce_authority::number(b,revision)||!csce_authority::number(c,count)||
+           !count||count>csce_unified::npc_page_limit)return "ERR npc_page";
         return registry.npc_history(epoch,revision,static_cast<unsigned>(count));
     }
     if(op=="UAINFO"||op=="UAPAGE"||op=="UAEVENTS"){
@@ -323,7 +323,7 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
     if(op=="LOADINFO"){
         unsigned schema=0;if(!id||!(in>>schema)||schema!=1||!end(in))return "ERR loadinfo";
         return cst_transport_metrics.read(static_cast<unsigned>(world.players.size()),
-            world.campaign.enabled()?world.campaign.meta().slots:cst_catalog::max_online);
+            world.campaign.enabled()?world.campaign.meta().slots:csce_catalog::max_online);
     }
     if(op=="COMBATINFO"||op=="COMBATPAGE"||op=="COMBATRECENT"){
         const auto host=world.players.find(world.host);
@@ -334,9 +334,9 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         if(op=="COMBATINFO")return end(in)?cst_combat_journal.info():"ERR combat_arguments";
         if(op=="COMBATRECENT")return end(in)?cst_combat_journal.recent():"ERR combat_arguments";
         std::string a,b,c,d;uint64_t epoch=0,revision=0,after=0,count=0;
-        if(!(in>>a>>b>>c>>d)||!end(in)||!cst_authority::number(a,epoch)||
-           !cst_authority::number(b,revision)||!cst_authority::number(c,after)||
-           !cst_authority::number(d,count)||!count||count>cst_combat::max_page)return "ERR combat_page";
+        if(!(in>>a>>b>>c>>d)||!end(in)||!csce_authority::number(a,epoch)||
+           !csce_authority::number(b,revision)||!csce_authority::number(c,after)||
+           !csce_authority::number(d,count)||!count||count>csce_combat::max_page)return "ERR combat_page";
         return cst_combat_journal.page(epoch,revision,after,static_cast<unsigned>(count));
     }
     if(op=="ACTORLIFE")return end(in)?world.actor_registry.lifecycle():"ERR actor_life_arguments";
@@ -387,41 +387,41 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
             " frozen="+std::to_string(world.stash.frozen?1:0);
     }
     if(op=="DIALOGCHOICE"){
-        static cst_dialogue::ChoiceFeed choices;
+        static csce_dialogue::ChoiceFeed choices;
         choices.scope(world.host);
         choices.prune([&](unsigned who){return world.players.count(who)!=0;});
-        if(!id||!world.players.count(id)||line.size()>cst_dialogue::wire_limit)return "ERR dialogue_arguments";
-        cst_dialogue::Choice clicked;
-        if(!cst_dialogue::choice_parse(in,clicked))return "ERR dialogue_arguments";
+        if(!id||!world.players.count(id)||line.size()>csce_dialogue::wire_limit)return "ERR dialogue_arguments";
+        csce_dialogue::Choice clicked;
+        if(!csce_dialogue::choice_parse(in,clicked))return "ERR dialogue_arguments";
         const auto live=[&](unsigned who,const std::string& map){
             const auto it=world.players.find(who);
             return it!=world.players.end()&&it->second.level==map;
         };
-        return cst_dialogue::choice_encode(choices.exchange(id,world.players.at(id).level,clicked,live));
+        return csce_dialogue::choice_encode(choices.exchange(id,world.players.at(id).level,clicked,live));
     }
     if(op=="DIALOGUE"||op=="DIALOGUEREAD"||op=="DIALOGUEGUEST"){
-        static cst_dialogue::State dialogue;
-        static cst_dialogue::GuestHold guest_hold;
+        static csce_dialogue::State dialogue;
+        static csce_dialogue::GuestHold guest_hold;
         if(!id||!world.players.count(id))return "ERR dialogue_session";
-        if(line.size()>cst_dialogue::wire_limit)return "ERR dialogue_arguments";
+        if(line.size()>csce_dialogue::wire_limit)return "ERR dialogue_arguments";
         const auto host=world.players.find(world.host);
         if(op=="DIALOGUEREAD"){
             if(!end(in))return "ERR dialogue_arguments";
             if(host==world.players.end()||host->second.level!=world.players.at(id).level)
-                return cst_dialogue::encode({});
+                return csce_dialogue::encode({});
             const auto own=dialogue.read(world.host,host->second.level);
             if(id==world.host){
-                if(own.talk.active)return cst_dialogue::encode({});
+                if(own.talk.active)return csce_dialogue::encode({});
                 const auto requester=world.players.find(guest_hold.owner());
                 if(requester==world.players.end()||requester->second.level!=host->second.level){
-                    guest_hold.clear();return cst_dialogue::encode({});
+                    guest_hold.clear();return csce_dialogue::encode({});
                 }
-                return cst_dialogue::encode(guest_hold.read(world.host,host->second.level));
+                return csce_dialogue::encode(guest_hold.read(world.host,host->second.level));
             }
-            return cst_dialogue::encode(own);
+            return csce_dialogue::encode(own);
         }
-        cst_dialogue::Sample sample;
-        if(!cst_dialogue::parse(in,sample))return "ERR dialogue_arguments";
+        csce_dialogue::Sample sample;
+        if(!csce_dialogue::parse(in,sample))return "ERR dialogue_arguments";
         if(sample.active&&sample.map!=world.players.at(id).level)return "ERR dialogue_map";
         if(op=="DIALOGUEGUEST"){
             if(host==world.players.end()||host->second.level!=world.players.at(id).level)
@@ -434,9 +434,9 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
     }
     if(op=="CUTSCENE"||op=="CUTSCENEREAD"){
         // process() holds the world mutex; never persist or replay this state.
-        static cst_cutscene::State cutscene;
+        static csce_cutscene::State cutscene;
         if(!id||!world.players.count(id))return "ERR cutscene_session";
-        if(line.size()>cst_cutscene::wire_limit)return "ERR cutscene_arguments";
+        if(line.size()>csce_cutscene::wire_limit)return "ERR cutscene_arguments";
         if(op=="CUTSCENEREAD")
             {
             if(!end(in))return "ERR cutscene_arguments";
@@ -446,10 +446,10 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
             if(h==world.players.end()||local==world.players.end()||
                h->second.level!=view.scene.pose.map||local->second.level!=view.scene.pose.map)
                 view.scene.pose={};
-            return cst_cutscene::encode(view);
+            return csce_cutscene::encode(view);
         }
-        cst_cutscene::Sample sample;
-        if(!cst_cutscene::parse_sample(in,sample))return "ERR cutscene_arguments";
+        csce_cutscene::Sample sample;
+        if(!csce_cutscene::parse_sample(in,sample))return "ERR cutscene_arguments";
         if(!sample.pose.map.empty()&&sample.pose.map!=world.players.at(id).level)sample.pose={};
         return cutscene.update(id,world.host,sample)?"OK CUTSCENE":"ERR cutscene_owner_or_revision";
     }
@@ -468,7 +468,7 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         const auto reply=world.checkpoint.process(id,world.host,in);
         if(reply=="OK COMMIT"&&world.campaign.enabled()&&world.disk.enabled&&
            id==world.host&&world.players.count(id)){
-            const auto now=cst_story::Clock::now();
+            const auto now=csce_story::Clock::now();
             world.story.sweep(now);
             const auto member=world.story.members.find(id);
             world.campaign_capture_status="WAITING";
@@ -489,7 +489,7 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
     if(op=="CAMPAIGNRECOVERY"&&end(in)){
         if(!world.campaign.enabled()||!world.disk.enabled||!world.campaign.player(id)||
            !world.players.count(id))return "ERR no_campaign";
-        const auto now=cst_story::Clock::now();world.story.sweep(now);
+        const auto now=csce_story::Clock::now();world.story.sweep(now);
         const auto member=world.story.members.find(id);
         try{
             return world.campaign_recovery.status(world.disk,world.campaign.meta(),
@@ -500,21 +500,21 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         }catch(...){return "ERR story_archive_corrupt";}
     }
     if(op=="CAMPAIGNREAD" && end(in))
-        return cst_campaign_gate::write(cst_campaign_gate::evaluate(world.story,world.host,world.players,world.campaign_guard));
-    if(op=="CAMPAIGNMODE") return cst_campaign_gate::set_mode(world.campaign_guard,id,world.host,in);
+        return csce_campaign_gate::write(csce_campaign_gate::evaluate(world.story,world.host,world.players,world.campaign_guard));
+    if(op=="CAMPAIGNMODE") return csce_campaign_gate::set_mode(world.campaign_guard,id,world.host,in);
     if(op=="TRAVEL"){
-        const auto now=cst_travel::Clock::now();
+        const auto now=csce_travel::Clock::now();
         const bool allowed=!world.campaign_guard||
-            cst_campaign_gate::evaluate(world.story,world.host,world.players,true,now).allowed();
+            csce_campaign_gate::evaluate(world.story,world.host,world.players,true,now).allowed();
         return world.travel.process(id,world.host,world.players,in,now,allowed);
     }
     if(op=="ZONEREAD" && end(in)) return world.zone.view(world.host);
     if(op=="ZONEPUT") return world.zone.submit(id,world.host,world.players.at(id).level,in);
     if(op=="CAMPAIGNPROGRESS"&&end(in)){
-        cst_story::Snapshot snapshot;
-        if(!cst_story::parse(world.story.view(world.host,(unsigned)world.players.size()),snapshot))
+        csce_story::Snapshot snapshot;
+        if(!csce_story::parse(world.story.view(world.host,(unsigned)world.players.size()),snapshot))
             return "ERR campaign_progress";
-        const auto report=cst_quest::campaign(snapshot);
+        const auto report=csce_quest::campaign(snapshot);
         return "CAMPAIGNPROGRESS 1 "+std::to_string(snapshot.revision)+" "+
             std::to_string(report.available)+" "+std::to_string(report.total)+" "+
             std::to_string(report.aligned)+" "+std::to_string(report.different)+" "+
@@ -536,7 +536,7 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
             return op=="CHARSTATUS"?world.character_profiles.status(slot,checkpoint):world.character_profiles.read(slot);
         }
         std::string value;uint64_t expected=0;
-        if(!(in>>value)||!end(in)||!cst_authority::number(value,expected))return "ERR character_arguments";
+        if(!(in>>value)||!end(in)||!csce_authority::number(value,expected))return "ERR character_arguments";
         return world.character_profiles.capture(id,slot,expected,checkpoint,world.players,world.actor_registry,world.coop);
     }
     if(op=="CAMPAIGNSYNC"||op=="CAMPAIGNTASKS"||op=="CAMPAIGNACK"){
@@ -548,14 +548,14 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
                 world.progress.status(world.checkpoint.revision,saved),saved?world.checkpoint.revision:0);
         }
         std::string a,b,c,d;uint64_t epoch=0,revision=0,offset=0,count=0;
-        if(!(in>>a>>b)||!cst_authority::number(a,epoch)||!cst_authority::number(b,revision))
+        if(!(in>>a>>b)||!csce_authority::number(a,epoch)||!csce_authority::number(b,revision))
             return "ERR campaign_sync_arguments";
         if(op=="CAMPAIGNACK"){
             if(!end(in))return "ERR campaign_sync_arguments";
             return world.campaign_revision.ack(id,epoch,revision,world.story,world.players);
         }
-        if(!(in>>c>>d)||!end(in)||!cst_authority::number(c,offset)||
-            !cst_authority::number(d,count)||offset>cst_story::task_limit||!count||count>16)
+        if(!(in>>c>>d)||!end(in)||!csce_authority::number(c,offset)||
+            !csce_authority::number(d,count)||offset>csce_story::task_limit||!count||count>16)
             return "ERR campaign_sync_page";
         return world.campaign_revision.page(epoch,revision,static_cast<unsigned>(offset),static_cast<unsigned>(count));
     }
@@ -564,24 +564,24 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
     if(op=="WORLDARCHIVE"){
         std::string action,raw;uint64_t revision=0;
         if(!(in>>action))return "ERR archive_arguments";
-        const auto now=cst_world_archive::Clock::now();
+        const auto now=csce_world_archive::Clock::now();
         const auto& save=world.checkpoint;
         if(action=="STATUS"&&end(in))return world.world_archive.status(save.revision,save.published);
         if(action=="COMPARE"&&end(in))return world.world_archive.compare(save.revision,save.published,world.host,world.zone,world.dynamic_world,now);
-        if(action=="CAPTURE"&&(in>>raw)&&end(in)&&cst_authority::number(raw,revision))
+        if(action=="CAPTURE"&&(in>>raw)&&end(in)&&csce_authority::number(raw,revision))
             return world.world_archive.capture(id,world.host,revision,save.revision,save.published,
                 world.players.at(id).level,world.zone,world.dynamic_world,now);
         return "ERR archive_arguments";
     }
     if(op=="OBJECTINFO"||op=="OBJECTRESERVE"||op=="OBJECTCANCEL"){
         auto& ledger=world.dynamic_world.reservations;
-        const auto now=cst_dynamic::Clock::now();
+        const auto now=csce_dynamic::Clock::now();
         const auto& p=world.players.at(id);
         if(op=="OBJECTINFO")return end(in)?ledger.info(world.host,p.level,now):"ERR object_arguments";
         std::string a,b;uint64_t rev=0,object=0;
-        if(!(in>>a)||!cst_authority::number(a,rev)||!rev)return "ERR object_arguments";
+        if(!(in>>a)||!csce_authority::number(a,rev)||!rev)return "ERR object_arguments";
         if(op=="OBJECTCANCEL")return end(in)?ledger.cancel(id,rev,now):"ERR object_arguments";
-        if(!(in>>b)||!end(in)||!cst_authority::number(b,object)||!object||object>65535)return "ERR object_arguments";
+        if(!(in>>b)||!end(in)||!csce_authority::number(b,object)||!object||object>65535)return "ERR object_arguments";
         const bool ready=p.alive&&!p.level.empty()&&now>=p.presence_at&&now-p.presence_at<std::chrono::seconds(3);
         return ledger.reserve(id,world.host,p.level,rev,static_cast<unsigned>(object),p.x,p.y,p.z,ready,now);
     }
@@ -597,7 +597,7 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         bool ready=false;
         if(host!=world.players.end()){
             const auto& h=host->second;
-            const auto now=cst_sync::Clock::now();
+            const auto now=csce_sync::Clock::now();
             const float dx=player.x-h.x,dy=player.y-h.y,dz=player.z-h.z;
             ready=!player.level.empty()&&player.level==h.level&&player.alive&&h.alive&&
                 now-player.presence_at<std::chrono::seconds(3)&&
@@ -625,20 +625,20 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
            !world.players.count(id))return reply;
         const auto& player=world.players.at(id);
         if(!cst_access.authenticated(id,player.name))return reply;
-        const auto now=cst_actor_registry::Clock::now();
+        const auto now=csce_actor_registry::Clock::now();
         const auto* actor=world.actor_registry.current(id,now);
         const auto* inventory=world.actor_registry.inventory_record(id,now);
         if(!actor||!inventory||!actor->alive||!actor->participant||
            actor->participant!=world.campaign.player(id)||actor->map!=player.level)return reply;
-        cst_character_archive::Record record;
+        csce_character_archive::Record record;
         record.campaign=world.campaign.meta().campaign;
-        record.name=cst_catalog::canonical(player.name);record.participant=actor->participant;
+        record.name=csce_catalog::canonical(player.name);record.participant=actor->participant;
         record.checkpoint=world.checkpoint.revision;
         record.checkpoint_size=world.checkpoint.published.size();
         record.checkpoint_sum=world.checkpoint.published_checksum();
         record.x=player.x;record.y=player.y;record.z=player.z;
         record.presentation=actor->appearance;record.inventory=inventory->snapshot;
-        if(!cst_character_archive::valid(record))return reply;
+        if(!csce_character_archive::valid(record))return reply;
         try{
             const auto saved=world.characters.capture(world.disk,world.campaign.meta(),std::move(record));
             if(saved.rfind("ERR ",0)==0)return saved;
@@ -647,13 +647,13 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
     }
 // Included in the server command handler under the world mutex.
 if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
-    using cst_native_inventory::number;
+    using csce_native_inventory::number;
     unsigned native,slot,last;
     uint64_t incarnation,scope;
-    if(!number(in,native,65534)||!number(in,incarnation,cst_delivery::max_scope)||
-       !number(in,scope,cst_delivery::max_scope)||!number(in,slot,256)||
-       !number(in,last,cst_delivery::capacity))return "ERR native_give_work";
-    const auto now=cst_actor_registry::Clock::now();
+    if(!number(in,native,65534)||!number(in,incarnation,csce_delivery::max_scope)||
+       !number(in,scope,csce_delivery::max_scope)||!number(in,slot,256)||
+       !number(in,last,csce_delivery::capacity))return "ERR native_give_work";
+    const auto now=csce_actor_registry::Clock::now();
     const auto* actor=world.actor_registry.current(id,now);
     const auto participant=world.campaign.player(id);
     if(!actor||!actor->alive||actor->native!=native||actor->incarnation!=incarnation||
@@ -663,7 +663,7 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
         unsigned object;
         std::string name;
         if(!scope||!last||!number(in,object,65534)||!(in>>name)||
-           !cst_native_inventory::token(name)||!end(in))return "ERR native_give_receipt";
+           !csce_native_inventory::token(name)||!end(in))return "ERR native_give_receipt";
         const auto grant=world.delivery_peers.find(id);
         const auto* record=world.actor_registry.inventory_record(id,now);
         if(!record||grant==world.delivery_peers.end()||grant->second.binding!=actor->binding||
@@ -679,8 +679,8 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
     if(!end(in))return "ERR native_give_work";
     const auto result=world.delivery.work(participant,native,incarnation,scope,last);
     if(result.rfind("NATIVEGIVE",0)==0){
-        cst_delivery::Work issued;
-        const unsigned serial=cst_delivery::Work::decode(result,issued)?issued.serial:0;
+        csce_delivery::Work issued;
+        const unsigned serial=csce_delivery::Work::decode(result,issued)?issued.serial:0;
         const auto old=world.delivery_peers.find(id);
         const auto issued_at=serial&&old!=world.delivery_peers.end()&&
             old->second.binding==actor->binding&&old->second.issued==serial?
@@ -690,7 +690,7 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
     return result;
 }
     if(op=="NATIVEGIVESELECT3"||op=="NATIVEGIVESELECT2"||op=="NATIVEGIVECHECK"||op=="NATIVEGIVEREQUEST"||op=="NATIVEGIVEDECIDE"||op=="NATIVEGIVEINBOX"||op=="NATIVEGIVESELECT"){
-        const auto now=cst_actor_registry::Clock::now();
+        const auto now=csce_actor_registry::Clock::now();
         const auto nearby=[&](unsigned from,unsigned to){
         const auto sender=world.players.find(from),recipient=world.players.find(to);
         bool close=false;
@@ -707,7 +707,7 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
         }
             return close;
         };
-        using cst_native_inventory::number;
+        using csce_native_inventory::number;
         const auto ready=[&](unsigned pid,uint64_t binding){
             auto it=world.delivery_peers.find(pid);
             return it!=world.delivery_peers.end()&&it->second.binding==binding&&it->second.caught_up&&
@@ -720,16 +720,16 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
         }
         if(op=="NATIVEGIVEDECIDE"){
             unsigned from=0;uint64_t binding=0,nonce=0;std::string action;
-            if(!number(in,from,4294967295ULL)||!number(in,binding,cst_actor_registry::max_incarnation)||
-               !number(in,nonce,cst_actor_registry::max_incarnation)||!(in>>action)||!end(in))
+            if(!number(in,from,4294967295ULL)||!number(in,binding,csce_actor_registry::max_incarnation)||
+               !number(in,nonce,csce_actor_registry::max_incarnation)||!(in>>action)||!end(in))
                 return "ERR native_give_request";
             return world.native_give.decide_native(world.actor_registry,id,from,binding,nonce,action,nearby,now,
                 world.delivery,[&](unsigned who){return world.campaign.player(who);},ready);
         }
         if(op=="NATIVEGIVESELECT"||op=="NATIVEGIVESELECT2"||op=="NATIVEGIVESELECT3"){
-            cst_give_client::Selection selection;uint64_t nonce=0;
-            if(!((op=="NATIVEGIVESELECT2"||op=="NATIVEGIVESELECT3")?cst_give_client::read_native_selection(in,selection):cst_give_client::read_selection(in,selection))||
-               !number(in,nonce,cst_actor_registry::max_incarnation)||!nonce||!end(in))
+            csce_give_client::Selection selection;uint64_t nonce=0;
+            if(!((op=="NATIVEGIVESELECT2"||op=="NATIVEGIVESELECT3")?csce_give_client::read_native_selection(in,selection):csce_give_client::read_selection(in,selection))||
+               !number(in,nonce,csce_actor_registry::max_incarnation)||!nonce||!end(in))
                 return "ERR native_give_request";
             const auto* actor=world.actor_registry.current(id,now);
             const auto* source=world.actor_registry.inventory_record(id,now);
@@ -738,7 +738,7 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
             const auto item=source->snapshot.items.find(selection.item);
             if(item==source->snapshot.items.end()||!(item->second==selection.observation))
                 return "ERR native_give_item_changed";
-            cst_native_transfer::Request request{id,selection.target,selection.item,actor->binding,selection.binding,source->revision,nonce};
+            csce_native_transfer::Request request{id,selection.target,selection.item,actor->binding,selection.binding,source->revision,nonce};
             if(op=="NATIVEGIVESELECT2"||op=="NATIVEGIVESELECT3"){
                 if(!world.delivery.ready())return "ERR native_give_persistence";
                 if(actor->incarnation!=selection.incarnation||!ready(id,actor->binding)||
@@ -757,16 +757,16 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
             return world.native_give.request(world.actor_registry,request,nearby,now);
         }
         unsigned target=0,item=0;uint64_t sender_binding=0,target_binding=0,revision=0,nonce=0;
-        if(!number(in,target,4294967295ULL)||!number(in,sender_binding,cst_actor_registry::max_incarnation)||
-           !number(in,target_binding,cst_actor_registry::max_incarnation)||!number(in,revision,UINT64_MAX)||
+        if(!number(in,target,4294967295ULL)||!number(in,sender_binding,csce_actor_registry::max_incarnation)||
+           !number(in,target_binding,csce_actor_registry::max_incarnation)||!number(in,revision,UINT64_MAX)||
            !number(in,item,65534))return "ERR native_give_request";
         if(op=="NATIVEGIVEREQUEST"){
-            if(!number(in,nonce,cst_actor_registry::max_incarnation)||!end(in))return "ERR native_give_request";
+            if(!number(in,nonce,csce_actor_registry::max_incarnation)||!end(in))return "ERR native_give_request";
             return world.native_give.request(world.actor_registry,
                 {id,target,item,sender_binding,target_binding,revision,nonce},nearby,now);
         }
         if(!end(in))return "ERR native_give_request";
-        return cst_native_transfer::preview(world.actor_registry,id,target,sender_binding,target_binding,revision,item,nearby(id,target),now);
+        return csce_native_transfer::preview(world.actor_registry,id,target,sender_binding,target_binding,revision,item,nearby(id,target),now);
     }
     if(op=="NATIVEINVCHANGES"&&end(in)){
         const auto* row=world.actor_registry.inventory_record(id);
@@ -812,17 +812,17 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
             if(!end(in))return "ERR auth_query";
             std::map<std::string,unsigned> occupied;
             for(const auto& row:world.players)
-                if(cst_sync::token(row.second.level)&&row.second.level!="-")++occupied[row.second.level];
+                if(csce_sync::token(row.second.level)&&row.second.level!="-")++occupied[row.second.level];
             return world.authority.snapshot(world.coop,occupied);
         }
         if(!world.host||id!=world.host)return "ERR host_only";
         std::string a,b,body;uint64_t epoch=0,revision=0;
-        if(!(in>>a>>b)||!cst_authority::number(a,epoch)||!cst_authority::number(b,revision)||
+        if(!(in>>a>>b)||!csce_authority::number(a,epoch)||!csce_authority::number(b,revision)||
            !std::getline(in,body))return "ERR auth_query";
         if(!world.authority.matches(epoch,revision))return "ERR auth_conflict";
         const std::string update="COOPUPDATE"+body;
-        cst_sync::Player player;cst_sync::Environment env;bool has=false;
-        if(!cst_sync::parse_update(update,player,env,has)||!has)return "ERR invalid_coop";
+        csce_sync::Player player;csce_sync::Environment env;bool has=false;
+        if(!csce_sync::parse_update(update,player,env,has)||!has)return "ERR invalid_coop";
         auto reply=world.authority.apply(world.coop,id,world.host,update,world.players.at(id).level);
         if(reply.rfind("COOP ",0)==0)world.character_profiles.observe(id,world.actor_registry);
         return reply;
@@ -830,22 +830,22 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
     if(op=="TEAMSIGNAL")return world.teamplay.set(id,world.players,in);
     if(op=="TEAMPLAYREAD" && end(in)){
         const auto status=world.stash.view(id); // existing sweep/persistence path; no item transfer
-        auto team=cst_teamplay::report(world.teamplay,id,world.host,world.players,world.stash);
+        auto team=csce_teamplay::report(world.teamplay,id,world.host,world.players,world.stash);
         // Never present a writable stash if the persistent backing store is faulty.
         if(status.rfind("ERR ",0)==0)team.frozen=true;
-        return cst_teamplay::write(team);
+        return csce_teamplay::write(team);
     }
     if(op=="LOBBYREAD"||op=="LOBBYREADY"||op=="LOBBYSTART"||op=="LOBBYREOPEN"){
-        cst_party::Snapshot roster;
-        if(!cst_party::parse(party_line(id),roster))return "ERR lobby_unavailable";
+        csce_party::Snapshot roster;
+        if(!csce_party::parse(party_line(id),roster))return "ERR lobby_unavailable";
         world.lobby.sync(roster);
-        if(op=="LOBBYREAD")return end(in)?cst_lobby::encode(world.lobby.view(id)):"ERR lobby_arguments";
+        if(op=="LOBBYREAD")return end(in)?csce_lobby::encode(world.lobby.view(id)):"ERR lobby_arguments";
         std::string value;uint64_t revision=0;
-        if(!(in>>value)||!cst_lobby::number(value,revision))return "ERR lobby_arguments";
-        auto action=op=="LOBBYSTART"?cst_lobby::Action::Start:cst_lobby::Action::Reopen;
+        if(!(in>>value)||!csce_lobby::number(value,revision))return "ERR lobby_arguments";
+        auto action=op=="LOBBYSTART"?csce_lobby::Action::Start:csce_lobby::Action::Reopen;
         if(op=="LOBBYREADY"){
             std::string ready;if(!(in>>ready)||(ready!="0"&&ready!="1"))return "ERR lobby_arguments";
-            action=ready=="1"?cst_lobby::Action::Ready:cst_lobby::Action::Unready;
+            action=ready=="1"?csce_lobby::Action::Ready:csce_lobby::Action::Unready;
         }
         if(!end(in))return "ERR lobby_arguments";
         return world.lobby.request(id,revision,action);
@@ -871,13 +871,13 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
     if(op=="STATE4" && end(in))return state_line(true,true,true);
     if((op=="STATE" || op=="STATE2" || op=="STATE3") && end(in)) return state_line(op!="STATE",op=="STATE3");
     if(op=="WPACK") {
-        if(line.size()>=cst::world_capacity)return "ERR pack_size";
+        if(line.size()>=csce::world_capacity)return "ERR pack_size";
         if(id!=world.host) return "ERR host_only";
-        cst::WorldState candidate=world.alife;
+        csce::WorldState candidate=world.alife;
         std::string part, code; unsigned count=0;
         while(std::getline(in,part,'|')) {
             std::istringstream row(part); row.imbue(std::locale::classic()); row>>code;
-            if(++count>cst::entity_limit+19 || (count==1 && code!="WBEGIN") || (count>1 && code=="WBEGIN") ||
+            if(++count>csce::entity_limit+19 || (count==1 && code!="WBEGIN") || (count>1 && code=="WBEGIN") ||
                 (code!="WBEGIN"&&code!="WMETA"&&code!="WENTITY"&&code!="WSQUAD"&&code!="WFACTION"&&code!="WCOMMIT")) return "ERR invalid_pack";
             if(candidate.command(id,world.host,code,row).rfind("OK ",0)!=0) return "ERR invalid_pack";
             if(code=="WCOMMIT" && in.peek()!=EOF) return "ERR invalid_pack";
@@ -903,16 +903,16 @@ void serve(Sock fd) {
     setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&cst_idle_timeout,sizeof(cst_idle_timeout));
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&cst_idle_timeout,sizeof(cst_idle_timeout));
 #endif
-    cst_scale::Connection measured_connection(cst_transport_metrics);
-    cst_lab::Connection lab_connection(cst_replication_lab);
-    cst_pre::Connection pre(cst_pre_room);
+    csce_scale::Connection measured_connection(cst_transport_metrics);
+    csce_lab::Connection lab_connection(cst_replication_lab);
+    csce_pre::Connection pre(cst_pre_room);
     std::string verified_name,handoff_token,handoff_name;unsigned auth_failures=0; std::string line;
     try {
         BufferedLineReader reader;
-        cst_netopt::Cache cache;
+        csce_netopt::Cache cache;
         bool negotiated=false,delta_negotiated=false;
-        while(reader.read(fd,line,cst::wire_capacity)){
-            const auto request_started=cst_scale::Clock::now();
+        while(reader.read(fd,line,csce::wire_capacity)){
+            const auto request_started=csce_scale::Clock::now();
             std::string reply;
             bool disconnect_after_reply=false;
             std::istringstream access_request(line);std::string access_verb;
@@ -936,7 +936,7 @@ void serve(Sock fd) {
                                 !h->second.level.empty()&&h->second.name==world.campaign.meta().owner;
                             bool duplicate=false;
                             for(const auto& row:world.players)
-                                if(cst_pre::canonical(row.second.name)==cst_pre::canonical(name))duplicate=true;
+                                if(csce_pre::canonical(row.second.name)==csce_pre::canonical(name))duplicate=true;
                             if(duplicate)reply="ERR pre_name";
                             else reply=cst_pre_room.join_live(pre.id,name,world.host,
                                 world.checkpoint.published.empty()?0:world.checkpoint.revision,
@@ -962,7 +962,7 @@ void serve(Sock fd) {
                             reply="ERR live_changed";
                         }else if(access_verb=="PREWAIT"||access_verb=="PRESEAL"){
                             std::string ticket,extra;
-                            if(!(access_request>>ticket)||(access_request>>extra)||!cst_pre::ticket_ok(ticket)||
+                            if(!(access_request>>ticket)||(access_request>>extra)||!csce_pre::ticket_ok(ticket)||
                                !world.campaign.enabled()||world.disk.fault)reply="ERR first_start_wait";
                             else if(access_verb=="PREWAIT"){
                                 reply=cst_pre_room.wait_first(pre.id,pre.name,ticket)?"OK WAIT":"ERR first_start_wait";
@@ -971,18 +971,18 @@ void serve(Sock fd) {
                             }
                         }else if(access_verb=="PREPLAN"){
                             std::string ticket,extra;
-                            if(!(access_request>>ticket)||(access_request>>extra)||!cst_pre::ticket_ok(ticket)||
+                            if(!(access_request>>ticket)||(access_request>>extra)||!csce_pre::ticket_ok(ticket)||
                                !cst_pre_room.authorize_transfer(pre.id,pre.name,ticket)||
                                !world.campaign.enabled()||world.disk.fault)reply="ERR campaign_plan";
                             else{
                                 const auto& save=world.checkpoint;
-                                cst_boot::Plan plan;
+                                csce_boot::Plan plan;
                                 plan.campaign=world.campaign.meta().campaign;
                                 if(!save.published.empty()){
                                     plan.revision=save.revision;plan.size=save.published.size();
-                                    plan.sum=cst_boot::checksum(save.published);
+                                    plan.sum=csce_boot::checksum(save.published);
                                 }
-                                reply=cst_boot::encode(plan);
+                                reply=csce_boot::encode(plan);
                                 if(reply.empty())reply="ERR campaign_plan";
                             }
                         }else if(access_verb=="PREGET"){
@@ -990,12 +990,12 @@ void serve(Sock fd) {
                             uint64_t rev=0,pos=0;
                             const auto& save=world.checkpoint;
                             if(!(access_request>>ticket>>revision>>offset)||(access_request>>extra)||
-                               !cst_pre::ticket_ok(ticket)||!cst_pre_room.authorize_transfer(pre.id,pre.name,ticket)||
+                               !csce_pre::ticket_ok(ticket)||!cst_pre_room.authorize_transfer(pre.id,pre.name,ticket)||
                                !world.campaign.enabled()||world.disk.fault||
-                               !cst_boot::number(revision,rev)||!cst_boot::number(offset,pos)||
+                               !csce_boot::number(revision,rev)||!csce_boot::number(offset,pos)||
                                !rev||rev!=save.revision||pos>=save.published.size())
                                 reply="ERR campaign_chunk";
-                            else reply=cst_boot::chunk_reply(save.published,static_cast<std::size_t>(pos));
+                            else reply=csce_boot::chunk_reply(save.published,static_cast<std::size_t>(pos));
                         }else reply=cst_pre_room.request(pre.id,line);
                         if(reply=="ERR pre_member")disconnect_after_reply=true;
                     }
@@ -1015,7 +1015,7 @@ void serve(Sock fd) {
                 std::string name,token,extra;
                 handoff_token.clear();handoff_name.clear();
                 if(id||!(access_request>>name>>token)||(access_request>>extra)||
-                   !cst_pre::name_ok(name)||!cst_pre::ticket_ok(token)||!cst_access.permits(verified_name,name))
+                   !csce_pre::name_ok(name)||!csce_pre::ticket_ok(token)||!cst_access.permits(verified_name,name))
                     reply="ERR handoff_invalid";
                 else{handoff_name=name;handoff_token=token;reply="OK HANDOFF";}
             }else if(access_verb=="JOIN"&&(cst_access.enabled()||!handoff_token.empty())){
@@ -1032,12 +1032,12 @@ void serve(Sock fd) {
             }else if(id&&(line=="NETCAPS"||line=="NETCAPS2")){
                 cache.clear();negotiated=true;delta_negotiated=line=="NETCAPS2";reply=delta_negotiated?"NETCAPS 2":"NETCAPS 1";
             }else if(id&&line.rfind("NETREAD ",0)==0){
-                const auto cmd=line.substr(8);const int index=cst_netopt::index(cmd);
+                const auto cmd=line.substr(8);const int index=csce_netopt::index(cmd);
                 if(!negotiated||index<0)reply="ERR invalid_netread";
                 else reply=cache.encode(index,process(id,cmd),delta_negotiated);
             }else reply=process(id,line);
             const auto processing=std::chrono::duration_cast<std::chrono::microseconds>(
-                cst_scale::Clock::now()-request_started).count();
+                csce_scale::Clock::now()-request_started).count();
             cst_transport_metrics.request(line.size(),reply,static_cast<uint64_t>(processing));
             const bool delivered=send_line(fd,reply);
             cst_transport_metrics.transmit(reply.size(),delivered);
@@ -1056,7 +1056,7 @@ int main(int argc,char** argv) {
         Net net; std::string ip=argc>1?argv[1]:"127.0.0.1"; unsigned port=argc>2?std::stoul(argv[2]):27040;
         cst_lab_enabled=argc==6&&std::string(argv[4])=="--replication-lab";
         if(cst_lab_enabled){
-            const auto slots=cst_lab::slots(argv[5]);
+            const auto slots=csce_lab::slots(argv[5]);
             if(std::string(argv[1])!="127.0.0.1"||!slots)
                 throw std::runtime_error("Replication lab requires 127.0.0.1 and 8, 16 or 32 slots");
             cst_replication_lab.configure(slots);
@@ -1066,9 +1066,9 @@ int main(int argc,char** argv) {
         if(argc>4&&!legacy_persistent&&!named_campaign&&!cst_lab_enabled)
             throw std::runtime_error("Usage: cst_server [IP] [PORT] [FIXED_HOST_NAME] [--persistent | --campaign ID [SLOTS] | --replication-lab 8/16/32]");
         const std::string campaign_id=named_campaign?argv[5]:"";
-        unsigned campaign_slots=cst_catalog::max_online;
-        if(named_campaign&&(!cst_catalog::campaign_ok(campaign_id)||
-            (argc==7&&!cst_catalog::slot_count(argv[6],campaign_slots))))
+        unsigned campaign_slots=csce_catalog::max_online;
+        if(named_campaign&&(!csce_catalog::campaign_ok(campaign_id)||
+            (argc==7&&!csce_catalog::slot_count(argv[6],campaign_slots))))
             throw std::runtime_error("Campaign ID: lowercase letters, digits, _ or -; slots 1-4");
         if(argc>3) { designated_host=argv[3]; if(!token(designated_host)) throw std::runtime_error("Invalid host name"); }
         if(!port || port>65535) throw std::runtime_error("Invalid port");
@@ -1078,15 +1078,15 @@ int main(int argc,char** argv) {
         if(std::filesystem::exists(access_file)){
             if(!std::filesystem::is_regular_file(access_file)||std::filesystem::file_size(access_file)>65536)
                 throw std::runtime_error("Invalid private access policy file");
-            std::ifstream input(access_file);cst_admin::Accounts accounts;
-            if(!input||!cst_admin::parse(input,accounts)||
+            std::ifstream input(access_file);csce_admin::Accounts accounts;
+            if(!input||!csce_admin::parse(input,accounts)||
                 (!designated_host.empty()&&!accounts.count(designated_host)))
                 throw std::runtime_error("Invalid private access policy or missing fixed host");
             cst_access.configure(std::move(accounts));
             std::cout<<"Private access policy enabled (unencrypted; trusted network only)"<<std::endl;
         }
         if(legacy_persistent||named_campaign){
-            if(named_campaign&&!cst_catalog::name_ok(designated_host))
+            if(named_campaign&&!csce_catalog::name_ok(designated_host))
                 throw std::runtime_error("Named campaign requires a fixed host");
             const auto directory=named_campaign?
                 std::filesystem::path("cst_campaigns")/("campaign_"+campaign_id):
@@ -1108,7 +1108,7 @@ int main(int argc,char** argv) {
                 world.character_profiles.attach(world.disk,world.campaign);
                 world.world_archive.attach(world.disk,campaign_id,designated_host);
                 std::random_device random;
-                const auto seed=((uint64_t(random())<<32)|random())&cst_delivery::max_scope;
+                const auto seed=((uint64_t(random())<<32)|random())&csce_delivery::max_scope;
                 world.delivery.attach(world.disk,campaign_id,seed?seed:1);
             }
         }
@@ -1117,7 +1117,7 @@ int main(int argc,char** argv) {
         int reuse=1; setsockopt(listener.fd,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse));
 #endif
         auto addr=endpoint(ip,port);
-        if(bind(listener.fd,reinterpret_cast<sockaddr*>(&addr),sizeof(addr))!=0 || listen(listener.fd,static_cast<int>(cst_admin::socket_limit))!=0) throw std::runtime_error("bind/listen");
+        if(bind(listener.fd,reinterpret_cast<sockaddr*>(&addr),sizeof(addr))!=0 || listen(listener.fd,static_cast<int>(csce_admin::socket_limit))!=0) throw std::runtime_error("bind/listen");
         std::cout<<"Clear Sky: Cooperative Edition 0.79.0 | "<<ip<<":"<<port<<" | host policy: "<<(designated_host.empty()?"migration":designated_host)<<std::endl;
         if(world.campaign.enabled())std::cout<<"Named campaign: "<<campaign_id
             <<" | slots="<<campaign_slots<<" | authority=host_relay"<<std::endl;
@@ -1125,9 +1125,9 @@ int main(int argc,char** argv) {
             <<" | checkpoint="<<world.checkpoint.revision<<" | native stash items="<<world.stash.items.size()
             <<" | frozen="<<world.stash.frozen<<std::endl;
 #ifdef _WIN32
-        cst_local_service::Control local_service;
-        cst_local_service::IdleShutdown idle_shutdown;
-        if(named_campaign&&cst_local_service::managed()&&!local_service.start(std::filesystem::current_path()))
+        csce_local_service::Control local_service;
+        csce_local_service::IdleShutdown idle_shutdown;
+        if(named_campaign&&csce_local_service::managed()&&!local_service.start(std::filesystem::current_path()))
             throw std::runtime_error("Cannot initialize native local server control");
 #endif
         for(;;) {
@@ -1160,7 +1160,7 @@ int main(int argc,char** argv) {
             }
 #endif
             Sock fd=accept(listener.fd,nullptr,nullptr); if(fd==invalid) continue;
-            if(connections.load()>=cst_admin::socket_limit) { close_sock(fd); continue; }
+            if(connections.load()>=csce_admin::socket_limit) { close_sock(fd); continue; }
             ++connections;
             try { std::thread(serve,fd).detach(); } catch(...) { --connections; close_sock(fd); }
         }

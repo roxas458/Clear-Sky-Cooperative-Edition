@@ -1,8 +1,8 @@
-#include "cst_npc_motion.hpp"
+#include "csce_npc_motion.hpp"
 #include <iostream>
 #include <limits>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
-using namespace cst_npc_motion;
+using namespace csce_npc_motion;
 int main(){
     CHECK(reached(0,0,0,true));
     CHECK(reached(.11f,0,0,true));

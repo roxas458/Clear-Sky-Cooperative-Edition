@@ -30,7 +30,7 @@
 #include "xrAICore/Navigation/game_graph.h"
 #include "movement_manager.h"
 #include "restricted_object.h"
-#include "cst_ai_authority.hpp"
+#include "csce_ai_authority.hpp"
 #include "InventoryOwner.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
@@ -202,7 +202,7 @@ void CCustomMonster::Load(LPCSTR section)
 
 void CCustomMonster::reinit()
 {
-    cst_instance_=cst_ai_authority::next_instance();
+    cst_instance_=csce_ai_authority::next_instance();
     cst_clear_leases();
     CScriptEntity::reinit();
     CEntityAlive::reinit();
@@ -714,7 +714,7 @@ void CCustomMonster::Die(IGameObject* who)
 
 bool CCustomMonster::net_Spawn(CSE_Abstract* DC)
 {
-    cst_instance_=cst_ai_authority::next_instance();
+    cst_instance_=csce_ai_authority::next_instance();
     memory().reload(cNameSect().c_str());
     memory().reinit();
 
@@ -1448,7 +1448,7 @@ void CCustomMonster::cst_set_busy(bool busy){
     cst_busy_until=busy?Device.dwTimeGlobal+1250:0;
 }
 bool CCustomMonster::cst_idle_lease_active(){
-    if(!cst_ai_authority::valid(cst_idle_epoch,cst_idle_until,Device.dwTimeGlobal) ||
+    if(!csce_ai_authority::valid(cst_idle_epoch,cst_idle_until,Device.dwTimeGlobal) ||
         (cst_idle_epoch&&(!cst_can_follow()||std::abs(movement().speed())>.15f)) ||
         (cst_idle_parked&&!movement().cst_follow_active()) ||
         !cst_can_follow() || bfScriptAnimation()){
@@ -1469,8 +1469,8 @@ bool CCustomMonster::cst_host_idle(bool managed,bool parked){
     // stationary lease suppresses local thinking; do not restore a stale
     // local route merely because the guest reached the host's location.
     cst_idle_parked=parked;
-    cst_idle_epoch=managed?cst_ai_authority::current():0;
-    cst_idle_until=Device.dwTimeGlobal+(parked?cst_ai_authority::hold_lease_ms:1250);
+    cst_idle_epoch=managed?csce_ai_authority::current():0;
+    cst_idle_until=Device.dwTimeGlobal+(parked?csce_ai_authority::hold_lease_ms:1250);
     return true;
 }
 bool CCustomMonster::cst_apply_health(float health){
@@ -1547,5 +1547,5 @@ Fvector CCustomMonster::spatial_sector_point()
 bool CCustomMonster::cst_rest_parked() const
 {
     return cst_idle_parked&&cst_idle_epoch&&
-        cst_ai_authority::valid(cst_idle_epoch,cst_idle_until,Device.dwTimeGlobal);
+        csce_ai_authority::valid(cst_idle_epoch,cst_idle_until,Device.dwTimeGlobal);
 }

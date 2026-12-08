@@ -1,6 +1,6 @@
 # 0.79.3 NPC Animation Synchronization (source milestone)
 
-Build 103 guest log: 60 active [CST NPC playback] messages and 15 released
+Build 103 guest log: 60 active [CSCE NPC playback] messages and 15 released
 messages. Of those logged releases, 14 were lease_invalid (9 with
 lease_time_valid=1 and generation_current=0, 5 with expired time), and
 one was locomotion_pending. These are throttled messages, not the total

@@ -240,11 +240,11 @@ void CLevel::ProcessGameSpawns()
     }
 }
 
-#include "cst_native_stash.hpp"
+#include "csce_native_stash.hpp"
 bool cst_spawn_stash_item(CLevel& level,const char* section,const Fvector& position,
                           u32 vertex,u16 parent,const char* marker){
     if(!level.game||!level.game_configured||level.game->Type()!=eGameIDSingle||
-       !section||!cst_stash::allowed(section)||
+       !section||!csce_stash::allowed(section)||
        !marker||!pSettings||!pSettings->section_exist(section)||parent==u16(-1)||
        !ai().get_level_graph()||!ai().level_graph().valid_vertex_id(vertex))return false;
     auto* entity=level.spawn_item(section,position,vertex,parent,true);
@@ -260,4 +260,4 @@ bool cst_spawn_stash_item(CLevel& level,const char* section,const Fvector& posit
     return true;
 }
 
-#include "cst_give_spawn.inc"
+#include "csce_give_spawn.inc"

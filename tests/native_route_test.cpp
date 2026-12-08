@@ -1,10 +1,10 @@
 // Exercise the generated movement-manager lease against a two-cell graph.
-// The fixture exposes only the engine calls used by cst_npc_follow.inc.
+// The fixture exposes only the engine calls used by csce_npc_follow.inc.
 #include <cstdint>
 #include <cstdio>
-#include "../upstream/src/xrGame/cst_level_path_retry.hpp"
-#include "../upstream/src/xrGame/cst_ai_authority.hpp"
-#include "../upstream/src/xrGame/cst_npc_rest_animation.hpp"
+#include "../upstream/src/xrGame/csce_level_path_retry.hpp"
+#include "../upstream/src/xrGame/csce_ai_authority.hpp"
+#include "../upstream/src/xrGame/csce_npc_rest_animation.hpp"
 using u32=std::uint32_t;
 using u64=std::uint64_t;
 #include "../upstream/src/xrGame/movement_manager_space.h"
@@ -70,11 +70,11 @@ struct CMovementManager {
     bool cst_follow_active() const;
     const Fvector* cst_exact_goal() const;
 };
-#include "../upstream/src/xrGame/cst_npc_follow.inc"
+#include "../upstream/src/xrGame/csce_npc_follow.inc"
 
 #define CHECK(expr) do { if(!(expr)){std::fprintf(stderr,"route check failed on line %d\n",__LINE__);return 1;} } while(false)
 int main(){
-    using cst_rest_animation::rest_motion_ready;
+    using csce_rest_animation::rest_motion_ready;
     CHECK(rest_motion_ready(true,true,true,0.f));
     CHECK(!rest_motion_ready(true,false,true,0.f));
     CHECK(rest_motion_ready(true,false,true,0.f,true));
@@ -89,14 +89,14 @@ int main(){
     CHECK(!rest_motion_ready(false,false,true,.12f,true,true));
     CHECK(!rest_motion_ready(true,false,false,.12f,true,true));
     CHECK(!rest_motion_ready(true,false,true,.15f,true,true));
-    using cst_rest_animation::retain_interrupted_grant;
+    using csce_rest_animation::retain_interrupted_grant;
     CHECK(retain_interrupted_grant(true,true,true,false,false));
     CHECK(!retain_interrupted_grant(false,true,true,false,false));
     CHECK(!retain_interrupted_grant(true,false,true,false,false));
     CHECK(!retain_interrupted_grant(true,true,false,false,false));
     CHECK(!retain_interrupted_grant(true,true,true,true,false));
     CHECK(!retain_interrupted_grant(true,true,true,false,true));
-    using cst_rest_animation::correction;
+    using csce_rest_animation::correction;
     CHECK(correction(.5f,510,false,false)==0.f);
     CHECK(correction(.99f,5,false,false)==0.f);
     CHECK(correction(.5f,510,false,true)>0.f);
@@ -108,14 +108,14 @@ int main(){
         CMovementManager move;
         move.m_path_type=original;
         CHECK(move.cst_follow(2,&target)&&move.cst_follow_active());
-        CHECK(cst_ai_authority::planner_owned(true,move.cst_follow_active(),false));
+        CHECK(csce_ai_authority::planner_owned(true,move.cst_follow_active(),false));
         CHECK(move.m_path_type==ePathTypeLevelPath&&move.path.vertex==2);
         CHECK(move.cst_exact_goal()->x==target.x);
         CHECK(move.cst_follow(2,&moved)&&move.cst_exact_goal()->x==moved.x);
         CHECK(move.path.changes==1);
-        cst_ai_authority::revoke();
+        csce_ai_authority::revoke();
         CHECK(!move.cst_exact_goal());
-        CHECK(!cst_ai_authority::planner_owned(true,move.cst_follow_active(),false));
+        CHECK(!csce_ai_authority::planner_owned(true,move.cst_follow_active(),false));
         move.cst_expire_follow();
         CHECK(move.m_path_type==original&&move.path.vertex==1&&move.detail().goal.x==1.25f);
     }
@@ -140,7 +140,7 @@ int main(){
     async.distributed=true;
     const auto received=Device.dwTimeGlobal;
     CHECK(!async.cst_follow(2,&target)&&!async.cst_exact_goal());
-    cst_ai_authority::revoke();
+    csce_ai_authority::revoke();
     CHECK(!async.cst_follow(2,&moved));
     async.cst_expire_follow();
     CHECK(async.path.changes==0);
@@ -148,13 +148,13 @@ int main(){
     Device.dwTimeGlobal+=25;
     async.cst_expire_follow();
     CHECK(async.cst_exact_goal()&&async.cst_exact_goal()->x==moved.x);
-    CHECK(async.m_cst_until==received+cst_ai_authority::route_lease_ms);
+    CHECK(async.m_cst_until==received+csce_ai_authority::route_lease_ms);
     async.distributed=true;
-    cst_ai_authority::revoke();
+    csce_ai_authority::revoke();
     CHECK(async.cst_follow(2,&moved)&&async.path.changes==1);
     // Fresh sub-threshold jitter renews the checked in-flight goal
     // without replacing it while the native builder owns the path.
-    cst_ai_authority::revoke();
+    csce_ai_authority::revoke();
     const Fvector jitter{2.54f,0,0};
     CHECK(async.cst_follow(2,&jitter)&&async.cst_exact_goal());
     CHECK(async.cst_exact_goal()->x==moved.x&&async.path.changes==1);
@@ -164,7 +164,7 @@ int main(){
     CHECK(async.cst_exact_goal()->x==moved.x);
     CHECK(async.m_cst_until==old_deadline);
     CHECK(async.m_cst_pending_vertex==2&&async.m_cst_pending_goal.x==target.x);
-    cst_ai_authority::revoke(); // no fresh authority when the worker completes
+    csce_ai_authority::revoke(); // no fresh authority when the worker completes
     async.cst_expire_follow();
     CHECK(async.path.vertex==2);
     async.distributed=false;async.cst_expire_follow();
@@ -176,13 +176,13 @@ int main(){
     async.distributed=false;async.actor.safe=false;async.cst_expire_follow();
     CHECK(!async.cst_exact_goal()&&async.path.vertex==1);
     async.actor.safe=true;async.distributed=true;CHECK(!async.cst_follow(2,&target));
-    Device.dwTimeGlobal+=cst_ai_authority::route_lease_ms;
+    Device.dwTimeGlobal+=csce_ai_authority::route_lease_ms;
     async.distributed=false;async.cst_expire_follow();
     CHECK(!async.cst_exact_goal()&&async.path.vertex==1);
     CMovementManager grace;
     CHECK(grace.cst_follow(2,&moved));
     grace.distributed=true;
-    cst_ai_authority::revoke();
+    csce_ai_authority::revoke();
     const auto grace_until=grace.m_cst_until;
     CHECK(!grace.cst_follow(2,&target)&&grace.cst_exact_goal());
     CHECK(grace.m_cst_until==grace_until);
@@ -190,14 +190,14 @@ int main(){
     grace.cst_expire_follow();
     CHECK(grace.cst_exact_goal()&&grace.cst_exact_goal()->x==target.x);
     grace.distributed=true;
-    cst_ai_authority::revoke();
+    csce_ai_authority::revoke();
     const Fvector far_goal{2.1f,0,0};
     CHECK(!grace.cst_follow(2,&far_goal)&&!grace.cst_exact_goal());
     grace.distributed=false;
     grace.cst_expire_follow();
     CHECK(grace.cst_exact_goal()&&grace.cst_exact_goal()->x==far_goal.x);
     grace.distributed=true;
-    cst_ai_authority::revoke();
+    csce_ai_authority::revoke();
     const Fvector other_cell{1.8f,0,0};
     CHECK(!grace.cst_follow(1,&other_cell)&&!grace.cst_exact_goal());
     grace.distributed=false;
@@ -231,7 +231,7 @@ int main(){
     CHECK(move.m_path_type==ePathTypePatrolPath);
     move.restriction.point_allowed=true;
     CHECK(move.cst_follow(2,&target));
-    Device.dwTimeGlobal+=cst_ai_authority::route_lease_ms;
+    Device.dwTimeGlobal+=csce_ai_authority::route_lease_ms;
     move.cst_expire_follow();
     CHECK(!move.cst_exact_goal()&&move.path.vertex==1);
     CHECK(move.cst_follow(2,&target));

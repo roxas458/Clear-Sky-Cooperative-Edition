@@ -14,7 +14,7 @@
 #include "xrEngine/CameraBase.h"
 #include "UIXmlInit.h"
 #include "xrUICore/Buttons/UI3tButton.h"
-#include "../cst_dialogue_capture.inc"
+#include "../csce_dialogue_capture.inc"
 
 CUITalkWnd::CUITalkWnd() : CUIDialogWnd(CUITalkWnd::GetDebugType())
 {

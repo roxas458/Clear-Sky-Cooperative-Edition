@@ -39,7 +39,7 @@ class Manager;
 }
 } // namespace upgrade, inventory
 
-namespace cst_detail {struct Detail;}
+namespace csce_detail {struct Detail;}
 class CALifeSimulatorBase : public IPureDestroyableObject
 {
 protected:
@@ -118,7 +118,7 @@ public:
     CSE_Abstract* create(CSE_ALifeGroupAbstract* object, CSE_ALifeDynamicObject* j);
     CSE_Abstract* spawn_item(LPCSTR section, const Fvector& position, u32 level_vertex_id,
         GameGraph::_GRAPH_ID game_vertex_id, u16 parent_id, bool registration = true,
-        LPCSTR cst_name = nullptr, unsigned cst_team = 255, const cst_detail::Detail* cst_human = nullptr);
+        LPCSTR cst_name = nullptr, unsigned cst_team = 255, const csce_detail::Detail* cst_human = nullptr);
     void append_item_vector(ALife::OBJECT_VECTOR& tObjectVector, ALife::ITEM_P_VECTOR& tItemList);
     shared_str level_name() const;
     void on_death(CSE_Abstract* killed, CSE_Abstract* killer);

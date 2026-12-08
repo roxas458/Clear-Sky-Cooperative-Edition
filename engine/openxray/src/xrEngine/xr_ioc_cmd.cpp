@@ -161,7 +161,7 @@ public:
 };
 
 //-----------------------------------------------------------------------
-#include "cst_settings_consumer.inc"
+#include "csce_settings_consumer.inc"
 class CCC_SaveCFG : public IConsole_Command
 {
 public:

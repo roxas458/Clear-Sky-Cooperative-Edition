@@ -1,8 +1,8 @@
-#include "../engine/cst_npc_replica.hpp"
+#include "../engine/csce_npc_replica.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_adapter;
-using namespace cst_npc;
+using namespace csce_adapter;
+using namespace csce_npc;
 int main(){
  Replica r; Changes c; Tracks t;
  auto apply=[&](const std::string& data,double now,const std::string& map="marsh") {assert(r.apply(data,map,c));return t.update(r,now);};

@@ -1,8 +1,8 @@
-#include "../engine/cst_spawn_profile.hpp"
+#include "../engine/csce_spawn_profile.hpp"
 #include <cassert>
 #include <iostream>
 
-using namespace cst_spawn_profile;
+using namespace csce_spawn_profile;
 int main(){
     Entity host{7,"npc","marsh","team_1",2,0,0,1};
     host.detail={true,0,"stalker","stalker0007","actors\\stalker_nebo\\stalker_nebo_1.ogf",0,.75f};

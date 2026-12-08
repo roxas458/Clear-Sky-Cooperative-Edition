@@ -1,7 +1,7 @@
-#include "../src/cst_world_archive.hpp"
+#include "../src/csce_world_archive.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_world_archive;
+using namespace csce_world_archive;
 struct MemoryDisk{
     bool fault=false;
     std::string bytes;
@@ -14,10 +14,10 @@ int main(){
     std::string save(16,'x');for(int i=0;i<4;++i)save[i]=char(255);
     save[4]=7;save[5]=save[6]=save[7]=0;save[8]=16;save[9]=save[10]=save[11]=0;
     const auto t=Clock::now();
-    cst_zone::Store z;z.owner=1;z.at=t;z.census.scope="marsh";z.census.guid0=1;z.census.guid1=2;
+    csce_zone::Store z;z.owner=1;z.at=t;z.census.scope="marsh";z.census.guid0=1;z.census.guid1=2;
     z.census.vertices=100;z.census.total=1;z.census.complete=true;
     z.census.rows={{"npc","stalker","one","marsh","-","-",0,1,1,1,1,0,0}};
-    cst_dynamic::Store d;d.owner=1;d.at=t;d.current.map="marsh";d.current.complete=true;
+    csce_dynamic::Store d;d.owner=1;d.at=t;d.current.map="marsh";d.current.complete=true;
     d.current.rows={{1,"ground","bread","bread01",0,1,0,0,0,1,1,0,0}};
     assert(a.status(1,save)=="WORLDARCHIVE 1 EMPTY");
     assert(a.capture(2,1,1,1,save,"marsh",z,d,t)=="ERR host_only");

@@ -8,7 +8,7 @@
 #include "stdafx.h"
 
 #include "x_ray.h"
-#include "xrCore/cst_shutdown_trace.hpp"
+#include "xrCore/csce_shutdown_trace.hpp"
 
 #include "embedded_resources_management.h"
 
@@ -315,36 +315,36 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const std::array
 
 CApplication::~CApplication()
 {
-    cst_shutdown::write("CApplication destructor begin");
+    csce_shutdown::write("CApplication destructor begin");
     FrameMarkStart(FRAME_MARK_APPLICATION_SHUTDOWN);
 
-    cst_shutdown::write("persistent OnAppEnd begin");
+    csce_shutdown::write("persistent OnAppEnd begin");
     if (g_pGamePersistent)
         g_pGamePersistent->OnAppEnd();
 
-    cst_shutdown::write("persistent destruction begin");
+    csce_shutdown::write("persistent destruction begin");
     if (m_game_module)
         m_game_module->destroy_persistent(g_pGamePersistent);
 
     Engine.Event.Dump();
 
-    cst_shutdown::write("input settings cleanup begin");
+    csce_shutdown::write("input settings cleanup begin");
     xr_delete(pInput);
     destroySettings();
 
     LALib.OnDestroy();
 
-    cst_shutdown::write("console destruction begin");
+    csce_shutdown::write("console destruction begin");
     destroyConsole();
 
-    cst_shutdown::write("device cleanup begin");
+    csce_shutdown::write("device cleanup begin");
     Device.CleanupVideoModes();
     Device.DestroyImGui();
     Engine.Sound.Destroy();
 
-    cst_shutdown::write("render destruction begin");
+    csce_shutdown::write("render destruction begin");
     Device.Destroy();
-    cst_shutdown::write("engine destruction begin");
+    csce_shutdown::write("engine destruction begin");
     Engine.Destroy();
 
 #ifdef USE_DISCORD_INTEGRATION
@@ -365,18 +365,18 @@ CApplication::~CApplication()
 #endif
     }
 
-    cst_shutdown::write("core destruction begin");
+    csce_shutdown::write("core destruction begin");
     Core._destroy();
-    cst_shutdown::write("SDL quit begin");
+    csce_shutdown::write("SDL quit begin");
     {
         ZoneScopedN("SDL_Quit");
         SDL_Quit();
     }
 
-    cst_shutdown::write("debug finalization begin");
+    csce_shutdown::write("debug finalization begin");
     xrDebug::Finalize();
     FrameMarkEnd(FRAME_MARK_APPLICATION_SHUTDOWN);
-    cst_shutdown::write("CApplication destructor body complete");
+    csce_shutdown::write("CApplication destructor body complete");
 }
 
 int CApplication::Run()
@@ -455,9 +455,9 @@ int CApplication::Run()
     // The normal disconnect event may already have destroyed this level.
     if (g_pGamePersistent)
         g_pGamePersistent->CstDisconnectForShutdown();
-    cst_shutdown::write("device shutdown begin");
+    csce_shutdown::write("device shutdown begin");
     Device.Shutdown();
-    cst_shutdown::write("device shutdown complete");
+    csce_shutdown::write("device shutdown complete");
 
     return 0;
 }

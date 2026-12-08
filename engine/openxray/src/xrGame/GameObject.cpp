@@ -664,7 +664,7 @@ void CGameObject::net_Save(NET_Packet& net_packet)
     scriptBinder.save(net_packet);
     if(auto* actor=smart_cast<CActor*>(this)){
         if(actor->cst_give_cursor.scope){
-            const auto footer=cst_delivery::encode_footer(actor->cst_give_cursor);
+            const auto footer=csce_delivery::encode_footer(actor->cst_give_cursor);
             R_ASSERT2(net_packet.w_tell()+footer.size()<NET_PacketSizeLimit,"CST actor receipt exceeds save packet");
             net_packet.w(footer.data(),static_cast<u32>(footer.size()));
         }
@@ -687,7 +687,7 @@ void CGameObject::net_Load(IReader& original)
 {
     const auto size=original.elapsed();
     auto* actor=smart_cast<CActor*>(this);
-    const auto prefix=actor?cst_delivery::load_footer(original.pointer(),size,actor->cst_give_cursor):size;
+    const auto prefix=actor?csce_delivery::load_footer(original.pointer(),size,actor->cst_give_cursor):size;
     IReader limited(original.pointer(),prefix);
     IReader& ireader=prefix==size?original:limited;
     if(prefix!=size)original.advance(size);

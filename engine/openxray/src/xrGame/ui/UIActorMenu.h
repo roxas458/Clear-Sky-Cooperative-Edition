@@ -4,7 +4,7 @@
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrServerEntities/inventory_space.h"
 #include "xrUICore/Hint/UIHint.h"
-#include "cst_give_client.hpp"
+#include "csce_give_client.hpp"
 
 class CUICharacterInfo;
 class CUIDragDropListEx;
@@ -305,8 +305,8 @@ protected:
     CUICharacterInfo* GetModeSpecificActorInfo() const;
     CUICharacterInfo* GetModeSpecificPartnerInfo(EMenuMode fallback) const;
 
-    std::vector<cst_give_client::Selection> m_cst_give_choices;
-    cst_give_client::Row m_cst_give_decision;
+    std::vector<csce_give_client::Selection> m_cst_give_choices;
+    csce_give_client::Row m_cst_give_decision;
     uint64_t m_cst_give_serial=0;
     bool m_cst_give_incoming=false;
     void CstGiveAdd(PIItem item,bool& show);

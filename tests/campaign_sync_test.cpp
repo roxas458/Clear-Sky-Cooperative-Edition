@@ -1,8 +1,8 @@
-#include "../src/cst_campaign_sync.hpp"
+#include "../src/csce_campaign_sync.hpp"
 #include <iostream>
 #define CHECK(x) do {if(!(x)){std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<'\n';return 1;}}while(0)
-using namespace cst_story;
-using namespace cst_campaign_sync;
+using namespace csce_story;
+using namespace csce_campaign_sync;
 Journal journal(){
     Journal j;j.map="marsh";j.active="intro";j.complete=true;
     j.tasks={{"intro",{0,1,"112"}},{"side",{1,0,"1"}}};

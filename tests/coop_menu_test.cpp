@@ -1,7 +1,7 @@
-#include "../src/cst_coop_menu_model.hpp"
+#include "../src/csce_coop_menu_model.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_coop_menu;
+using namespace csce_coop_menu;
 int main(){
     Plan p;
     assert(plan(Mode::Create,"127.0.0.1","Host","story_01",4,p));

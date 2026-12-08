@@ -1,7 +1,7 @@
-#include "../src/cst_unified_alife.hpp"
+#include "../src/csce_unified_alife.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_unified;
+using namespace csce_unified;
 int main(){
     Stream s("A",8,5);const auto t=Clock::now();
     Observation npc{"npc:stalker:one","npc","stalker","one","marsh",0,1,1,1,0,0,1,"site","team"};

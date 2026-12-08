@@ -1,7 +1,7 @@
-#include "../src/cst_campaign_progress.hpp"
+#include "../src/csce_campaign_progress.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_progress;
+using namespace csce_progress;
 struct Disk {
     bool fault=false;
     std::map<std::string,std::string> files;
@@ -11,7 +11,7 @@ struct Disk {
 struct Player{std::string level;};
 int main(){
     Disk disk;Progress<Disk> p;
-    cst_story::Store story;
+    csce_story::Store story;
     const std::string save="test save",new_save="new test save";
     p.attach(disk,0,{});
     assert(std::string(p.status(0,false))=="unbound");
@@ -39,7 +39,7 @@ int main(){
     assert(p.publish(1,1,story.revision,2,story,2,new_save,"marsh")=="OK CAMPAIGNANCHOR 2");
     Progress<Disk> restarted;restarted.attach(disk,2,new_save);
     assert(restarted.record().checkpoint==2);
-    cst_story::Store empty;
+    csce_story::Store empty;
     assert(restarted.recovery(2,0,players,empty,2,true)=="CAMPAIGNRECOVERY 1 bound 2 2 local_missing local_missing");
     bool rejected=false;try{Progress<Disk> bad;bad.attach(disk,2,"different");}catch(const std::runtime_error&){rejected=true;}
     assert(rejected);

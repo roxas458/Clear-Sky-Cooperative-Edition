@@ -1,9 +1,9 @@
-#include "../engine/cst_peer_markers.hpp"
+#include "../engine/csce_peer_markers.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_peer_markers;
+using namespace csce_peer_markers;
 int main(){
-    cst_party::Snapshot s;
+    csce_party::Snapshot s;
     s.self=1;s.host=1;
     s.members={{1,"Host","marsh","csky",0,0,0,1,-1,-1},
                {2,"Guest","marsh","csky",4,1,6,1,-1,-1},

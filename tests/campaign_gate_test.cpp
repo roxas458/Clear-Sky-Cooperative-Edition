@@ -1,11 +1,11 @@
-#include "../src/cst_campaign_gate.hpp"
-#include "../src/cst_travel.hpp"
+#include "../src/csce_campaign_gate.hpp"
+#include "../src/csce_travel.hpp"
 #include <iostream>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
-using namespace cst_campaign_gate;
+using namespace csce_campaign_gate;
 struct Player {std::string level;};
 int main(){
-    using namespace cst_story;
+    using namespace csce_story;
     std::map<unsigned,Player> players{{1,{"marsh"}},{2,{"marsh"}}};
     Store story;
     Journal j;j.map="marsh";j.active="intro";j.complete=true;
@@ -35,10 +35,10 @@ int main(){
     CHECK(!parse("CAMPAIGN 1 1 1 marsh - 2 1 1 0",decoded));
     players[2].level="cordon";CHECK(report().rows.at(2)==Reason::Map);
     players[2].level="marsh";
-    cst_travel::Council travel;
+    csce_travel::Council travel;
     auto vote=[&](unsigned id,const std::string& command,bool permit){
         std::istringstream in(command);
-        return travel.process(id,1,players,in,cst_travel::Clock::now(),permit);
+        return travel.process(id,1,players,in,csce_travel::Clock::now(),permit);
     };
     CHECK(vote(1,"BEGIN 1 marsh gate",false)=="TRAVEL WAIT 1/2");
     CHECK(vote(2,"BEGIN 1 marsh gate",false)=="TRAVEL WAIT CAMPAIGN");

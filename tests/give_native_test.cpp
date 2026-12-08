@@ -1,4 +1,4 @@
-#include "../src/cst_give_save.hpp"
+#include "../src/csce_give_save.hpp"
 #include <cassert>
 #include <chrono>
 #include <cstdio>
@@ -18,14 +18,14 @@ struct Entity {
 };
 using CSE_ALifeInventoryItem=Entity;
 struct CInventoryItem {
-    cst_delivery::Item data;
+    csce_delivery::Item data;
     unsigned destroys=0;
     CInventoryItem& object(){return *this;}
     void DestroyObject(){++destroys;}
     void SetCondition(float value){data.condition(value);}
 };
 struct CActor {
-    cst_delivery::Cursor cst_give_cursor;
+    csce_delivery::Cursor cst_give_cursor;
     uint64_t incarnation=1;
     struct Inventory {std::vector<int> m_all; } bag;
     unsigned ID()const{return 0;}
@@ -56,8 +56,8 @@ struct CLevel {
     explicit CLevel(CActor& a):actor(&a){registry.rows[0]={};}
 };
 template<class T,class U>T smart_cast(U* value){return static_cast<T>(value);}
-bool cst_give_item(CLevel&,CActor&,CInventoryItem& item,cst_delivery::Item& out){out=item.data;return out.valid();}
-u16 cst_give_spawn(CLevel& level,const cst_delivery::Item& item,const char* marker,unsigned,unsigned,u16){
+bool cst_give_item(CLevel&,CActor&,CInventoryItem& item,csce_delivery::Item& out){out=item.data;return out.valid();}
+u16 cst_give_spawn(CLevel& level,const csce_delivery::Item& item,const char* marker,unsigned,unsigned,u16){
     ++level.spawns;
     level.registry.rows[7]={0,marker,item.section,{},item.condition()};
     level.registry.rows[0].children.push_back(7);
@@ -70,7 +70,7 @@ struct Context{
     bool valid_vertex_id(unsigned vertex){return vertex==7;}
 };
 Context& ai(){static Context c;return c;}
-namespace cst_runtime {Context& controller(){return ai();}}
+namespace csce_runtime {Context& controller(){return ai();}}
 bool cst_profile_verified(){return true;}
 bool IsGameTypeSingle(){return true;}
 void Msg(const char*,unsigned,unsigned){}
@@ -84,18 +84,18 @@ struct Hook {
     int (*world_role)()=[](){return 1;};
     bool inv_scan_submit=true;
     bool stash_busy()const{return false;}
-#include "../upstream/src/xrGame/cst_give_native.inc"
+#include "../upstream/src/xrGame/csce_give_native.inc"
 };
 void save_reload(CActor& a){
-    auto f=cst_delivery::encode_footer(a.cst_give_cursor);
+    auto f=csce_delivery::encode_footer(a.cst_give_cursor);
     std::vector<unsigned char> data(91,0x24);
     data.insert(data.end(),f.begin(),f.end());
     a.cst_give_cursor={};++a.incarnation;
-    assert(cst_delivery::load_footer(data.data(),data.size(),a.cst_give_cursor)==91);
+    assert(csce_delivery::load_footer(data.data(),data.size(),a.cst_give_cursor)==91);
     assert(a.cst_give_cursor.valid());
 }
 int main(){
-    using namespace cst_delivery;
+    using namespace csce_delivery;
     assert(reply_matches("poll A","poll A",true));
     assert(!reply_matches("poll A","receipt A",true));
     assert(!reply_matches("receipt B","receipt A",true));

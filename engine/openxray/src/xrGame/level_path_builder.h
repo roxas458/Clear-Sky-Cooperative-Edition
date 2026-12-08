@@ -10,7 +10,7 @@
 
 #include "movement_manager.h"
 #include "level_path_manager.h"
-#include "cst_level_path_retry.hpp"
+#include "csce_level_path_retry.hpp"
 #include "detail_path_builder.h"
 
 class CLevelPathBuilder : public CDetailPathBuilder

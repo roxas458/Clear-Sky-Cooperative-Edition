@@ -1,7 +1,7 @@
 # 0.79.1 Native Actor Reload Fix (source milestone)
 
 Build 103 host log: quicksave successfully loaded in 11.941 s, then
-"[CST reload] simulator restart returned; waiting for normal ready gate",
+"[CSCE reload] simulator restart returned; waiting for normal ready gate",
 then assertion g_actor in Actor_Network.cpp:66. The shutdown trace
 confirms the primary-thread assertion but does not identify its caller.
 

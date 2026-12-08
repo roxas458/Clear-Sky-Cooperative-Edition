@@ -16,7 +16,7 @@ helper = pathlib.Path(sys.argv[2]).resolve()
 def install_helper(root):
     bin_dir = root / "bin"
     bin_dir.mkdir()
-    target = bin_dir / "cst_coop_menu.exe"
+    target = bin_dir / "csce_coop_menu.exe"
     shutil.copy2(helper, target)
     return target
 
@@ -132,7 +132,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root = pathlib.Path(tmp)
     menu = install_helper(root)
     (root / "fsgame.ltx").touch()
-    for name in ("xrEngine.exe", "cst_launcher.exe", "cst_bridge.dll", "cst_server.exe"):
+    for name in ("xrEngine.exe", "csce_launcher.exe", "csce_bridge.dll", "csce_server.exe"):
         (menu.parent / name).touch()
     occupied = root / "cst_campaigns" / "campaign_story_01"
     occupied.mkdir(parents=True)

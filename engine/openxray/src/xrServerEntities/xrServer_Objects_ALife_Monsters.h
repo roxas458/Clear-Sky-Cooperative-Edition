@@ -17,7 +17,7 @@
 #include "alife_movement_manager_holder.h"
 #include "xrCommon/misc_math_types.h"
 
-namespace cst_detail {struct Detail;}
+namespace csce_detail {struct Detail;}
 class CALifeMonsterBrain;
 class CALifeHumanBrain;
 class CALifeOnlineOfflineGroupBrain;
@@ -65,9 +65,9 @@ public:
     CHARACTER_RANK_VALUE Rank();
     CHARACTER_REPUTATION_VALUE Reputation();
     void SetRank(CHARACTER_RANK_VALUE val);
-    bool cst_apply_spawn_profile(const cst_detail::Detail& d);
-    bool cst_prepare_human_replica(const cst_detail::Detail& d,unsigned team);
-    const cst_detail::Detail* cst_replica_profile=nullptr;
+    bool cst_apply_spawn_profile(const csce_detail::Detail& d);
+    bool cst_prepare_human_replica(const csce_detail::Detail& d,unsigned team);
+    const csce_detail::Detail* cst_replica_profile=nullptr;
 
 #endif
 

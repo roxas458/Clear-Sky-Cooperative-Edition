@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cst_hud_world.hpp"
+#include "csce_hud_world.hpp"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
 #if defined(XR_PLATFORM_WINDOWS)

@@ -37,8 +37,8 @@ remains available for testing.
 ## Validation and limitations
 
 Local C++17 model regression passed with -Wall -Wextra -Werror -pedantic -O2.
-Exact Git blobs: cst_campaign_boot.hpp 86ec51394ad7b143218c2b8ac6ae61df618500dc
-and cst_campaign_boot_test.cpp 4760008a92d1efa0212837385a3b8a84ae5d3c39.
+Exact Git blobs: csce_campaign_boot.hpp 86ec51394ad7b143218c2b8ac6ae61df618500dc
+and csce_campaign_boot_test.cpp 4760008a92d1efa0212837385a3b8a84ae5d3c39.
 Tests cover the host-only fresh creation policy, all false eligibility
 combinations, checkpoint precedence, invalid markers, and prior transfer bounds.
 The Windows worker fixture now exercises the fresh marker and conflicting

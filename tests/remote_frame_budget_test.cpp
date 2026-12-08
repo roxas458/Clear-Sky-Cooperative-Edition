@@ -1,10 +1,10 @@
-#include "../src/cst_remote_frame_budget.hpp"
+#include "../src/csce_remote_frame_budget.hpp"
 #include <iostream>
 #include <map>
 #include <vector>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
 int main(){
-    using namespace cst_remote_perf;
+    using namespace csce_remote_perf;
     WireCache<std::string> cache;
     unsigned parses=0;bool reused=false;
     auto parse=[&](const std::string& wire,std::string& value){

@@ -9,7 +9,7 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCommon/xr_vector.h"
 #include "xrSound/Sound.h"
-#include "cst_peer_contacts.hpp"
+#include "csce_peer_contacts.hpp"
 
 //коэфициенты и параметры патрона
 struct SBullet_Hit
@@ -103,7 +103,7 @@ class CBulletManager
 
     collide::rq_results rq_storage;
     collide::rq_results m_rq_results;
-    std::vector<cst_native_player::Contact> m_cst_peer_contacts;
+    std::vector<csce_native_player::Contact> m_cst_peer_contacts;
     u16 m_cst_local_actor=u16(-1);
 
     friend CLevel;

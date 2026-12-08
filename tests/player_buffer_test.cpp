@@ -3,8 +3,8 @@
 #include <cmath>
 #define CHECK(x) do { if(!(x)) { std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<'\n'; return 1; } } while(0)
 int main(){
-    cst::Players players;
-    cst::Pose p{2,"Friend","marsh",0,0,0,3.1f,2,0};
+    csce::Players players;
+    csce::Pose p{2,"Friend","marsh",0,0,0,3.1f,2,0};
     // Simulate 60 Hz render frames with 80-180 ms jittery snapshots.
     const double intervals[]={.08,.15,.09,.18,.10,.12,.08};
     double packet=1.;size_t index=0;

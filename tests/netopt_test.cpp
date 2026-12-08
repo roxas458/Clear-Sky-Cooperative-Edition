@@ -1,8 +1,8 @@
-#include "../src/cst_netopt.hpp"
+#include "../src/csce_netopt.hpp"
 #include <iostream>
 #define CHECK(x) do {if(!(x)){std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<'\n';return 1;}}while(0)
 int main(){
-    using namespace cst_netopt;
+    using namespace csce_netopt;
     Cache server,client;
     CHECK(index("WORLD")==0&&index("ZONEPUT")<0&&index("NINVACK 1")<0);
     CHECK(index("DYNREAD")<0&&index("CHECKPOINT META")<0&&index("STATE2")<0);

@@ -12,7 +12,7 @@ Remote-player hot path:
 - Keep animation track updates and CalculateBones every update. Force
   invalidation for animation/torso changes, existing or requested equipment,
   and dead actors. For stable unequipped living peers use native cadence.
-- Emit [CST perf remote] per-peer five-second windows: count, pose and bone
+- Emit [CSCE perf remote] per-peer five-second windows: count, pose and bone
   mean/peak microseconds, cache hits, roster changes, forced/native bone calls.
   Native calls are not proven skipped bone calculations. No FPS claims.
 

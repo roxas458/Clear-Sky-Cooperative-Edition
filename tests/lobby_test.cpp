@@ -1,11 +1,11 @@
-#include "../src/cst_lobby.hpp"
+#include "../src/csce_lobby.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_lobby;
+using namespace csce_lobby;
 int main(){
-    cst_party::Snapshot p;p.self=1;p.host=1;
-    cst_party::Member h;h.id=1;h.name="Host";h.map="marsh";h.faction="csky";
-    cst_party::Member g=h;g.id=2;g.name="Guest";p.members={h,g};
+    csce_party::Snapshot p;p.self=1;p.host=1;
+    csce_party::Member h;h.id=1;h.name="Host";h.map="marsh";h.faction="csky";
+    csce_party::Member g=h;g.id=2;g.name="Guest";p.members={h,g};
     Room room;room.sync(p);
     auto v=room.view(1);const auto first=v.revision;
     assert(!v.can_start()&&decode(encode(v),v));

@@ -61,7 +61,7 @@
 #include "LevelGraphDebugRender.hpp"
 #endif
 
-#include "cst_engine_hook.hpp"
+#include "csce_engine_hook.hpp"
 
 extern CUISequencer* g_tutorial;
 extern CUISequencer* g_tutorial2;
@@ -117,7 +117,7 @@ CLevel::CLevel()
 CLevel::~CLevel()
 {
     cst_hud_world.stop();
-    cst_engine::shutdown();
+    csce_engine::shutdown();
     ZoneScoped;
 
     xr_delete(g_player_hud);
@@ -473,7 +473,7 @@ void CLevel::OnFrame()
     }
     // Inherited update
     inherited::OnFrame();
-    cst_engine::frame(*this);
+    csce_engine::frame(*this);
     // Draw client/server stats
     if (!GEnv.isDedicatedServer && psDeviceFlags.test(rsStatistic))
     {
@@ -652,7 +652,7 @@ void CLevel::OnRender()
 
     if (!Device.IsAnselActive)
         HUD().RenderUI();
-    cst_engine::render();
+    csce_engine::render();
 
 #ifdef DEBUG
     physics_world()->OnRender();
@@ -1084,34 +1084,34 @@ void CLevel::OnAlifeSimulatorLoaded()
 void CLevel::OnSessionTerminate(pcstr reason) { MainMenu()->OnSessionTerminate(reason); }
 u32 GameID() { return Game().Type(); }
 
-void cst_inventory_console(const char* args) { cst_engine::inventory_command(args); }
+void cst_inventory_console(const char* args) { csce_engine::inventory_command(args); }
 
-void cst_interactions_console(const char* args) { cst_engine::interaction_command(args); }
+void cst_interactions_console(const char* args) { csce_engine::interaction_command(args); }
 
-void cst_story_console(const char* args) { cst_engine::story_command(args); }
+void cst_story_console(const char* args) { csce_engine::story_command(args); }
 
-void cst_alife_console(const char* args) { cst_engine::alife_command(args); }
+void cst_alife_console(const char* args) { csce_engine::alife_command(args); }
 
-void cst_zone_console(const char* args) { cst_engine::zone_command(args); }
+void cst_zone_console(const char* args) { csce_engine::zone_command(args); }
 
 void cst_release_hud(){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.release_hud();
+    csce_engine::hook.release_hud();
 #endif
 }
-void cst_before_quick_load() { cst_engine::before_quick_load(); }
+void cst_before_quick_load() { csce_engine::before_quick_load(); }
 
 bool cst_offer_exit(u16 graph, u32 node, const Fvector& dest) {
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    return cst_engine::hook.offer_travel(graph,node,dest);
+    return csce_engine::hook.offer_travel(graph,node,dest);
 #else
     return false;
 #endif
 }
 bool cst_waiting_at_exit(u16 graph, u32 node, const Fvector& dest) {
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    if(cst_engine::hook.travel_waiting) {
-        auto* gate=smart_cast<CLevelChanger*>(Level().Objects.net_Find(cst_engine::hook.travel_gate));
+    if(csce_engine::hook.travel_waiting) {
+        auto* gate=smart_cast<CLevelChanger*>(Level().Objects.net_Find(csce_engine::hook.travel_gate));
         return gate && gate->cst_destination(graph,node,dest);
     }
 #endif
@@ -1120,20 +1120,20 @@ bool cst_waiting_at_exit(u16 graph, u32 node, const Fvector& dest) {
 
 void cst_campaign_console(const char* args) {
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.campaign_command(args);
+    csce_engine::hook.campaign_command(args);
 #endif
 }
 
 bool cst_player_clip(CActor& actor,const Fvector& from,Fvector& to,Fvector& normal){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    return cst_engine::hook.player_clip(actor,from,to,normal);
+    return csce_engine::hook.player_clip(actor,from,to,normal);
 #else
     return false;
 #endif
 }
 bool cst_player_target(const Fvector& eye,const Fvector& dir,float range,std::string& name,std::string& faction){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    return cst_engine::hook.player_target(eye,dir,range,name,faction);
+    return csce_engine::hook.player_target(eye,dir,range,name,faction);
 #else
     return false;
 #endif
@@ -1141,70 +1141,70 @@ bool cst_player_target(const Fvector& eye,const Fvector& dir,float range,std::st
 
 void cst_party_console(const char* args){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.party_console(args);
+    csce_engine::hook.party_console(args);
 #endif
 }
 
 void cst_stash_console(const char* args){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.stash_command(args);
+    csce_engine::hook.stash_command(args);
 #endif
 }
 
 void cst_dynamic_console(const char* args){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.dynamic_console(args);
+    csce_engine::hook.dynamic_console(args);
 #endif
 }
 
 void cst_net_console(const char* args){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.net_console(args);
+    csce_engine::hook.net_console(args);
 #endif
 }
 
 bool cst_native_menu_key(int key){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    return cst_engine::hook.native_key(key);
+    return csce_engine::hook.native_key(key);
 #else
     return false;
 #endif
 }
 void cst_native_menu_close(){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.native_close();
+    csce_engine::hook.native_close();
 #endif
 }
 void cst_native_menu_draw(){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.native_draw();
+    csce_engine::hook.native_draw();
 #endif
 }
 
 void cst_native_menu_frame(){
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
-    cst_engine::hook.native_frame();
+    csce_engine::hook.native_frame();
 #endif
 }
 
 bool cst_profile_verified() {
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
     try{
-        const auto role=cst_profile::role(cst_runtime::read_env("CST_RUNTIME_PROFILE"));
-        if(role!=cst_profile::Role::LanHost&&role!=cst_profile::Role::LanGuest)return false;
+        const auto role=csce_profile::role(csce_runtime::read_env("CST_RUNTIME_PROFILE"));
+        if(role!=csce_profile::Role::LanHost&&role!=csce_profile::Role::LanGuest)return false;
         wchar_t exe[32768]={};
         const DWORD size=GetModuleFileNameW(nullptr,exe,32768);
         if(!size||size>=32768)return false;
         const auto root=std::filesystem::path(std::wstring(exe,size)).parent_path().parent_path();
-        cst_profile::NativePaths wanted,actual;
-        if(!cst_profile::isolated_directories(root,role,wanted))return false;
-        for(std::size_t i=0;i<cst_profile::count;++i){
-            if(!FS.path_exist(cst_profile::aliases[i]))return false;
+        csce_profile::NativePaths wanted,actual;
+        if(!csce_profile::isolated_directories(root,role,wanted))return false;
+        for(std::size_t i=0;i<csce_profile::count;++i){
+            if(!FS.path_exist(csce_profile::aliases[i]))return false;
             string_path resolved{};
-            FS.update_path(resolved,cst_profile::aliases[i],"");
+            FS.update_path(resolved,csce_profile::aliases[i],"");
             actual[i]=std::filesystem::path(resolved);
         }
-        return cst_profile::mounted_matches(actual,wanted);
+        return csce_profile::mounted_matches(actual,wanted);
     }catch(...){return false;}
 #else
     return false;
@@ -1213,11 +1213,11 @@ bool cst_profile_verified() {
 bool cst_runtime_deactivate() {
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
     if(g_pGameLevel||GEnv.isDedicatedServer)return false;
-    auto& runtime=cst_runtime::controller();
-    auto& hook=cst_engine::hook;
+    auto& runtime=csce_runtime::controller();
+    auto& hook=csce_engine::hook;
     if(!runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop))return false;
-    cst_runtime::world_ready()=false;
-    return cst_runtime::clear_connection_environment();
+    csce_runtime::world_ready()=false;
+    return csce_runtime::clear_connection_environment();
 #else
     return false;
 #endif
@@ -1228,22 +1228,22 @@ void cst_filesystem_console(const char* args) {
 #if defined(XR_PLATFORM_WINDOWS) && defined(_WIN64)
     if(args&&std::string(args)=="consumers"){
         const int log_state=cst_log_profile_state();
-        Msg("[CST] Log consumer: %s",log_state==1?"current profile":log_state==0?"no active writer":"different or unresolved profile");
+        Msg("[CSCE] Log consumer: %s",log_state==1?"current profile":log_state==0?"no active writer":"different or unresolved profile");
         return;
     }
     if(!args||std::string(args)!="run"){
-        Msg("[CST] cst_fs_lab run : test private temporary locator aliases; consumers : inspect log ownership");return;
+        Msg("[CSCE] cst_fs_lab run : test private temporary locator aliases; consumers : inspect log ownership");return;
     }
-    if(g_pGameLevel||GEnv.isDedicatedServer||cst_engine::hook.module||cst_engine::hook.tick||cst_engine::hook.stop){
-        Msg("[CST] FS lab refused: leave the level and disconnect first");return;
+    if(g_pGameLevel||GEnv.isDedicatedServer||csce_engine::hook.module||csce_engine::hook.tick||csce_engine::hook.stop){
+        Msg("[CSCE] FS lab refused: leave the level and disconnect first");return;
     }
     const bool passed=CLocatorAPI::cst_profile_alias_lab();
-    Msg("[CST] Runtime filesystem lab: %s",passed?"PASS":"FAIL");
+    Msg("[CSCE] Runtime filesystem lab: %s",passed?"PASS":"FAIL");
 #else
-    Msg("[CST] Runtime filesystem lab is available only in Windows x64");
+    Msg("[CSCE] Runtime filesystem lab is available only in Windows x64");
 #endif
 }
 
-#include "cst_campaign_boot_engine.inc"
+#include "csce_campaign_boot_engine.inc"
 
-#include "cst_first_save_engine.inc"
+#include "csce_first_save_engine.inc"

@@ -1,7 +1,7 @@
-#include "../src/cst_shared_saves.hpp"
+#include "../src/csce_shared_saves.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_shared_saves;
+using namespace csce_shared_saves;
 struct Disk{
     bool fault=false;
     std::map<std::string,std::string> files;
@@ -10,15 +10,15 @@ struct Disk{
 };
 struct Pose{std::string level="marsh",faction="csky";float x=0,y=0,z=0,yaw=0;unsigned outfit=0,alive=1;};
 int main(){
-    Disk disk;cst_catalog::Campaign<Disk> catalog;catalog.attach(disk,"test","Host",4);
+    Disk disk;csce_catalog::Campaign<Disk> catalog;catalog.attach(disk,"test","Host",4);
     assert(catalog.join(1,"Host").empty()&&catalog.join(2,"Guest").empty());
-    cst_story::Store story;cst_actor_registry::Registry actors;
+    csce_story::Store story;csce_actor_registry::Registry actors;
     std::map<unsigned,Pose> players{{1,{}},{2,{}}};players[2].x=4;
     for(unsigned id:{1u,2u}){
         std::istringstream in("marsh 1 intro 1 intro 0 1 112");
         assert(story.submit(id,1,"marsh",in)=="OK STORYSCAN");
     }
-    cst_progress::Progress<Disk> progress;progress.attach(disk,0,{});
+    csce_progress::Progress<Disk> progress;progress.attach(disk,0,{});
     Store<Disk> store;store.attach(disk,0,{});
     const std::string save="fixture";
     auto capture=[&](unsigned id,uint64_t rev,const std::string& bytes){

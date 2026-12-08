@@ -2,7 +2,7 @@
 #pragma hdrstop
 
 #include "IGame_Persistent.h"
-#include "xrCore/cst_shutdown_trace.hpp"
+#include "xrCore/csce_shutdown_trace.hpp"
 #include "GameFont.h"
 #include "ILoadingScreen.h"
 #include "PerformanceAlert.hpp"
@@ -81,16 +81,16 @@ void IGame_Persistent::CstDisconnectForShutdown()
 {
     if (!g_pGameLevel)
         return;
-    cst_shutdown::write("active level shutdown begin");
+    csce_shutdown::write("active level shutdown begin");
     if (pInput)
         pInput->GrabInput(false);
     if (Console)
         Console->Hide();
     g_pGameLevel->net_Stop();
-    cst_shutdown::write("active level net_Stop complete");
+    csce_shutdown::write("active level net_Stop complete");
     DestroyLevel(g_pGameLevel);
     Disconnect();
-    cst_shutdown::write("active level shutdown complete");
+    csce_shutdown::write("active level shutdown complete");
 }
 
 void IGame_Persistent::OnAppEnd()

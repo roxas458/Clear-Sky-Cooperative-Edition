@@ -268,7 +268,7 @@ void CloseLog(void)
     LogFile.clear();
 }
 
-#include "cst_profile_consumers.hpp"
+#include "csce_profile_consumers.hpp"
 int XRCORE_API cst_log_profile_state(){
 #if defined(XR_PLATFORM_WINDOWS)
     std::string filename;
@@ -279,7 +279,7 @@ int XRCORE_API cst_log_profile_state(){
     }
     string_path directory{};
     if(!FS.path_exist("$logs$")||!FS.update_path(directory,"$logs$","",false))return 2;
-    return cst_consumers::log_matches(directory,filename)?1:2;
+    return csce_consumers::log_matches(directory,filename)?1:2;
 #else
     return 0;
 #endif

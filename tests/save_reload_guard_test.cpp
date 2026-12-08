@@ -1,11 +1,11 @@
-#include "../src/cst_reload_guard.hpp"
-#include "../upstream/src/xrGame/cst_hud_world.hpp"
+#include "../src/csce_reload_guard.hpp"
+#include "../upstream/src/xrGame/csce_hud_world.hpp"
 #include <iostream>
 
 #define CHECK(x) do { if(!(x)) { std::cerr << "FAIL line " << __LINE__ << "\n"; return 1; } } while(false)
 
 int main(){
-    using cst_reload::accept_pose;
+    using csce_reload::accept_pose;
     CHECK(accept_pose(7,7,false,true));
     CHECK(!accept_pose(7,8,true,true));
     CHECK(!accept_pose(7,8,false,true)); // delayed reply after HIDE consumed

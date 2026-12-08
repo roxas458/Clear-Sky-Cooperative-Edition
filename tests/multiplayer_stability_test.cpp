@@ -1,8 +1,8 @@
-#include "cst_player_lifecycle.hpp"
+#include "csce_player_lifecycle.hpp"
 #include <iostream>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<'\n';return 1;}}while(0)
 int main(){
-    using cst_player_life::History;
+    using csce_player_life::History;
     History h;
     CHECK(h.accept(2,1,1,1,"marsh"));
     CHECK(h.accept(3,2,1,1,"marsh"));

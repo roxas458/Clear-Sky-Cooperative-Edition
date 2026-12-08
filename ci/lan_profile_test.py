@@ -10,10 +10,10 @@ with tempfile.TemporaryDirectory() as td:
     root=pathlib.Path(td)
     bin=root/"bin"
     bin.mkdir()
-    worker=bin/"cst_launcher.exe"
+    worker=bin/"csce_launcher.exe"
     shutil.copy2(exe,worker)
     (bin/"xrEngine.exe").touch()
-    (bin/"cst_bridge.dll").touch()
+    (bin/"csce_bridge.dll").touch()
     original=b"; original\r\n$app_data_root$ = true| false| C:\\old\\\r\n$logs$ = true| false| $app_data_root$| logs\\\r\n"
     (root/"fsgame.ltx").write_bytes(original)
     def run(*args,ok=True):

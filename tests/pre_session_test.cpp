@@ -1,7 +1,7 @@
-#include "../src/cst_pre_session.hpp"
+#include "../src/csce_pre_session.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_pre;
+using namespace csce_pre;
 int main(){
     // Exercise the real control-plane rate gate with a deterministic clock.
     // The wire scenario is paced separately, so the protection stays enabled.

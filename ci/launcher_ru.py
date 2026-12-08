@@ -65,7 +65,7 @@ WORKER = {
         "Проверьте установку CST, папку bin и файл fsgame.ltx в корне игры",
     "Profile already in use or not writable": "Профиль занят или недоступен для записи",
     "Cannot read environment": "Не удалось прочитать параметры запуска",
-    "[CST] isolated profile: ": "[CST] Отдельный профиль: ",
+    "[CSCE] isolated profile: ": "[CSCE] Отдельный профиль: ",
     "CreateProcess failed, Win32 error ": "Ошибка запуска Windows ",
     "Engine requests administrator rights. Check the executable compatibility settings or start this trusted launcher with an authorized account.":
         "Движок запрашивает права администратора. Проверьте настройки совместимости исполняемого файла.",
@@ -82,5 +82,5 @@ def translate(path, mapping):
         text = text.replace(literal, '"' + new + '"')
     path.write_text(text, encoding="utf-8")
 
-translate("src/cst_gui.cpp", GUI)
-translate("src/cst_launcher.cpp", WORKER)
+translate("src/csce_gui.cpp", GUI)
+translate("src/csce_launcher.cpp", WORKER)

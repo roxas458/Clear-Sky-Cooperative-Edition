@@ -44,7 +44,7 @@ restart remains. Access controls and existing campaign capacity still apply.
 Portable C++17 admission regression compiled and passed locally with
 -Wall -Wextra -Wno-misleading-indentation -Werror -pedantic -O2 -pthread.
 Exact Git blob hashes checked: 119ec7024f7578d85a8d98eaf25930d424948924
-(cst_pre_session.hpp), 2e94e9067124f065359c9261e1469131d0af7615
-(cst_live_join_test.cpp). The loopback server regression is registered in
+(csce_pre_session.hpp), 2e94e9067124f065359c9261e1469131d0af7615
+(csce_live_join_test.cpp). The loopback server regression is registered in
 manual Windows CI but has not been executed. Full Windows compilation and
 in-game tests remain pending. No automatic build requested.

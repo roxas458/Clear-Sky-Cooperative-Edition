@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
 #include "xrEngine/x_ray.h"
-#include "xrCore/cst_shutdown_trace.hpp"
+#include "xrCore/csce_shutdown_trace.hpp"
 #include "xrGame/xrGame.h"
 #include "Include/xrRender/xrRender.h"
 
@@ -53,9 +53,9 @@ int entry_point(pcstr commandLine)
     {
         CApplication app{ commandLine, game, s_render_modules };
         result=app.Run();
-        cst_shutdown::write("application run returned");
+        csce_shutdown::write("application run returned");
     }
-    cst_shutdown::write("application object destroyed");
+    csce_shutdown::write("application object destroyed");
     return result;
 }
 

@@ -1,14 +1,14 @@
-#include "../src/cst_world_items.hpp"
+#include "../src/csce_world_items.hpp"
 #include <iostream>
 #include <limits>
 #define CHECK(expr) do { if(!(expr)){std::cerr<<"world items check failed at "<<__LINE__<<": "<<#expr<<std::endl;return 1;} } while(false)
-using namespace cst_world_items;
+using namespace csce_world_items;
 int main(){
     View v;const auto t=Clock::now();
-    cst_dynamic::Snapshot s;s.host=1;s.revision=1;s.world.map="marsh";s.world.complete=true;
+    csce_dynamic::Snapshot s;s.host=1;s.revision=1;s.world.map="marsh";s.world.complete=true;
     Row r;r.id=5;r.kind="ground";r.section="bread";r.name="bread0005";r.count=1;r.phase=.8f;r.x=4.f;
     s.world.rows={r};
-    cst_dynamic::World local;local.map="marsh";local.complete=true;
+    csce_dynamic::World local;local.map="marsh";local.complete=true;
     auto update=[&](unsigned sec=0){return v.update(s,local,0,0,0,t+std::chrono::seconds(sec)).size();};
     CHECK(update()==0);CHECK(update()==0);
     ++s.revision;CHECK(update(1)==1);
@@ -43,8 +43,8 @@ int main(){
     for(unsigned i=0;i<40;++i){auto a=r;a.id=i+1;a.name="bread"+std::to_string(i+1);a.x=float(i)/2;s.world.rows.push_back(a);}
     ++s.revision;CHECK(update(23)==0);
     ++s.revision;CHECK(update(24)==preview_limit);
-    CHECK(v.shown.count(cst_dynamic::key(s.world.rows[0]))==1);
-    CHECK(v.shown.count(cst_dynamic::key(s.world.rows.back()))==0);
+    CHECK(v.shown.count(csce_dynamic::key(s.world.rows[0]))==1);
+    CHECK(v.shown.count(csce_dynamic::key(s.world.rows.back()))==0);
     CHECK(v.update(s,local,std::numeric_limits<float>::infinity(),0,0,t+std::chrono::seconds(24)).empty());
     std::cout<<"PASS world item preview: confirmation, motion, collision, scope, stale data, bounded rendering\n";
 }

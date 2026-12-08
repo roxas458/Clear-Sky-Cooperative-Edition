@@ -1,12 +1,12 @@
 #include "../src/remote_players.hpp"
-#include "../engine/cst_native_player_lifetime.hpp"
+#include "../engine/csce_native_player_lifetime.hpp"
 #include <iostream>
 #include <limits>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
 
 int main(){
-    cst::Players players;
-    cst::Pose p{2,"Friend","marsh",0,0,0,3.13f,2,0};
+    csce::Players players;
+    csce::Pose p{2,"Friend","marsh",0,0,0,3.13f,2,0};
     p.binding=11;p.incarnation=1;p.appearance="model_a~1000:1000:0:2:200!0:900";
     players.update({p},1,1.);
     CHECK(players.visible("marsh",1.)[0].x==0.f);
@@ -52,8 +52,8 @@ int main(){
     CHECK(players.visible("cordon",6.51).empty());
     players.clear();CHECK(players.visible("cordon",5.).empty());
 
-    cst_native_player::MotionFilter native;
-    using Clock=cst_native_player::MotionFilter::Clock;
+    csce_native_player::MotionFilter native;
+    using Clock=csce_native_player::MotionFilter::Clock;
     const auto now=Clock::now();
     CHECK(native.accept_buffered({1,2,3,3.13f},now));
     CHECK(native.accept_buffered({1.1f,2.1f,3.1f,-3.13f},now+std::chrono::milliseconds(16)));

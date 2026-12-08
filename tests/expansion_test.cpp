@@ -1,7 +1,7 @@
-#include "../engine/cst_alife_expansion.hpp"
+#include "../engine/csce_alife_expansion.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_exp;
+using namespace csce_exp;
 int main(){
     Entity a{7,"mutant","marsh","team_1",1,2,3,1};
     a.detail={true,0,"flesh","flesh_1","monsters\\flesh.ogf",0,.75f,true,2,3,0,0};
@@ -33,10 +33,10 @@ int main(){
     assert(roster.events.back().type=="observed_online");
     roster.update(2,1,"marsh",{{7,a}});
     assert(roster.events.empty());
-    std::ostringstream wire;cst_detail::write(wire,a.detail);
-    std::istringstream in(wire.str());cst_detail::Detail parsed;
-    assert(cst_detail::read(in,parsed)&&cst_detail::equal(parsed,a.detail));
+    std::ostringstream wire;csce_detail::write(wire,a.detail);
+    std::istringstream in(wire.str());csce_detail::Detail parsed;
+    assert(csce_detail::read(in,parsed)&&csce_detail::equal(parsed,a.detail));
     std::istringstream bad("D 0 flesh flesh_1 monsters\\flesh.ogf 0 1 X 0 0 99 0");
-    assert(!cst_detail::read(bad,parsed));
+    assert(!csce_detail::read(bad,parsed));
     std::cout<<"PASS: A-Life expansion identity, lease eligibility, health/life policy, roster and extended wire validation\n";
 }

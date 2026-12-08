@@ -1,7 +1,7 @@
-#include "../src/cst_admin.hpp"
+#include "../src/csce_admin.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_admin;
+using namespace csce_admin;
 int main(){
     std::string a(64,'a'),b(64,'b');
     Accounts accounts;

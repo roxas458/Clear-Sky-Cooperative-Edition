@@ -1,7 +1,7 @@
 """Pure tests for probe isolation and evidence; does not launch a game."""
 from pathlib import Path
 import tempfile
-from cst_world_probe import engine_args, profile_bytes, parse_progress, inspect_logs
+from csce_world_probe import engine_args, profile_bytes, parse_progress, inspect_logs
 
 original=b"$app_data_root$ = true| false| $fs_root$| _appdata_\\\r\n$game_data$ = true| true| $fs_root$| gamedata\\\r\n"
 out=profile_bytes(original,"cst_world_probes/probe_test")
@@ -21,7 +21,7 @@ assert args[-3:]==["-start","server(all/single/alife/new)","client(localhost)"]
 assert "-dedicated" in args and "-cst_world_probe" in args
 assert engine_args(Path("engine"),"cst_probe_test.ltx",True)[-2]=="server(cst_probe/single/alife/load)"
 def row(t,g,actor=1,local=0,count=42):
-    return f"[CST Dedicated World] tick={t} game_ms={g} objects={count} registry_actor={actor} local_entity={local}\n".encode()
+    return f"[CSCE Dedicated World] tick={t} game_ms={g} objects={count} registry_actor={actor} local_entity={local}\n".encode()
 assert not parse_progress(b"unrelated log")["progress"]
 assert not parse_progress(row(1,100))["progress"]
 assert not parse_progress(row(1,100)+row(2,100))["progress"]

@@ -1,5 +1,5 @@
-#include "cst_player_equipment.hpp"
-#include "cst_player_lifecycle.hpp"
+#include "csce_player_equipment.hpp"
+#include "csce_player_lifecycle.hpp"
 #pragma once
 #include <cmath>
 #include <map>
@@ -9,7 +9,7 @@
 #include <vector>
 #include <cstdint>
 #include <algorithm>
-namespace cst {
+namespace csce {
 struct Pose { unsigned id; std::string name, level; float x,y,z; float yaw=0; unsigned motion=0, outfit=0; std::string faction="-"; unsigned alive=1; uint64_t binding=0,incarnation=0; std::string appearance="-"; };
 inline bool token(const std::string& s) {
     if(s.empty() || s.size()>48) return false;
@@ -48,7 +48,7 @@ inline bool parse(const std::string& line, std::vector<Pose>& output,bool requir
                        !replica_number(incarnation,p.incarnation)||(!p.binding!=!p.incarnation))return false;
                     has_replica=true;in>>std::ws;
                     if(!in.eof()){
-                        if(!(in>>p.appearance)||!cst_equipment::valid_presentation(p.appearance)||(in>>word))return false;
+                        if(!(in>>p.appearance)||!csce_equipment::valid_presentation(p.appearance)||(in>>word))return false;
                         has_appearance=true;
                     }
                 }
@@ -61,7 +61,7 @@ inline bool parse(const std::string& line, std::vector<Pose>& output,bool requir
     }
     output=std::move(result); return true;
 }
-// Included from remote_players.hpp inside namespace cst.
+// Included from remote_players.hpp inside namespace csce.
 // Buffer received poses; never interpolate across identity/map/model changes.
 struct TimedPose { Pose pose; double time; };
 struct Track {
@@ -71,7 +71,7 @@ struct Track {
 };
 class Players {
     std::map<unsigned,Track> tracks;
-    cst_player_life::History life_history;
+    csce_player_life::History life_history;
     double received=-1;
     static Pose interpolate(const Pose& a,const Pose& b,float k) {
         Pose p=k>=.5f?b:a;

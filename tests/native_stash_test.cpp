@@ -1,7 +1,7 @@
-#include "../src/cst_native_stash.hpp"
+#include "../src/csce_native_stash.hpp"
 #include <iostream>
 #define CHECK(x) do {if(!(x)){std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<'\n';return 1;}}while(0)
-using namespace cst_stash;
+using namespace csce_stash;
 std::string begin(Ledger& s,unsigned p,bool ready,bool deposit,const std::string& data){
     std::istringstream in(data);return s.begin(p,ready,deposit,in);
 }

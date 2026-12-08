@@ -21,8 +21,8 @@
 #ifdef DEBUG
 #include "Level.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "cst_spawn_profile.hpp"
-#include "cst_spawn_profile_switch.inc"
+#include "csce_spawn_profile.hpp"
+#include "csce_spawn_profile_switch.inc"
 #endif // DEBUG
 
 using namespace ALife;

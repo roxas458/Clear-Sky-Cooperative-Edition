@@ -38,13 +38,13 @@
 #include "script_game_object_impl.h"
 #include "Actor.h"
 #include "xrServer.h"
-#include "cst_native_player_lifetime.hpp"
-#include "cst_player_equipment.hpp"
+#include "csce_native_player_lifetime.hpp"
+#include "csce_player_equipment.hpp"
 #ifdef _WIN32
 #include <windows.h>
 #endif
-#include "cst_give_item.hpp"
-#include "cst_give_ui.inc"
+#include "csce_give_item.hpp"
+#include "csce_give_ui.inc"
 
 void move_item_from_to(u16 from_id, u16 to_id, u16 what_id);
 

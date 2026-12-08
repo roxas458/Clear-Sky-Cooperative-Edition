@@ -1,8 +1,8 @@
-#include "../engine/cst_alife_authority.hpp"
-#include "../engine/cst_npc_detail.hpp"
+#include "../engine/csce_alife_authority.hpp"
+#include "../engine/csce_npc_detail.hpp"
 #include <iostream>
 #define CHECK(x) do { if(!(x)) {std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<'\n';return 1;} } while(0)
-using namespace cst_authority;
+using namespace csce_authority;
 Row npc(const char* name,const char* squad="-"){
     Row r;r.kind="npc";r.section="stalker";r.name=name;r.level="marsh";
     r.graph=7;r.team=1;r.alive=1;r.squad=squad;return r;
@@ -21,7 +21,7 @@ Census census(){
 int main(){
     auto a=census(),b=a;
     History h;Snapshot s{1,1,a};
-    CHECK(cst_zone::valid(a));
+    CHECK(csce_zone::valid(a));
     CHECK(h.observe(s)&&h.confirmed.empty()&&h.events.empty());
     ++s.revision;CHECK(h.observe(s)&&h.confirmed.size()==4);
     CHECK(!h.observe(s));
@@ -88,8 +88,8 @@ int main(){
     auto previous=newest;previous.owner=1;--previous.revision;
     CHECK(!authority.observe(previous)&&authority.owner==2);
     authority.clear();CHECK(authority.observe(Snapshot{1,1,a}));
-    cst_zone::Store world;
-    std::ostringstream wire_zone;cst_zone::write(wire_zone,a);
+    csce_zone::Store world;
+    std::ostringstream wire_zone;csce_zone::write(wire_zone,a);
     std::istringstream input1(wire_zone.str());
     CHECK(world.submit(1,1,"marsh",input1)=="OK ZONEPUT");
     const auto rev=world.revision;
@@ -109,32 +109,32 @@ int main(){
     CHECK(first_hop(0,0,neighbors,allowed)==no_hop);
     CHECK(first_hop(0,1,neighbors,allowed)==no_hop);
 
-    cst_detail::Detail d;
+    csce_detail::Detail d;
     std::istringstream modern("D 0 stalker one actors\\stalker_nebo\\stalker_nebo_1.ogf 0.3 0.7 X 1 1 0 2 A 2 3");
-    CHECK(cst_detail::read(modern,d)&&d.extended&&d.locomotion&&d.stance==2&&d.gait==3);
-    std::ostringstream wire;cst_detail::write(wire,d);
-    cst_detail::Detail roundtrip;std::istringstream back(wire.str());
-    CHECK(cst_detail::read(back,roundtrip)&&cst_detail::equal(d,roundtrip));
+    CHECK(csce_detail::read(modern,d)&&d.extended&&d.locomotion&&d.stance==2&&d.gait==3);
+    std::ostringstream wire;csce_detail::write(wire,d);
+    csce_detail::Detail roundtrip;std::istringstream back(wire.str());
+    CHECK(csce_detail::read(back,roundtrip)&&csce_detail::equal(d,roundtrip));
     std::istringstream legacy("D 0 stalker one actors\\stalker_nebo\\stalker_nebo_1.ogf 0.3 0.7 X 1 1 0 2");
-    CHECK(cst_detail::read(legacy,roundtrip)&&!roundtrip.locomotion);
+    CHECK(csce_detail::read(legacy,roundtrip)&&!roundtrip.locomotion);
     std::istringstream invalid("D 0 stalker one actors\\stalker_nebo\\stalker_nebo_1.ogf 0.3 0.7 X 1 1 0 2 A 3 4");
-    CHECK(!cst_detail::read(invalid,roundtrip));
+    CHECK(!csce_detail::read(invalid,roundtrip));
     // Combined extensions must round-trip in canonical X, A, N, P order.
     d.display_name="Stalker One";
     d.profile={true,"template_one","specific_one","icon_one","voice_one",10,0,1};
-    CHECK(cst_detail::valid(d));
-    std::ostringstream combined;cst_detail::write(combined,d);
+    CHECK(csce_detail::valid(d));
+    std::ostringstream combined;csce_detail::write(combined,d);
     std::istringstream input_combined(combined.str());
-    CHECK(cst_detail::read(input_combined,roundtrip)&&cst_detail::equal(d,roundtrip));
+    CHECK(csce_detail::read(input_combined,roundtrip)&&csce_detail::equal(d,roundtrip));
     d.locomotion=false;d.stance=d.gait=0;
-    std::ostringstream no_gait;cst_detail::write(no_gait,d);
+    std::ostringstream no_gait;csce_detail::write(no_gait,d);
     std::istringstream input_no_gait(no_gait.str());
-    CHECK(cst_detail::read(input_no_gait,roundtrip)&&cst_detail::equal(d,roundtrip));
+    CHECK(csce_detail::read(input_no_gait,roundtrip)&&csce_detail::equal(d,roundtrip));
     d.display_name.clear();
-    std::ostringstream profile_only;cst_detail::write(profile_only,d);
+    std::ostringstream profile_only;csce_detail::write(profile_only,d);
     std::istringstream input_profile_only(profile_only.str());
-    CHECK(cst_detail::read(input_profile_only,roundtrip)&&cst_detail::equal(d,roundtrip));
+    CHECK(csce_detail::read(input_profile_only,roundtrip)&&csce_detail::equal(d,roundtrip));
     std::istringstream duplicate(combined.str()+" N 61");
-    CHECK(!cst_detail::read(duplicate,roundtrip));
+    CHECK(!csce_detail::read(duplicate,roundtrip));
     std::cout<<"PASS: lifecycle revisions, full snapshots, protected objects, exact groups, route bounds and native locomotion wire compatibility\n";
 }

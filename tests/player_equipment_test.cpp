@@ -1,8 +1,8 @@
-#include "../engine/cst_player_equipment.hpp"
+#include "../engine/csce_player_equipment.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_equipment;
-#include "../upstream/src/xrGame/cst_held_transform.hpp"
+using namespace csce_equipment;
+#include "../upstream/src/xrGame/csce_held_transform.hpp"
 namespace {
 struct Vec {
     float x=0,y=0,z=0;
@@ -31,14 +31,14 @@ bool test_held_transform(){
     hand.c={1,0,0};guide.c={2,0,0};
     actor.set({0,0,-1},{0,1,0},{1,0,0},{10,0,20});
     offset.c={0,0,2};
-    cst_equipment::held_transform(out,hand,&guide,actor,offset);
+    csce_equipment::held_transform(out,hand,&guide,actor,offset);
     if(out.c.x!=10||out.c.z!=17||out.k.z!=-1)return false;
     const Matrix* no_guide=nullptr;
-    cst_equipment::held_transform(out,hand,no_guide,actor,offset);
+    csce_equipment::held_transform(out,hand,no_guide,actor,offset);
     if(out.c.x!=12||out.c.z!=19||out.k.x!=1)return false;
     for(const Vec p:{hand.c,Vec{1,1,0},Vec{NAN,0,0}}){
         guide.c=p;
-        cst_equipment::held_transform(out,hand,&guide,actor,offset);
+        csce_equipment::held_transform(out,hand,&guide,actor,offset);
         if(out.c.x!=12||out.c.z!=19||out.k.x!=1)return false;
     }
     return true;
@@ -61,10 +61,10 @@ int main(){
     TorchMesh mesh;
     int visible=-1;
     for(bool on:{false,false,true,true,false})
-        cst_equipment::update_torch_trace(mesh,3,visible,on);
+        csce_equipment::update_torch_trace(mesh,3,visible,on);
     if(mesh.trace_visible||!mesh.shell_visible||mesh.changes!=3||
        mesh.invalidations!=3||mesh.calculations!=3)return 1;
-    using cst_equipment::torso_cycle;
+    using csce_equipment::torso_cycle;
     if(torso_cycle(1,0)!="norm_torso_1_aim_1"||torso_cycle(2,0)!="norm_torso_2_aim_1"||
        torso_cycle(2,1)!="norm_torso_2_aim_2"||torso_cycle(2,2)!="norm_torso_2_aim_3"||
        torso_cycle(2,3)!="norm_torso_2_escape_0"||torso_cycle(1,4)!="cr_torso_1_aim_1"||

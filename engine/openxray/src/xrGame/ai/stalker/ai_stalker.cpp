@@ -8,7 +8,7 @@
 
 #include "pch_script.h"
 #include "ai_stalker.h"
-#include "cst_ai_authority.hpp"
+#include "csce_ai_authority.hpp"
 #include "ai/ai_monsters_misc.h"
 #include "Weapon.h"
 #include "Hit.h"
@@ -1077,7 +1077,7 @@ void CAI_Stalker::Think()
     //		try {
     // Keep movement().update below. Only the independent decision
     // planner yields to a currently valid, safe host route.
-    if(!cst_ai_authority::planner_owned(cst_can_follow(),movement().cst_follow_active(),false))
+    if(!csce_ai_authority::planner_owned(cst_can_follow(),movement().cst_follow_active(),false))
         brain().update(update_delta);
 //		}
 #ifdef DEBUG

@@ -14,7 +14,7 @@
 #include <unistd.h>
 #endif
 #include "xrCore.h"
-#include "cst_shutdown_trace.hpp"
+#include "csce_shutdown_trace.hpp"
 #include "xrCore/_std_extensions.h"
 #include "Threading/TaskManager.hpp"
 
@@ -362,14 +362,14 @@ void xrCore::_destroy()
     if (0 == init_counter)
     {
         ZoneScoped;
-        cst_shutdown::write("task scheduler destruction begin");
+        csce_shutdown::write("task scheduler destruction begin");
         if (TaskScheduler)
             TaskScheduler->Shutdown();
         TaskScheduler = nullptr;
-        cst_shutdown::write("task scheduler destruction complete");
+        csce_shutdown::write("task scheduler destruction complete");
         SDL_LogSetOutputFunction(cst_previous_sdl_log, cst_previous_sdl_log_data);
-        cst_shutdown::write("SDL log callback restored");
-        cst_shutdown::write("filesystem destruction begin");
+        csce_shutdown::write("SDL log callback restored");
+        csce_shutdown::write("filesystem destruction begin");
         FS._destroy();
         EFS._destroy();
         xr_FS = nullptr;
@@ -382,9 +382,9 @@ void xrCore::_destroy()
             xr_delete(trained_model);
         }
         xr_free(Params);
-        cst_shutdown::write("shared memory destruction begin");
+        csce_shutdown::write("shared memory destruction begin");
         Memory._destroy();
-        cst_shutdown::write("shared memory destruction complete");
+        csce_shutdown::write("shared memory destruction complete");
 #ifdef XR_PLATFORM_WINDOWS
         CoUninitialize();
         timeEndPeriod(1);

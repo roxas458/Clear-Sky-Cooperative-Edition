@@ -1,9 +1,9 @@
-#include "../engine/cst_actor_profile.hpp"
+#include "../engine/csce_actor_profile.hpp"
 #include <iostream>
 #include <vector>
 #define CHECK(x) do { if(!(x)) { std::cerr<<#x<<" at "<<__LINE__<<'\n'; return 1; } } while(0)
 int main() {
-    using namespace cst_profile;
+    using namespace csce_profile;
     CHECK(safe_asset("actors\\test.ogf",true));
     CHECK(!safe_asset("../test.ogf",true)); CHECK(!safe_asset("C:/test.ogf",true));
     CHECK(!safe_asset("actors/test",true)); CHECK(!safe_asset("idle;test",false));

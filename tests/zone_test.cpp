@@ -1,7 +1,7 @@
-#include "../engine/cst_zone_census.hpp"
+#include "../engine/csce_zone_census.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_zone;
+using namespace csce_zone;
 int main(){
     Census a;a.scope="marsh";a.guid0=123;a.guid1=456;a.vertices=100;a.total=2;
     a.complete=a.areas_complete=true;a.areas={{"cordon",1,1,0,0,1}};

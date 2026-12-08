@@ -2,7 +2,7 @@
 
 ## Private access mode
 The server loads cst_access.local in its working directory before starting the listener, if the file exists. Missing file intentionally preserves legacy unauthenticated mode. An invalid existing policy rejects startup. Generate a new file from the game root with:
-    py -3 cst_access_setup.py --admin Host --player Guest
+    py -3 csce_access_setup.py --admin Host --player Guest
 The utility never overwrites an existing file. Each account has an independent random 256-bit token, exact ASCII name, and admin or player role. Keep the file local to the server, restrict OS file access, and distribute only the individual token to its intended participant through a private channel. Never use a real account password. Do not commit the file or send it with logs. The package excludes the local policy. For permanent allowlist changes, stop the server, back up the policy privately, edit it and restart. The fixed host must be listed.
 
 ## Client handshake
@@ -11,7 +11,7 @@ Set CST_ACCESS_TOKEN in the private environment from which the launcher/engine i
 ## Administration
 After AUTH, raw protocol ADMIN ROLE reports your role. An authenticated admin can use the separate control connection without JOIN or a game slot. From the server's own machine, if the listener accepts loopback connections, run:
 
-    py -3 cst_admin_console.py --name Host
+    py -3 csce_admin_console.py --name Host
 
 Enter the generated admin token when prompted (input hidden). The console exposes events, kick NAME, block NAME, unblock NAME, quit. The raw protocol accepts ADMIN requests on authenticated connections; access is not limited to this helper. Admin-only commands:
 - ADMIN EVENTS: last 64 in-memory events (no tokens)

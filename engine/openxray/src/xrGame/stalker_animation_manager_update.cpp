@@ -13,7 +13,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrEngine/profiler.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "cst_stalker_rest_animation.inc"
+#include "csce_stalker_rest_animation.inc"
 
 /*IC*/ void CStalkerAnimationManager::play_delayed_callbacks() // XXX: can't compile Release because of "inline"
 {
@@ -51,7 +51,7 @@ IC bool CStalkerAnimationManager::need_update() const
 
 IC void CStalkerAnimationManager::update_tracks()
 {
-    if (!cst_rest_animation::tracks_required(need_update(),m_cst_rest_playing))
+    if (!csce_rest_animation::tracks_required(need_update(),m_cst_rest_playing))
         return;
 
     m_skeleton_animated->UpdateTracks();

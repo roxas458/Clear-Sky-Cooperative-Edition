@@ -1,19 +1,19 @@
-#include "../engine/cst_npc_replica.hpp"
+#include "../engine/csce_npc_replica.hpp"
 #include "../src/world_state.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_adapter;
-using namespace cst_npc;
+using namespace csce_adapter;
+using namespace csce_npc;
 int main(){
     Entity a{7,"npc","marsh","team_1",1,2,3,1};
     a.detail={true,101,"stalker","guide","actors\\stalker_nebo\\stalker_nebo_1.ogf",1.25f,.75f};
-    assert(cst_detail::valid(a.detail));
-    assert(cst_detail::normalize_model("Actors/Stalker_Nebo/Stalker_Nebo_1")==a.detail.model);
-    assert(!cst_detail::model_path("actors\\..\\bad.ogf"));
-    assert(!cst_detail::model_path("weapons\\bad.ogf"));
+    assert(csce_detail::valid(a.detail));
+    assert(csce_detail::normalize_model("Actors/Stalker_Nebo/Stalker_Nebo_1")==a.detail.model);
+    assert(!csce_detail::model_path("actors\\..\\bad.ogf"));
+    assert(!csce_detail::model_path("weapons\\bad.ogf"));
     auto batch=capture("marsh",123,{a});
     assert(batch.find(" D 101 stalker guide actors\\stalker_nebo\\stalker_nebo_1.ogf 1.25 0.75")!=std::string::npos);
-    cst::WorldState world;
+    csce::WorldState world;
     std::istringstream lines(batch);std::string line,op;
     while(std::getline(lines,line)){std::istringstream in(line);in>>op;assert(world.command(1,1,op,in).rfind("OK ",0)==0);}
     std::istringstream empty("");

@@ -1,9 +1,9 @@
-#include "cst_animation_recovery.hpp"
+#include "csce_animation_recovery.hpp"
 #include <iostream>
 #include <limits>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<'\n';return 1;}}while(0)
 int main(){
-    using namespace cst_animation_recovery;
+    using namespace csce_animation_recovery;
     Retry retry;
     CHECK(!retry.pending()&&!retry.due(0));
     retry.result(10.,false);CHECK(retry.pending());

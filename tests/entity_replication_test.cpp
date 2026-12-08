@@ -1,20 +1,20 @@
-#include "../engine/cst_entity_replication.hpp"
+#include "../engine/csce_entity_replication.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_zone;
+using namespace csce_zone;
 int main(){
     Census local;local.scope="marsh";local.guid0=1;local.guid1=2;local.vertices=50;local.complete=true;
     Row r{"mutant","dog","dog0007","cordon","-","-",0,10,1,0,1,0,1};
     Snapshot h;h.owner=1;h.revision=1;h.census=local;h.census.total=1;h.census.rows={r};
-    cst_entity::Tracker t;const auto key=cst_zone::key(r);
-    assert(cst_entity::candidate(r,"marsh"));
+    csce_entity::Tracker t;const auto key=csce_zone::key(r);
+    assert(csce_entity::candidate(r,"marsh"));
     assert(t.update(local,h,{}).create.empty());
     ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
     t.mark_created(key);++h.revision;assert(t.update(local,h,{}).create.empty());
     auto invalid=r;invalid.story=1;invalid.free_movement=0;
-    assert(!cst_entity::candidate(invalid,"marsh"));
-    invalid=r;invalid.name="quest_dog";assert(!cst_entity::candidate(invalid,"marsh"));
-    invalid=r;invalid.level="marsh";assert(!cst_entity::candidate(invalid,"marsh"));
+    assert(!csce_entity::candidate(invalid,"marsh"));
+    invalid=r;invalid.name="quest_dog";assert(!csce_entity::candidate(invalid,"marsh"));
+    invalid=r;invalid.level="marsh";assert(!csce_entity::candidate(invalid,"marsh"));
     t.clear();h.revision=10;assert(t.update(local,h,{}).create.empty());
     h.revision=12;assert(t.update(local,h,{}).create.empty());
     ++h.revision;assert(t.update(local,h,{}).create.count(key)==1);
@@ -76,7 +76,7 @@ int main(){
     ++h.revision;assert(t.update(local,h,{key}).withdraw.count(key)==1);
     // Large populations must make progress beyond the first eight objects,
     // but no burst may bypass the rolling limit.
-    cst_entity::CreationBudget budget;
+    csce_entity::CreationBudget budget;
     const auto at=Clock::now();
     for(unsigned i=0;i<8;++i)assert(budget.record(at+std::chrono::seconds(i)));
     assert(!budget.available(at+std::chrono::seconds(29)));

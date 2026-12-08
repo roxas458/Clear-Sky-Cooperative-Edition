@@ -1,7 +1,7 @@
-#include "../src/cst_dynamic_world.hpp"
+#include "../src/csce_dynamic_world.hpp"
 #include <iostream>
 #define CHECK(x) do {if(!(x)){std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<'\n';return 1;}}while(0)
-using namespace cst_dynamic;
+using namespace csce_dynamic;
 World world(){
     World w;w.map="marsh";w.complete=true;w.cycle="clear";w.factor=10;
     w.rows={

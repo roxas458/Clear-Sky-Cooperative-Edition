@@ -1,6 +1,6 @@
-#include "../src/cst_native_ui.hpp"
+#include "../src/csce_native_ui.hpp"
 #include <iostream>
-using namespace cst_native_ui;
+using namespace csce_native_ui;
 #define CHECK(x) do { if(!(x)){std::cerr<<"FAIL line "<<__LINE__<<": "<<#x<<"\n";return 1;} } while(0)
 int main(){
     Panel p;Action a;Context off{},on{true,true,true,2,1};

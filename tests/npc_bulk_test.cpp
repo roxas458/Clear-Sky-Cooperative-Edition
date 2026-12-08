@@ -1,8 +1,8 @@
-#include "cst_npc_bulk.hpp"
+#include "csce_npc_bulk.hpp"
 #include <iostream>
 using namespace std::chrono;
 using T=steady_clock::time_point;
-using cst_netopt::choose_npc_bulk;
+using csce_netopt::choose_npc_bulk;
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<'\n';return 1;}}while(0)
 T at(int ms){return T{}+milliseconds(ms);}
 int main(){

@@ -1,7 +1,7 @@
-#include "../src/cst_campaign_catalog.hpp"
+#include "../src/csce_campaign_catalog.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_catalog;
+using namespace csce_catalog;
 struct FakeDisk {
     bool fault=false;
     std::map<std::string,std::string> files;

@@ -23,7 +23,7 @@
 #include "mt_config.h"
 #include "xrNetServer/NET_Messages.h"
 
-#include "cst_zone_engine.hpp"
+#include "csce_zone_engine.hpp"
 using namespace ALife;
 
 extern string_path g_last_saved_game;
@@ -126,7 +126,7 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
         const u32 now=Device.dwTimeGlobal;
         if(m_cst_probe_ticks==1 || now-m_cst_probe_last>=5000){
             m_cst_probe_last=now;
-            Msg("[CST Dedicated World] tick=%llu game_ms=%llu objects=%u registry_actor=%d local_entity=%d",
+            Msg("[CSCE Dedicated World] tick=%llu game_ms=%llu objects=%u registry_actor=%d local_entity=%d",
                 (unsigned long long)m_cst_probe_ticks,
                 (unsigned long long)time_manager().game_time(),
                 (unsigned)objects().objects().size(),

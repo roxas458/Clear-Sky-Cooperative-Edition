@@ -1,7 +1,7 @@
-#include "../src/cst_unified_alife.hpp"
+#include "../src/csce_unified_alife.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_unified;
+using namespace csce_unified;
 int main(){
     Stream s("A",3,5);
     auto t=Clock::now();

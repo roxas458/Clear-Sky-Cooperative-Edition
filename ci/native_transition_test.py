@@ -13,14 +13,14 @@ for mode, expected, returned in (("return", 0, True), ("quit", 0, False), ("cras
         root = pathlib.Path(tmp)
         bin_dir = root / "bin"
         bin_dir.mkdir()
-        shutil.copy2(worker, bin_dir / "cst_launcher.exe")
+        shutil.copy2(worker, bin_dir / "csce_launcher.exe")
         shutil.copy2(fixture, bin_dir / "xrEngine.exe")
-        (bin_dir / "cst_bridge.dll").touch()
+        (bin_dir / "csce_bridge.dll").touch()
         (root / "fsgame.ltx").write_bytes(original)
         env = {k:v for k,v in os.environ.items() if not k.upper().startswith("CST_")}
         env["CST_NATIVE_TRANSITION"] = "1"
         env["TRANSITION_TEST_MODE"] = mode
-        result = subprocess.run([str(bin_dir / "cst_launcher.exe"), "host", "127.0.0.1",
+        result = subprocess.run([str(bin_dir / "csce_launcher.exe"), "host", "127.0.0.1",
                                  "--isolated-lan", "--name", "Host"],
                                 cwd=root, env=env, timeout=20,
                                 creationflags=subprocess.CREATE_NO_WINDOW)
@@ -54,9 +54,9 @@ for decision in ("release", "cancel", "transfer", "corrupt", "new", "conflict"):
         root = pathlib.Path(tmp)
         bin_dir = root / "bin"
         bin_dir.mkdir()
-        shutil.copy2(worker, bin_dir / "cst_launcher.exe")
+        shutil.copy2(worker, bin_dir / "csce_launcher.exe")
         shutil.copy2(fixture, bin_dir / "xrEngine.exe")
-        (bin_dir / "cst_bridge.dll").touch()
+        (bin_dir / "csce_bridge.dll").touch()
         (root / "fsgame.ltx").write_bytes(original)
         name = f"Local\\CST.Stage.{os.getpid()}.{time.monotonic_ns()}"
         handles = []
@@ -85,7 +85,7 @@ for decision in ("release", "cancel", "transfer", "corrupt", "new", "conflict"):
                 saves = root / "cst_profiles" / "lan_host" / "savedgames"
                 saves.mkdir(parents=True)
                 (saves / "keep.sav").write_bytes(b"existing")
-            args = [str(bin_dir / "cst_launcher.exe"), "host", "127.0.0.1",
+            args = [str(bin_dir / "csce_launcher.exe"), "host", "127.0.0.1",
                     "--isolated-lan", "--name", "Host"]
             process = subprocess.Popen(args, cwd=root, env=env, stderr=subprocess.PIPE,
                                        creationflags=subprocess.CREATE_NO_WINDOW)
@@ -136,9 +136,9 @@ with tempfile.TemporaryDirectory() as tmp:
     root = pathlib.Path(tmp)
     bin_dir = root / "bin"
     bin_dir.mkdir()
-    shutil.copy2(worker, bin_dir / "cst_launcher.exe")
+    shutil.copy2(worker, bin_dir / "csce_launcher.exe")
     shutil.copy2(fixture, bin_dir / "xrEngine.exe")
-    (bin_dir / "cst_bridge.dll").touch()
+    (bin_dir / "csce_bridge.dll").touch()
     unsafe = original.replace(b"$game_saves$ = true| false| $app_data_root$| savedgames",
                               b"$game_saves$ = true| false| $fs_root$| original_data\\savedgames")
     assert unsafe != original
@@ -148,7 +148,7 @@ with tempfile.TemporaryDirectory() as tmp:
     normal_save.write_bytes(b"fixture")
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith("CST_")}
     env.update(CST_NATIVE_TRANSITION="1", CST_NATIVE_STAGE=f"Local\\CST.Stage.{os.getpid()}.{time.monotonic_ns()}")
-    result = subprocess.run([str(bin_dir / "cst_launcher.exe"), "host", "127.0.0.1",
+    result = subprocess.run([str(bin_dir / "csce_launcher.exe"), "host", "127.0.0.1",
                              "--isolated-lan", "--name", "Host"],
                             cwd=root, env=env, timeout=5,
                             creationflags=subprocess.CREATE_NO_WINDOW,

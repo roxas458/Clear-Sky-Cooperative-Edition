@@ -2,7 +2,7 @@
 #pragma hdrstop
 
 #include "GameFont.h"
-#include "xrCore/cst_shutdown_trace.hpp"
+#include "xrCore/csce_shutdown_trace.hpp"
 #include <cstdio>
 #include "xr_level_controller.h"
 #include "xrCore/Text/StringConversion.hpp"
@@ -172,7 +172,7 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
     char cst_font_detail[512]{};
     std::snprintf(cst_font_detail,sizeof(cst_font_detail),"font=%p render=%p shader=%.120s texture=%.200s",
         static_cast<void*>(this),static_cast<void*>(pFontRender),cShader,cTexture);
-    cst_shutdown::write("font initialized",cst_font_detail);
+    csce_shutdown::write("font initialized",cst_font_detail);
 }
 
 CGameFont::~CGameFont()
@@ -184,9 +184,9 @@ CGameFont::~CGameFont()
     char cst_font_detail[128]{};
     std::snprintf(cst_font_detail,sizeof(cst_font_detail),"font=%p render=%p",
         static_cast<void*>(this),static_cast<void*>(pFontRender));
-    cst_shutdown::write("font destroy begin",cst_font_detail);
+    csce_shutdown::write("font destroy begin",cst_font_detail);
     GEnv.RenderFactory->DestroyFontRender(pFontRender);
-    cst_shutdown::write("font destroy complete",cst_font_detail);
+    csce_shutdown::write("font destroy complete",cst_font_detail);
 }
 
 static inline float DI2PX(float x)

@@ -18,7 +18,7 @@
 #include "sound_collection_storage.h"
 #include "Common/object_broker.h"
 
-#include "cst_npc_audio_native.inc"
+#include "csce_npc_audio_native.inc"
 
 CSoundPlayer::CSoundPlayer(IGameObject* object)
 {

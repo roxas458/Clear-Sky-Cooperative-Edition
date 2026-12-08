@@ -2,7 +2,7 @@
 #pragma hdrstop
 
 #include "xrDebug.h"
-#include "cst_shutdown_trace.hpp"
+#include "csce_shutdown_trace.hpp"
 #include "Debug/StackTrace.h"
 #include "os_clipboard.h"
 #include "log.h"
@@ -241,9 +241,9 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
 
     ErrorAfterDialog = true;
     string4096 assertionInfo;
-    cst_shutdown::write("xrDebug::Fail",desc);
+    csce_shutdown::write("xrDebug::Fail",desc);
     GatherInfo(assertionInfo, sizeof(assertionInfo), loc, expr, desc, arg1, arg2);
-    cst_shutdown::write("xrDebug assertion",assertionInfo);
+    csce_shutdown::write("xrDebug assertion",assertionInfo);
 
     if (ShowErrorMessage)
     {
@@ -513,8 +513,8 @@ LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
 #if defined(XR_PLATFORM_WINDOWS)
     if(exPtrs&&exPtrs->ExceptionRecord)
     {
-        cst_shutdown::structured_exception(exPtrs->ExceptionRecord->ExceptionCode);
-        cst_shutdown::exception_origin(exPtrs->ExceptionRecord->ExceptionAddress);
+        csce_shutdown::structured_exception(exPtrs->ExceptionRecord->ExceptionCode);
+        csce_shutdown::exception_origin(exPtrs->ExceptionRecord->ExceptionAddress);
     }
     ScopeLock lock(&failLock);
 
@@ -672,7 +672,7 @@ void xrDebug::OnThreadSpawn()
 
 #   ifdef USE_BUG_TRAP
     std::set_terminate(+[]{
-        cst_shutdown::exception("C++ terminate before BugTrap");
+        csce_shutdown::exception("C++ terminate before BugTrap");
         BT_CallCppFilter();
     });
 #   else

@@ -7,7 +7,7 @@
 #include "relation_registry.h"
 #include "GameObject.h"
 #include "map_location.h"
-#include "cst_peer_markers.hpp"
+#include "csce_peer_markers.hpp"
 #include "GametaskManager.h"
 #include "xrServer.h"
 #include "game_object_space.h"
@@ -245,7 +245,7 @@ void CMapManager::CstClearPeerLocations()
 }
 void CMapManager::CstSyncPeerLocations()
 {
-    const auto peers=cst_peer_markers::cache.read();
+    const auto peers=csce_peer_markers::cache.read();
     if(peers.empty()||!IsGameTypeSingle()||
        !m_uiSpotXml.NavigateToNode("mp_friend_location",0)||
        !m_uiSpotXml.NavigateToNode("mp_friend_level_spot",0)||

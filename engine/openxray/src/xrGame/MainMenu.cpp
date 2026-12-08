@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "MainMenu.h"
-#include "cst_native_ui.hpp"
+#include "csce_native_ui.hpp"
 #include "ui/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -162,7 +162,7 @@ CMainMenu::~CMainMenu()
 
 void cst_native_menu_close();
 namespace {
-cst_native_ui::KeyLatch cst_menu_latch;
+csce_native_ui::KeyLatch cst_menu_latch;
 int cst_menu_index(int dik){
     switch(dik){
     case SDL_SCANCODE_F9:return 0;

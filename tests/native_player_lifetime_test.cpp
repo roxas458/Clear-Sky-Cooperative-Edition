@@ -1,9 +1,9 @@
-#include "../engine/cst_native_player_lifetime.hpp"
-#include "../engine/cst_peer_contacts.hpp"
+#include "../engine/csce_native_player_lifetime.hpp"
+#include "../engine/csce_peer_contacts.hpp"
 #include <cassert>
 #include <iostream>
 #include <limits>
-using namespace cst_native_player;
+using namespace csce_native_player;
 int main(){
     Registry r;
     Peer a{2,11,1},b{3,12,1};
@@ -123,11 +123,11 @@ int main(){
     auto contacts=recognition.contacts(100,verify,at);
     assert(contacts.size()==2&&recognition.contacts(101,verify,at).empty());
     assert(recognition.contacts(100,[](const Presence& p){return p.handle.ticket==9;},at).size()==1);
-    cst_peer_contacts::Hit contact;
-    assert(cst_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},5,contact,at)&&contact.peer.connection==b.connection);
-    assert(cst_peer_contacts::first(contacts,{-1,1.5f,0},{1,0,0},5,contact,at)&&contact.peer.connection==a.connection);
-    assert(!cst_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},.5f,contact,at));
-    assert(!cst_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},5,contact,at+std::chrono::seconds(2)));
+    csce_peer_contacts::Hit contact;
+    assert(csce_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},5,contact,at)&&contact.peer.connection==b.connection);
+    assert(csce_peer_contacts::first(contacts,{-1,1.5f,0},{1,0,0},5,contact,at)&&contact.peer.connection==a.connection);
+    assert(!csce_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},.5f,contact,at));
+    assert(!csce_peer_contacts::first(contacts,{-1,.5f,0},{1,0,0},5,contact,at+std::chrono::seconds(2)));
     recognition.clear();assert(recognition.contacts(100,verify,at).empty());
     RetryBook retry;
     assert(retry.allow(a,at));

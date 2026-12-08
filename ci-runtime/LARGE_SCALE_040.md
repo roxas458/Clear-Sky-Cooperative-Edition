@@ -11,7 +11,7 @@ The counters are process lifetime atomics and individually consistent; the sampl
 
 ## Manual benchmark
 After a successful manual build, in a separate disposable test environment:
-    py -3 cst_scale_benchmark.py bin/cst_server.exe --rounds 10
+    py -3 csce_scale_benchmark.py bin/csce_server.exe --rounds 10
 
 The script starts its own loopback server on an ephemeral port in a temporary directory, creates four synthetic joined peers and exercises 0, 4, 8, 16 and 32 concurrent read-only SERVERINFO observers. The latter never send JOIN. Each player sends bounded POSEACTOR updates and negotiated PARTYREAD queries. A fifth join must fail; disconnect cleanup must return admission to zero before the next phase. The script does not use external hosts, modify the original game, or create persistent production campaigns. Reports include p50, p95, p99 and max request RTT and process-lifetime counters. Optional --out writes a new JSON file; existing files are not overwritten. No performance threshold is asserted without a baseline. This is not a distributed load test or engine/gameplay test.
 

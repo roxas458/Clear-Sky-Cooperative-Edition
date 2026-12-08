@@ -1,7 +1,7 @@
-#include "../src/cst_server_browser.hpp"
+#include "../src/csce_server_browser.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_browser;
+using namespace csce_browser;
 int main(){
     Info v{version,"story_01","Host","marsh","host_relay","ok",2,4,7},out;
     assert(decode(encode(v),out)&&out.available()&&out.checkpoint==7);

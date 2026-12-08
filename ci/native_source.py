@@ -59,11 +59,18 @@ def read_snapshot():
         raise RuntimeError("Unexpected migration provenance")
     return data
 
+def active_name(name):
+    mapping = json.loads((DOC / "csce-path-map.json").read_text(encoding="utf-8"))
+    return mapping.get(name, name)
+
+def engine_name(name):
+    return active_name("upstream/" + name).removeprefix("upstream/")
+
 def restore():
     data = read_snapshot()
     engine_head()
     for name in data["engine_files"]:
-        require_file(NATIVE / rel(name))
+        require_file(NATIVE / rel(engine_name(name)))
     for path in files_in(NATIVE):
         dest = UPSTREAM / rel(path.relative_to(NATIVE).as_posix())
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -80,14 +87,14 @@ def validate():
     retired = {"ci/beta_audit.py", "ci/cst_lobby_api.inc"}
     for name in data["required_files"]:
         if name not in retired:
-            require_file(ROOT / rel(name))
+            require_file(ROOT / rel(active_name(name)))
     for folder in DIRS:
         if not any(files_in(ROOT / folder)):
             raise RuntimeError("Empty source directory: " + folder)
     for name in FILES:
         require_file(ROOT / name)
     for name in data["engine_files"]:
-        require_file(NATIVE / rel(name))
+        require_file(NATIVE / rel(engine_name(name)))
     for path in files_in(NATIVE):
         dest = UPSTREAM / rel(path.relative_to(NATIVE).as_posix())
         if digest(path) != digest(require_file(dest)):

@@ -17,7 +17,7 @@
 
 #include "Task.hpp"
 #include "TaskManager.hpp"
-#include "xrCore/cst_shutdown_trace.hpp"
+#include "xrCore/csce_shutdown_trace.hpp"
 
 #include "ScopeLock.hpp"
 
@@ -175,7 +175,7 @@ void TaskManager::Shutdown()
     ZoneScoped;
     if (shouldStop.exchange(true, std::memory_order_acq_rel))
         return;
-    cst_shutdown::write("task worker stop requested");
+    csce_shutdown::write("task worker stop requested");
 
     // Event::Set() wakes up only one thread
     // Try to wake all of them
@@ -205,7 +205,7 @@ void TaskManager::Shutdown()
         if (thread.joinable())
             thread.join();
     }
-    cst_shutdown::write("task workers joined");
+    csce_shutdown::write("task workers joined");
 }
 
 void TaskManager::RegisterThisThreadAsWorker()

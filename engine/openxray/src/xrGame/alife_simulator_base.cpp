@@ -9,7 +9,7 @@
 #include "pch_script.h"
 #include "alife_simulator_base.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "cst_npc_detail.hpp"
+#include "csce_npc_detail.hpp"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
 #include "alife_spawn_registry.h"
@@ -89,7 +89,7 @@ void CALifeSimulatorBase::reload(LPCSTR section)
 }
 
 CSE_Abstract* CALifeSimulatorBase::spawn_item(LPCSTR section, const Fvector& position, u32 level_vertex_id,
-    GameGraph::_GRAPH_ID game_vertex_id, u16 parent_id, bool registration, LPCSTR cst_name, unsigned cst_team, const cst_detail::Detail* cst_human)
+    GameGraph::_GRAPH_ID game_vertex_id, u16 parent_id, bool registration, LPCSTR cst_name, unsigned cst_team, const csce_detail::Detail* cst_human)
 {
     CSE_Abstract* abstract = F_entity_Create(section);
     R_ASSERT3(abstract, "Cannot find item with section", section);

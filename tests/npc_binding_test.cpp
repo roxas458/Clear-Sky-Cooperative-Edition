@@ -1,9 +1,9 @@
-#include "../engine/cst_npc_binding.hpp"
+#include "../engine/csce_npc_binding.hpp"
 // Same wire helpers are copied to multiple physical directories.
 // This translation unit must compile even when both copies are included.
-#include "../src/cst_npc_rest_animation.hpp"
-#include "../src/cst_npc_props.hpp"
-#include "../src/cst_npc_audio.hpp"
+#include "../src/csce_npc_rest_animation.hpp"
+#include "../src/csce_npc_props.hpp"
+#include "../src/csce_npc_audio.hpp"
 #include <cassert>
 #include <iostream>
 #include <sstream>
@@ -12,7 +12,7 @@
 // and source line instead of waiting for user interaction.
 #undef assert
 #define assert(expr) do { if (!(expr)) { std::cerr << "NPC binding check failed at line " << __LINE__ << ": " << #expr << std::endl; return 1; } } while (false)
-using namespace cst_npc_binding;
+using namespace csce_npc_binding;
 int main(){
     Entity host{7,"npc","marsh","team_1",2,0,0,1};
     host.detail={true,0,"stalker","guide","actors\\stalker_nebo\\stalker_nebo_1.ogf",0,.75f};
@@ -87,12 +87,12 @@ int main(){
     human_local.x=human_host.x+.35f;
     assert(!position_aligned(human_local,human_host));
     assert(managed_route(human_local,human_host));
-    assert(cst_ai_authority::position_aligned(.34f,0,0,false));
-    assert(!cst_ai_authority::position_aligned(.34f,0,0,true));
-    assert(!cst_ai_authority::precise_goal_changed(.05f,0,0));
-    assert(cst_ai_authority::precise_goal_changed(.15f,0,0));
-    assert(cst_ai_authority::precise_goal_changed(0,0,.15f));
-    assert(!cst_ai_authority::position_aligned(0,.3f,0,true));
+    assert(csce_ai_authority::position_aligned(.34f,0,0,false));
+    assert(!csce_ai_authority::position_aligned(.34f,0,0,true));
+    assert(!csce_ai_authority::precise_goal_changed(.05f,0,0));
+    assert(csce_ai_authority::precise_goal_changed(.15f,0,0));
+    assert(csce_ai_authority::precise_goal_changed(0,0,.15f));
+    assert(!csce_ai_authority::position_aligned(0,.3f,0,true));
     human_local.x=human_host.x+1.f;assert(managed_route(human_local,human_host));
     human_local.detail.flags=4;assert(!managed_route(human_local,human_host));human_local.detail.flags=0;
     human_local.x=human_host.x+81.f;assert(!managed_route(human_local,human_host));
@@ -101,19 +101,19 @@ int main(){
     // Direct correction rejects vertical differences > .6 m. The existing
     // validated graph route is now allowed within the former 6 m gap.
     local=host;local.id=99;local.y=host.y+1.f;
-    cst_native::Step step;
-    assert(!cst_native::step(local,host,step));
-    assert(cst_native::follow_goal(local,host));
-    local.y=host.y+3.f;assert(cst_native::follow_goal(local,host));
-    local.y=host.y+4.f;assert(!cst_native::follow_goal(local,host));
+    csce_native::Step step;
+    assert(!csce_native::step(local,host,step));
+    assert(csce_native::follow_goal(local,host));
+    local.y=host.y+3.f;assert(csce_native::follow_goal(local,host));
+    local.y=host.y+4.f;assert(!csce_native::follow_goal(local,host));
     local=host;local.id=99;local.x=host.x+1.f;
-    assert(cst_native::step(local,host,step)&&!cst_native::follow_goal(local,host));
-    local.x=host.x+1.5f;assert(!cst_native::follow_goal(local,host));
-    local.x=host.x+2.f;assert(cst_native::follow_goal(local,host));
-    local.x=host.x+40.f;assert(cst_native::follow_goal(local,host));
-    local.x=host.x+81.f;assert(!cst_native::follow_goal(local,host));
+    assert(csce_native::step(local,host,step)&&!csce_native::follow_goal(local,host));
+    local.x=host.x+1.5f;assert(!csce_native::follow_goal(local,host));
+    local.x=host.x+2.f;assert(csce_native::follow_goal(local,host));
+    local.x=host.x+40.f;assert(csce_native::follow_goal(local,host));
+    local.x=host.x+81.f;assert(!csce_native::follow_goal(local,host));
     local=host;local.id=99;local.y=host.y+1.f;local.detail.flags=4;
-    assert(!cst_native::follow_goal(local,host));
+    assert(!csce_native::follow_goal(local,host));
     // Unseen exact identities are counted, not considered safe to delete.
     local=host;local.id=99;
     auto extra=local;extra.id=100;extra.detail.name="guest_extra";
@@ -144,19 +144,19 @@ int main(){
     // Round trip raw localized engine bytes without whitespace or separator
     // corruption; retain support for old snapshots without the name field.
     auto detail=host.detail;detail.display_name="NPC \xc0\xe1 | test";
-    std::ostringstream wire;cst_detail::write(wire,detail);
-    std::istringstream read(wire.str());cst_detail::Detail decoded;
-    assert(cst_detail::read(read,decoded)&&cst_detail::equal(detail,decoded));
+    std::ostringstream wire;csce_detail::write(wire,detail);
+    std::istringstream read(wire.str());csce_detail::Detail decoded;
+    assert(csce_detail::read(read,decoded)&&csce_detail::equal(detail,decoded));
     detail.display_name.clear();
-    std::ostringstream legacy;cst_detail::write(legacy,detail);
-    std::istringstream old(legacy.str());assert(cst_detail::read(old,decoded)&&decoded.display_name.empty());
+    std::ostringstream legacy;csce_detail::write(legacy,detail);
+    std::istringstream old(legacy.str());assert(csce_detail::read(old,decoded)&&decoded.display_name.empty());
     std::string name;
-    assert(!cst_detail::display_name_decode("00",name));
-    assert(!cst_detail::display_name_decode("0a",name));
-    assert(!cst_detail::display_name_decode("xyz",name));
-    assert(!cst_detail::display_name_decode(std::string(194,'a'),name));
+    assert(!csce_detail::display_name_decode("00",name));
+    assert(!csce_detail::display_name_decode("0a",name));
+    assert(!csce_detail::display_name_decode("xyz",name));
+    assert(!csce_detail::display_name_decode(std::string(194,'a'),name));
     std::istringstream malformed(legacy.str()+" N 00");
-    assert(!cst_detail::read(malformed,decoded));
+    assert(!csce_detail::read(malformed,decoded));
     host.detail.profile={true,"stalker_template","stalker_nebo_1","ui_icon_nebo","characters_voice\\human",150,-20,1};
     local=host;local.id=99;local.detail.profile.rank=10;
     local.detail.profile.reputation=0;
@@ -172,21 +172,21 @@ int main(){
     assert(sample(6).profile_confirmed.empty()&&b.profile_mismatch()==1);
     // Name and profile fields round trip together and independently.
     detail=host.detail;
-    std::ostringstream both;cst_detail::write(both,detail);
+    std::ostringstream both;csce_detail::write(both,detail);
     std::istringstream read_both(both.str());
-    assert(cst_detail::read(read_both,decoded)&&cst_detail::equal(detail,decoded));
+    assert(csce_detail::read(read_both,decoded)&&csce_detail::equal(detail,decoded));
     detail.display_name.clear();
-    std::ostringstream only_profile;cst_detail::write(only_profile,detail);
+    std::ostringstream only_profile;csce_detail::write(only_profile,detail);
     std::istringstream read_profile(only_profile.str());
-    assert(cst_detail::read(read_profile,decoded)&&cst_detail::equal(detail,decoded));
+    assert(csce_detail::read(read_profile,decoded)&&csce_detail::equal(detail,decoded));
     auto invalid_profile=detail.profile;
-    invalid_profile.rank=-1;assert(!cst_detail::profile_ok(invalid_profile));
+    invalid_profile.rank=-1;assert(!csce_detail::profile_ok(invalid_profile));
     invalid_profile=detail.profile;invalid_profile.community=256;
-    assert(!cst_detail::profile_ok(invalid_profile));
+    assert(!csce_detail::profile_ok(invalid_profile));
     invalid_profile=detail.profile;invalid_profile.specific_id="../bad";
-    assert(!cst_detail::profile_ok(invalid_profile));
+    assert(!csce_detail::profile_ok(invalid_profile));
     std::istringstream bad_profile(legacy.str()+" P profile specific 00 61 1 0 1");
-    assert(!cst_detail::read(bad_profile,decoded));
+    assert(!csce_detail::read(bad_profile,decoded));
     // Identical model and object name cannot override a different faction,
     // a missing profile or a different native squad assignment.
     local=host;local.id=99;host.detail.profile.community=2;
@@ -249,49 +249,49 @@ int main(){
     assert(sample(6).rest_confirmed.empty());
     assert(sample(7).rest_confirmed.count(7)==1);
     assert(sample(9).rest_confirmed.empty());
-    assert(!cst_rest_animation::allowed("sit_attack_0"));
-    assert(!cst_rest_animation::allowed("sit_begin_0"));
-    assert(!cst_rest_animation::allowed("../sit_idle"));
-    assert(!cst_rest_animation::allowed(std::string(65,'a')));
-    assert(!cst_rest_animation::allowed("walk_fwd_0"));
-    assert(cst_rest_animation::allowed("campfire_idle_0"));
-    assert(cst_rest_animation::transition_allowed("sit_begin_0"));
-    assert(!cst_rest_animation::transition_allowed("sit_attack_begin"));
-    assert(!cst_rest_animation::transition_allowed("run_start"));
-    assert(cst_rest_animation::sample_phase(2.f,4.f,false)==500);
-    assert(cst_rest_animation::sample_phase(4.f,4.f,false)==0);
-    assert(cst_rest_animation::sample_phase(4.f,4.f,true)==999);
-    assert(cst_rest_animation::sample_phase(1.f,0.f,true)==1000);
-    assert(std::abs(cst_rest_animation::correction(.95f,50,false,false)-.08f)<.001f);
-    assert(cst_rest_animation::correction(.8f,200,true,false)==0.f);
-    assert(!cst_rest_animation::confirmed("sit_begin_0","sit_begin_0",500,200));
-    assert(!cst_rest_animation::confirmed("sit_begin_0","sit_begin_0",1000,200));
-    assert(cst_rest_animation::confirmed("sit_begin_0","sit_begin_0",100,200));
+    assert(!csce_rest_animation::allowed("sit_attack_0"));
+    assert(!csce_rest_animation::allowed("sit_begin_0"));
+    assert(!csce_rest_animation::allowed("../sit_idle"));
+    assert(!csce_rest_animation::allowed(std::string(65,'a')));
+    assert(!csce_rest_animation::allowed("walk_fwd_0"));
+    assert(csce_rest_animation::allowed("campfire_idle_0"));
+    assert(csce_rest_animation::transition_allowed("sit_begin_0"));
+    assert(!csce_rest_animation::transition_allowed("sit_attack_begin"));
+    assert(!csce_rest_animation::transition_allowed("run_start"));
+    assert(csce_rest_animation::sample_phase(2.f,4.f,false)==500);
+    assert(csce_rest_animation::sample_phase(4.f,4.f,false)==0);
+    assert(csce_rest_animation::sample_phase(4.f,4.f,true)==999);
+    assert(csce_rest_animation::sample_phase(1.f,0.f,true)==1000);
+    assert(std::abs(csce_rest_animation::correction(.95f,50,false,false)-.08f)<.001f);
+    assert(csce_rest_animation::correction(.8f,200,true,false)==0.f);
+    assert(!csce_rest_animation::confirmed("sit_begin_0","sit_begin_0",500,200));
+    assert(!csce_rest_animation::confirmed("sit_begin_0","sit_begin_0",1000,200));
+    assert(csce_rest_animation::confirmed("sit_begin_0","sit_begin_0",100,200));
     b.clear();host.detail.rest_cycle="sit_begin_0";host.detail.rest_phase=100;
     assert(sample(1).rest_confirmed.empty());host.detail.rest_phase=250;
     assert(sample(2).rest_confirmed.count(7)==1);host.detail.rest_phase=50;
     assert(sample(3).rest_confirmed.empty());
     auto phased=host.detail;
-    std::ostringstream phase_wire;cst_detail::write(phase_wire,phased);
-    std::istringstream phase_read(phase_wire.str());cst_detail::Detail phase_decoded;
-    assert(cst_detail::read(phase_read,phase_decoded)&&cst_detail::equal(phased,phase_decoded));
+    std::ostringstream phase_wire;csce_detail::write(phase_wire,phased);
+    std::istringstream phase_read(phase_wire.str());csce_detail::Detail phase_decoded;
+    assert(csce_detail::read(phase_read,phase_decoded)&&csce_detail::equal(phased,phase_decoded));
     auto invalid_phase=phased;invalid_phase.rest_phase=1001;
-    assert(!cst_detail::valid(invalid_phase));
-    using cst_rest_animation::Activity;
-    assert(cst_rest_animation::activity("sit_guitar_0")==Activity::Music);
-    assert(cst_rest_animation::activity("harmonica_play_0")==Activity::Music);
-    assert(cst_rest_animation::activity("eat_idle_0")==Activity::Meal);
-    assert(cst_rest_animation::activity("drink_0")==Activity::Meal);
-    assert(cst_rest_animation::activity("talk_idle_0")==Activity::Conversation);
-    assert(cst_rest_animation::activity("gesture_wave_0")==Activity::Gesture);
-    assert(cst_rest_animation::activity("repair_idle_0")==Activity::Chores);
-    assert(cst_rest_animation::activity("guitar_attack_0")==Activity::None);
-    assert(cst_rest_animation::activity("../guitar")==Activity::None);
-    assert(!cst_rest_animation::clip_allowed("guitar_aim_idle"));
-    assert(!cst_rest_animation::clip_allowed("sit_draw_begin"));
-    assert(cst_rest_animation::clip_allowed("guitar_begin_0"));
-    assert(cst_rest_animation::transition_allowed("guitar_begin_0"));
-    assert(!cst_rest_animation::transition_allowed("guitar_idle_0"));
+    assert(!csce_detail::valid(invalid_phase));
+    using csce_rest_animation::Activity;
+    assert(csce_rest_animation::activity("sit_guitar_0")==Activity::Music);
+    assert(csce_rest_animation::activity("harmonica_play_0")==Activity::Music);
+    assert(csce_rest_animation::activity("eat_idle_0")==Activity::Meal);
+    assert(csce_rest_animation::activity("drink_0")==Activity::Meal);
+    assert(csce_rest_animation::activity("talk_idle_0")==Activity::Conversation);
+    assert(csce_rest_animation::activity("gesture_wave_0")==Activity::Gesture);
+    assert(csce_rest_animation::activity("repair_idle_0")==Activity::Chores);
+    assert(csce_rest_animation::activity("guitar_attack_0")==Activity::None);
+    assert(csce_rest_animation::activity("../guitar")==Activity::None);
+    assert(!csce_rest_animation::clip_allowed("guitar_aim_idle"));
+    assert(!csce_rest_animation::clip_allowed("sit_draw_begin"));
+    assert(csce_rest_animation::clip_allowed("guitar_begin_0"));
+    assert(csce_rest_animation::transition_allowed("guitar_begin_0"));
+    assert(!csce_rest_animation::transition_allowed("guitar_idle_0"));
     b.clear();local.x=host.x;local.y=host.y;local.z=host.z;
     local.detail.speed=host.detail.speed=0;
     local.detail.flags=0;host.detail.flags=1;
@@ -319,15 +319,15 @@ int main(){
     auto duplicate_activity=local;duplicate_activity.id=local.id+1;
     assert(b.update(1,14,"marsh",{{7,host}},{local,duplicate_activity},now).script_visual.empty());
     assert(sample(15).script_visual.empty());
-    cst_npc_props::Sections props;
-    assert(cst_npc_props::decode("-",props)&&props.empty());
-    assert(!cst_npc_props::decode("",props));
-    assert(cst_npc_props::decode("bread,guitar,harmonica",props)&&props.size()==3);
-    assert(!cst_npc_props::decode("guitar,bread",props));
-    assert(!cst_npc_props::decode("guitar,guitar",props));
-    assert(!cst_npc_props::decode("../guitar",props));
-    assert(!cst_npc_props::decode("a,b,c,d",props));
-    assert(cst_npc_props::encode({"guitar","bread","harmonica","z"})=="bread,guitar,harmonica");
+    csce_npc_props::Sections props;
+    assert(csce_npc_props::decode("-",props)&&props.empty());
+    assert(!csce_npc_props::decode("",props));
+    assert(csce_npc_props::decode("bread,guitar,harmonica",props)&&props.size()==3);
+    assert(!csce_npc_props::decode("guitar,bread",props));
+    assert(!csce_npc_props::decode("guitar,guitar",props));
+    assert(!csce_npc_props::decode("../guitar",props));
+    assert(!csce_npc_props::decode("a,b,c,d",props));
+    assert(csce_npc_props::encode({"guitar","bread","harmonica","z"})=="bread,guitar,harmonica");
     b.clear();host.detail.flags=local.detail.flags=0;
     host.detail.props="guitar";host.detail.rest_cycle="guitar_idle_0";host.detail.rest_phase=200;
     assert(sample(1).props_visual.empty());
@@ -342,26 +342,26 @@ int main(){
     auto prop_visual=sample(8);
     assert(prop_visual.props_visual.size()==1&&prop_visual.confirmed.empty());
     auto prop_detail=host.detail;
-    std::ostringstream prop_wire;cst_detail::write(prop_wire,prop_detail);
-    std::istringstream prop_read(prop_wire.str());cst_detail::Detail prop_decoded;
-    assert(cst_detail::read(prop_read,prop_decoded)&&cst_detail::equal(prop_detail,prop_decoded));
-    prop_detail.rest_cycle.clear();prop_detail.rest_phase=cst_rest_animation::unknown_phase;
-    std::ostringstream prop_only;cst_detail::write(prop_only,prop_detail);
+    std::ostringstream prop_wire;csce_detail::write(prop_wire,prop_detail);
+    std::istringstream prop_read(prop_wire.str());csce_detail::Detail prop_decoded;
+    assert(csce_detail::read(prop_read,prop_decoded)&&csce_detail::equal(prop_detail,prop_decoded));
+    prop_detail.rest_cycle.clear();prop_detail.rest_phase=csce_rest_animation::unknown_phase;
+    std::ostringstream prop_only;csce_detail::write(prop_only,prop_detail);
     std::istringstream prop_only_read(prop_only.str());
-    assert(cst_detail::read(prop_only_read,prop_decoded)&&cst_detail::equal(prop_detail,prop_decoded));
-    using AudioAction=cst_npc_audio::Action;
-    cst_npc_audio::Sample audio;
-    assert(cst_npc_audio::decode("15:200:characters\\voice\\humming_1",audio));
+    assert(csce_detail::read(prop_only_read,prop_decoded)&&csce_detail::equal(prop_detail,prop_decoded));
+    using AudioAction=csce_npc_audio::Action;
+    csce_npc_audio::Sample audio;
+    assert(csce_npc_audio::decode("15:200:characters\\voice\\humming_1",audio));
     assert(audio.id==15&&audio.age==200);
-    assert(cst_npc_audio::encode(audio)=="15:200:characters\\voice\\humming_1");
-    assert(cst_npc_audio::asset_key("Characters/Voice/Humming_1.OGG")=="characters\\voice\\humming_1");
-    assert(!cst_npc_audio::decode("0:200:test",audio));
-    assert(!cst_npc_audio::decode("1:60001:test",audio));
-    assert(!cst_npc_audio::decode("1:0:../test",audio));
-    assert(!cst_npc_audio::decode("1:0:C:\\test",audio));
-    assert(!cst_npc_audio::decode("1:0:bad.ogg",audio));
-    assert(!cst_npc_audio::decode("18446744073709551616:0:test",audio));
-    cst_npc_audio::Events events;
+    assert(csce_npc_audio::encode(audio)=="15:200:characters\\voice\\humming_1");
+    assert(csce_npc_audio::asset_key("Characters/Voice/Humming_1.OGG")=="characters\\voice\\humming_1");
+    assert(!csce_npc_audio::decode("0:200:test",audio));
+    assert(!csce_npc_audio::decode("1:60001:test",audio));
+    assert(!csce_npc_audio::decode("1:0:../test",audio));
+    assert(!csce_npc_audio::decode("1:0:C:\\test",audio));
+    assert(!csce_npc_audio::decode("1:0:bad.ogg",audio));
+    assert(!csce_npc_audio::decode("18446744073709551616:0:test",audio));
+    csce_npc_audio::Events events;
     assert(events.observe(1,{15,200,"voice"})==AudioAction::Start);
     assert(events.observe(1,{15,300,"voice"})==AudioAction::Keep);
     assert(events.observe(1,{15,300,"other"})==AudioAction::Ignore);
@@ -373,14 +373,14 @@ int main(){
     assert(events.observe(2,{1,50,"voice"})==AudioAction::Start);
     auto audio_detail=prop_detail;
     audio_detail.audio="15:200:voice";
-    std::ostringstream audio_wire;cst_detail::write(audio_wire,audio_detail);
-    std::istringstream audio_read(audio_wire.str());cst_detail::Detail audio_decoded;
-    assert(cst_detail::read(audio_read,audio_decoded)&&cst_detail::equal(audio_detail,audio_decoded));
+    std::ostringstream audio_wire;csce_detail::write(audio_wire,audio_detail);
+    std::istringstream audio_read(audio_wire.str());csce_detail::Detail audio_decoded;
+    assert(csce_detail::read(audio_read,audio_decoded)&&csce_detail::equal(audio_detail,audio_decoded));
     audio_detail.props.clear();
-    std::ostringstream audio_only;cst_detail::write(audio_only,audio_detail);
+    std::ostringstream audio_only;csce_detail::write(audio_only,audio_detail);
     std::istringstream audio_only_read(audio_only.str());
-    assert(cst_detail::read(audio_only_read,audio_decoded)&&cst_detail::equal(audio_detail,audio_decoded));
-    using Mode=cst_ai_authority::Mode;
+    assert(csce_detail::read(audio_only_read,audio_decoded)&&csce_detail::equal(audio_detail,audio_decoded));
+    using Mode=csce_ai_authority::Mode;
     auto ah=host,al=local;
     ah.kind=al.kind="npc";ah.alive=al.alive=1;
     ah.detail.story=al.detail.story=0;ah.detail.flags=al.detail.flags=0;
@@ -482,16 +482,16 @@ int main(){
     assert(life.update(1,2,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(4100)).states.empty());
     assert(life.update(1,4,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(4200)).activated==1);
     life.clear();assert(frame(1).states.empty()&&frame(2).activated==1);
-    auto boundary=life.update(1,3,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(cst_ai_authority::route_lease_ms));
+    auto boundary=life.update(1,3,"marsh",{{7,ah}},{al},now+std::chrono::milliseconds(csce_ai_authority::route_lease_ms));
     assert(boundary.plan(7)&&!boundary.gap_history_cleared);
     life.clear();ah.detail.instance=0;
     assert(frame(1).states.empty()&&frame(2).activated==1);
     assert(frame(4).states.empty());
     ah.detail.instance=11;
     life.clear();assert(frame(1).states.empty()&&frame(2).activated==1);
-    std::ostringstream instance_wire;cst_detail::write(instance_wire,ah.detail);
-    std::istringstream instance_read(instance_wire.str());cst_detail::Detail instance_decoded;
-    assert(cst_detail::read(instance_read,instance_decoded)&&instance_decoded.instance==11);
+    std::ostringstream instance_wire;csce_detail::write(instance_wire,ah.detail);
+    std::istringstream instance_read(instance_wire.str());csce_detail::Detail instance_decoded;
+    assert(csce_detail::read(instance_read,instance_decoded)&&instance_decoded.instance==11);
     // Build 94: temporarily protected NPC keeps only recent identity.
     life.clear();assert(frame(1).states.empty()&&frame(2).activated==1);
     ah.detail.flags=4;
@@ -500,7 +500,7 @@ int main(){
     ah.detail.flags=0;
     auto recovered=frame(4);
     assert(recovered.route_recovered==1&&recovered.confirmed.size()==1&&recovered.plan(7));
-    assert(recovered.plan(7)->mode==cst_ai_authority::Mode::Route&&!recovered.plan(7)->animation&&
+    assert(recovered.plan(7)->mode==csce_ai_authority::Mode::Route&&!recovered.plan(7)->animation&&
         !recovered.plan(7)->audio&&!recovered.plan(7)->props&&recovered.health_confirmed.empty());
     assert(frame(5).plan(7));
     ah.detail.flags=4;frame(6);ah.detail.flags=0;++al.detail.instance;
@@ -521,7 +521,7 @@ int main(){
     ah.detail.flags=0;
     assert(frame(4).route_recovered==0&&frame(5).plan(7));
     ah.detail.squad=al.detail.squad=previous_squad;
-    using cst_ai_authority::route_catchup;
+    using csce_ai_authority::route_catchup;
     assert(route_catchup(4,0,0,false)&&!route_catchup(3.9f,0,0,false));
     assert(route_catchup(2,0,0,true)&&!route_catchup(1.9f,0,0,true));
     assert(!route_catchup(8,2,0,true));
@@ -546,25 +546,25 @@ int main(){
     auto pending_seat=frame(3);
     assert(pending_seat.stationary.count(7)&&!pending_seat.plan(7)->animation);
     assert(frame(4).rest_confirmed.count(7));
-    assert(cst_rest_animation::seated_handover("sit_1_idle_3","sit_idle_1_to_sit_idle_2"));
-    assert(!cst_rest_animation::seated_handover("sit_1_idle_3","sit_1_to_idle_0"));
-    assert(!cst_rest_animation::seated_handover("sit_1_idle_3",""));
-    assert(!cst_rest_animation::seated_handover("sit_1_idle_3","norm_run_0"));
-    assert(cst_rest_animation::seated_arrival_handover("idle_0_to_sit_2","sit_2_idle_0",970));
-    assert(!cst_rest_animation::seated_arrival_handover("idle_0_to_sit_2","sit_2_idle_0",500));
-    assert(!cst_rest_animation::seated_arrival_handover("idle_0_to_sit_2","sit_2_idle_0",1000));
-    assert(!cst_rest_animation::seated_arrival_handover("sit_1_to_idle_0","sit_2_idle_0",970));
-    assert(!cst_rest_animation::seated_arrival_handover("idle_0_to_sit_2","norm_run_0",970));
+    assert(csce_rest_animation::seated_handover("sit_1_idle_3","sit_idle_1_to_sit_idle_2"));
+    assert(!csce_rest_animation::seated_handover("sit_1_idle_3","sit_1_to_idle_0"));
+    assert(!csce_rest_animation::seated_handover("sit_1_idle_3",""));
+    assert(!csce_rest_animation::seated_handover("sit_1_idle_3","norm_run_0"));
+    assert(csce_rest_animation::seated_arrival_handover("idle_0_to_sit_2","sit_2_idle_0",970));
+    assert(!csce_rest_animation::seated_arrival_handover("idle_0_to_sit_2","sit_2_idle_0",500));
+    assert(!csce_rest_animation::seated_arrival_handover("idle_0_to_sit_2","sit_2_idle_0",1000));
+    assert(!csce_rest_animation::seated_arrival_handover("sit_1_to_idle_0","sit_2_idle_0",970));
+    assert(!csce_rest_animation::seated_arrival_handover("idle_0_to_sit_2","norm_run_0",970));
     // Build 86: native callbacks are never replaced just to replicate
     // another seated idle; completed non-seated actions cannot be frozen.
-    using cst_rest_animation::rest_motion_ready;
+    using csce_rest_animation::rest_motion_ready;
     assert(rest_motion_ready(true,true,true,0.f));
     assert(!rest_motion_ready(false,true,true,0.f));
     assert(!rest_motion_ready(true,false,true,0.f));
     assert(!rest_motion_ready(true,true,false,0.f));
     assert(!rest_motion_ready(true,true,true,.15f));
-    using cst_rest_animation::native_transition_pending;
-    using cst_rest_animation::native_release_preserves_pairs;
+    using csce_rest_animation::native_transition_pending;
+    using csce_rest_animation::native_release_preserves_pairs;
     // Build 90: local state-manager locks while a host route holds the
     // ordinary planner. Native transitional ownership must defer CST.
     assert(!native_transition_pending(false,false,false,false,false,false));
@@ -578,8 +578,8 @@ int main(){
     assert(native_release_preserves_pairs(false,true));
     assert(native_release_preserves_pairs(true,true));
     assert(!native_release_preserves_pairs(false,false));
-    using cst_rest_animation::native_seated_agreement;
-    using cst_rest_animation::terminal_seated_hold;
+    using csce_rest_animation::native_seated_agreement;
+    using csce_rest_animation::terminal_seated_hold;
     assert(native_seated_agreement("sit_0_lazy_idle_0","sit_2_idle_1"));
     assert(!native_seated_agreement("idle_0","sit_2_idle_1"));
     assert(!native_seated_agreement("sit_0_idle_1","sit_1_to_idle_0"));
@@ -593,7 +593,7 @@ int main(){
     assert(!terminal_seated_hold("idle_0_to_sit_2",true,false));
     assert(!terminal_seated_hold("guitar_begin_0",true,false));
     // NoMix is permitted for stationary specific loops only.
-    using cst_rest_animation::definition_allowed;
+    using csce_rest_animation::definition_allowed;
     assert(definition_allowed("sit_idle_0",false,false,false,true));
     assert(!definition_allowed("sit_idle_0",false,false,true,true));
     assert(!definition_allowed("sit_idle_0",false,true,false,true));
@@ -609,15 +609,15 @@ int main(){
         assert(!definition_allowed(name,true,false,true,false));
     }
     for(const char* name:{"idle_0_to_sit_1","idle_0_to_sit_0","sit_idle_1_to_sit_idle_2"}){
-        assert(cst_rest_animation::transition_allowed(name));
+        assert(csce_rest_animation::transition_allowed(name));
         assert(definition_allowed(name,true,false,false,false));
         assert(!definition_allowed(name,false,false,false,false));
-        assert(!cst_rest_animation::confirmed(name,name,800,100));
+        assert(!csce_rest_animation::confirmed(name,name,800,100));
     }
     for(const char* name:{"item_1_idle_0","idle_3_idle_3","sit_0_attack_idle_0","sit_0_to_walk_0","sit_0_idle_3_extra","sit_0_to_sit_invalid"})
         assert(!definition_allowed(name,true,false,false,false));
-    using cst_rest_animation::tracks_required;
-    using cst_rest_animation::mix_rest;
+    using csce_rest_animation::tracks_required;
+    using csce_rest_animation::mix_rest;
     assert(!tracks_required(false,false));
     assert(tracks_required(false,true));
     assert(tracks_required(true,false));
@@ -626,7 +626,7 @@ int main(){
     assert(mix_rest(false,true,false));
     assert(mix_rest(true,false,false));
     assert(!mix_rest(false,true,true));
-    cst_rest_animation::FiniteReplay finite;
+    csce_rest_animation::FiniteReplay finite;
     assert(finite.observe("sit_0_idle_3",800,true));finite.finish();
     assert(!finite.observe("sit_0_idle_3",950,true));assert(finite.blocked());
     finite.observe("sit_0_idle_3",500,true);assert(finite.blocked());

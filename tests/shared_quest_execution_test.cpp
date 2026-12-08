@@ -1,9 +1,9 @@
-#include "../src/cst_quest_execution.hpp"
-#include "../src/cst_quest_progress.hpp"
+#include "../src/csce_quest_execution.hpp"
+#include "../src/csce_quest_progress.hpp"
 #include <iostream>
 int main(){
-    using namespace cst_story;
-    using cst_quest_execution::Gate;
+    using namespace csce_story;
+    using csce_quest_execution::Gate;
     const auto now=Clock::now();
     Journal j;j.map="marsh";j.complete=j.flags_observed=j.flags_complete=true;
     j.flags.insert("quest_done");j.tasks["task"]={0,0,"222"};
@@ -38,17 +38,17 @@ int main(){
     g.publish(s,"marsh",now+std::chrono::milliseconds(200),5);
     if(done("122",now+std::chrono::milliseconds(200)))return 9;
     auto guest=j;guest.tasks.clear();
-    auto diff=cst_quest::differences(j,guest);
+    auto diff=csce_quest::differences(j,guest);
     if(!diff.available||diff.missing!=1)return 10;
     guest.tasks["task"]={0,0,"122"};
-    diff=cst_quest::differences(j,guest);
+    diff=csce_quest::differences(j,guest);
     if(diff.stage!=1||diff.missing)return 11;
     guest.tasks["task"]={0,0,"12"};
-    if(cst_quest::differences(j,guest).shape!=1)return 12;
+    if(csce_quest::differences(j,guest).shape!=1)return 12;
     guest=j;guest.tasks["extra"]={0,0,"1"};
-    diff=cst_quest::differences(j,guest);
+    diff=csce_quest::differences(j,guest);
     if(diff.guest_only!=1||diff.matched!=1)return 13;
-    guest.complete=false;if(cst_quest::differences(j,guest).available)return 14;
+    guest.complete=false;if(csce_quest::differences(j,guest).available)return 14;
     // A fresh but indefinitely unchanged host journal cannot deadlock
     // independent native progression on the guest.
     g.clear();s.members[1].journal.tasks["task"].goals="111";

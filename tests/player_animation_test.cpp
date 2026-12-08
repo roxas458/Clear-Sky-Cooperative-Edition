@@ -1,9 +1,9 @@
-#include "../src/cst_player_animation.hpp"
+#include "../src/csce_player_animation.hpp"
 #include <cassert>
 #include <cstring>
 #include <limits>
 #include <iostream>
-using namespace cst_player_anim;
+using namespace csce_player_anim;
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
 int main(){
     Movement m;

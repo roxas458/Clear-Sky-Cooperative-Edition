@@ -1,7 +1,7 @@
-#include "../src/cst_interactions.hpp"
+#include "../src/csce_interactions.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_inter;
+using namespace csce_inter;
 int main(){
     Object host{7,"door","physics_door","door_0007",0,10,0,10,0,0,1.0f,2.0f};
     Object local=host;local.id=99;local.phase=0;

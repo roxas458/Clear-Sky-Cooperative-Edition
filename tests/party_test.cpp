@@ -1,8 +1,8 @@
-#include "../src/cst_party.hpp"
+#include "../src/csce_party.hpp"
 #include <iostream>
 #define CHECK(x) do { if(!(x)) {std::cerr<<"Failed: "<<#x<<" at "<<__LINE__<<'\n';return 1;} } while(0)
 int main(){
-    using namespace cst_party;
+    using namespace csce_party;
     Snapshot s;
     CHECK(parse("PARTY 2 1 3 1 Host marsh csky 1 2 3 1 85 60 2 Guest cordon stalker 4 5 6 1 -1 -1 3 Loading - - 0 0 0 1 -1 -1",s));
     CHECK(s.self==2&&s.host==1&&s.members.size()==3);

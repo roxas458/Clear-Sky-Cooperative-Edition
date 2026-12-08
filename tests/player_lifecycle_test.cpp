@@ -2,7 +2,7 @@
 #include <iostream>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
 int main(){
-    cst_player_life::History history;
+    csce_player_life::History history;
     CHECK(history.accept(2,10,1,1,"marsh"));
     CHECK(history.accept(2,11,1,0,"marsh"));
     CHECK(!history.accept(2,10,1,1,"marsh"));
@@ -18,8 +18,8 @@ int main(){
     CHECK(!history.accept(2,10,1,1,"marsh"));
     history.clear();CHECK(history.accept(2,1,1,1,"marsh"));
 
-    cst::Players players;
-    cst::Pose p{2,"Friend","marsh",0,0,0,0,1,0};
+    csce::Players players;
+    csce::Pose p{2,"Friend","marsh",0,0,0,0,1,0};
     p.binding=10;p.incarnation=1;p.alive=1;
     players.update({p},1,1.);
     CHECK(players.visible("marsh",1.).size()==1);
@@ -49,7 +49,7 @@ int main(){
     CHECK(players.visible("marsh",4.)[0].binding==1);
     // A long-lived peer must survive other guests churning through the
     // history capacity. Put the newcomer first to exercise atomic protection.
-    cst::Players long_session;
+    csce::Players long_session;
     auto first=p;first.id=2;first.binding=1;first.incarnation=1;first.level="marsh";
     auto second=first;second.id=3;second.binding=2;
     long_session.update({first,second},1,1.);

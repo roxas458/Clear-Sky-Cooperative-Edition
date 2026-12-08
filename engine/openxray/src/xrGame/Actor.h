@@ -6,7 +6,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Actor_Flags.h"
 #include "actor_defs.h"
-#include "cst_give_save.hpp"
+#include "csce_give_save.hpp"
 #include "fire_disp_controller.h"
 #include "entity_alive.h"
 #include "game_news.h"
@@ -538,7 +538,7 @@ public:
 private:
     u64 m_cst_incarnation=0;
 public:
-    cst_delivery::Cursor cst_give_cursor;
+    csce_delivery::Cursor cst_give_cursor;
     u64 cst_incarnation() const { return m_cst_incarnation; }
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Export(NET_Packet& P); // export to server

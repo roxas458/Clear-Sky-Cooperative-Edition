@@ -9,7 +9,7 @@ with tempfile.TemporaryDirectory(prefix="cst-shutdown-") as tmp:
     root = pathlib.Path(tmp)
     bin_dir = root / "bin"
     bin_dir.mkdir()
-    exe = bin_dir / "cst_shutdown_trace_test.exe"
+    exe = bin_dir / "csce_shutdown_trace_test.exe"
     shutil.copy2(pathlib.Path(sys.argv[1]).resolve(), exe)
     proc = subprocess.Popen([str(exe)], cwd=root)
     try:
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix="cst-shutdown-") as tmp:
     assert len(lines) in (5, 6), lines
     for line, suffix in zip(lines[:3], expected[:3]):
         assert line.endswith(suffix), line
-    assert lines[3].endswith("fault origin | module=cst_shutdown_trace_test.exe RVA=0x0"), lines
+    assert lines[3].endswith("fault origin | module=csce_shutdown_trace_test.exe RVA=0x0"), lines
     if len(lines) == 6:
         assert "fault thread name | " in lines[4], lines
     assert lines[-1].endswith(expected[-1]), lines

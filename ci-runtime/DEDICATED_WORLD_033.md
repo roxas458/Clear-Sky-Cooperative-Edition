@@ -20,11 +20,11 @@ Pinned OpenXRay e973013044fd9afcfa4eb214a811988d14b71a0d:
 
 Use a separate backed-up Clear Sky 1.5.10 installation with the matching compatibility gamedata, original patches and fsgame.ltx. Do not run this against the only copy of a valuable campaign. Python 3 is required.
 
-    py -3 cst_world_probe.py --seconds 90
+    py -3 csce_world_probe.py --seconds 90
 
 Optional: copy an existing save to the isolated probe profile, leaving the original untouched:
 
-    py -3 cst_world_probe.py --save "C:\path\example.sav" --seconds 120
+    py -3 csce_world_probe.py --save "C:\path\example.sav" --seconds 120
 
 The supervisor creates a unique cst_world_probes/probe_* directory and a separate cst_probe_*.ltx alias file. It clears inherited CST_ environment settings, starts only its own engine process with -dedicated and -cst_world_probe, and uses the original direct localhost single-player launch path. It does not connect to the TCP relay or open a public server. After the observation window it terminates only its child process; the disposable profile may contain incomplete saves. Do not treat them as production checkpoints. If the engine requires a graphics context or an actor and fails, preserve the probe log rather than bypassing the failure. Run on a trusted private network.
 

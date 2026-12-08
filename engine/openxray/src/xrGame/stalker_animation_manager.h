@@ -9,7 +9,7 @@
 #pragma once
 
 #include <string>
-#include "cst_npc_rest_animation.hpp"
+#include "csce_npc_rest_animation.hpp"
 #include "stalker_animation_pair.h"
 #include "stalker_animation_script.h"
 #include "ai_monster_space.h"
@@ -46,7 +46,7 @@ private:
     CStalkerAnimationPair m_legs;
     CStalkerAnimationPair m_script;
     CStalkerAnimationPair m_cst_rest_pair;
-    cst_rest_animation::FiniteReplay m_cst_rest_replay;
+    csce_rest_animation::FiniteReplay m_cst_rest_replay;
     std::string m_cst_rest_name;
     u64 m_cst_rest_epoch=0;
     u32 m_cst_rest_until=0;

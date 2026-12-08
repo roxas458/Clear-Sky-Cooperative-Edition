@@ -2,7 +2,7 @@
 
 Build 103 playtest: user reports broken guest-side animations and improved
 FPS. The supplied guest log contains successful torso selections, but no
-[CST player animation] messages (the prior logger only printed fallbacks).
+[CSCE player animation] messages (the prior logger only printed fallbacks).
 The exact visual symptom and whether it affects NPCs or the remote host
 model are not established by the logs alone.
 

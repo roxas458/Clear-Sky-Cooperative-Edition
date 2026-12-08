@@ -236,7 +236,7 @@ bool CInventoryOwner::OfferTalk(CInventoryOwner* talk_partner)
     auto* cst_self=smart_cast<CCustomMonster*>(this);
     auto* cst_partner=smart_cast<CCustomMonster*>(talk_partner);
     if((cst_self&&cst_self->cst_busy_lease_active())||(cst_partner&&cst_partner->cst_busy_lease_active())){
-        Msg("[CST] NPC is busy with host");
+        Msg("[CSCE] NPC is busy with host");
         return false;
     }
     if (!IsTalkEnabled())

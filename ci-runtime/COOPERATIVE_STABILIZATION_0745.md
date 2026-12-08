@@ -12,9 +12,9 @@ Start only bin/xrEngine.exe, then Cooperative.
 | Enter game (host) | Transition into original intro; no Fatal Error | screenshot, original and new engine logs, cst_transition log |
 | Join (guest) | Host checkpoint loaded; both players visible | CST Online Team 2/4, server log |
 | NPC walking and stopping | No repeated backward jumps for confirmed ordinary NPCs | both views, human_routes/parked/deferred counters |
-| Host drops an ordinary non-story item | Missing nearby guest preview appears after two snapshots | [CST ground] logs; preview only, not pickup |
+| Host drops an ordinary non-story item | Missing nearby guest preview appears after two snapshots | [CSCE ground] logs; preview only, not pickup |
 | Host picks up that item | Guest preview disappears | both views |
-| Supported existing quest objective | Guest updates after confirmed host completion | [CST quest] Confirmed host objective; PDA |
+| Supported existing quest objective | Guest updates after confirmed host completion | [CSCE quest] Confirmed host objective; PDA |
 | Guest disconnects/rejoins | Old network grants do not survive session or level reset | both logs |
 | Host leaves while guest remains | Managed server stays up while guest connected | server log |
 | All players leave | Managed server exits normally after 15 seconds idle with no reservations | server log, campaign files preserved |

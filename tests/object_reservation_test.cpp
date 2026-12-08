@@ -1,10 +1,10 @@
-#include "../src/cst_object_reservation.hpp"
+#include "../src/csce_object_reservation.hpp"
 #include <cassert>
 #include <iostream>
-using namespace cst_objects;
+using namespace csce_objects;
 int main(){
     Reservations r;const auto t=Clock::now();
-    cst_dynamic::World w;w.map="marsh";w.complete=true;w.cycle="clear";w.factor=10;
+    csce_dynamic::World w;w.map="marsh";w.complete=true;w.cycle="clear";w.factor=10;
     w.rows={{1,"ground","bread","bread01",0,1,0,0,0,1,1,0,0},
             {2,"artefact","af_test","af01",0,2,0,0,0,1,1,0,0},
             {3,"ground","bread","quest_item",1,1,0,0,0,1,1,0,0}};

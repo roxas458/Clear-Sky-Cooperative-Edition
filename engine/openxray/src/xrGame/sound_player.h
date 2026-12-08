@@ -9,7 +9,7 @@
 #pragma once
 
 #include "Random.hpp"
-#include "cst_npc_audio.hpp"
+#include "csce_npc_audio.hpp"
 #include "ai_sounds.h"
 #include "xrCore/Containers/AssociativeVector.hpp"
 
@@ -88,7 +88,7 @@ public:
         {
             m_sound->play_at_pos(object, position);
             m_started = true;
-            m_cst_event=++cst_npc_audio::sequence;
+            m_cst_event=++csce_npc_audio::sequence;
             m_cst_started=Device.dwTimeGlobal;
         }
 
@@ -122,7 +122,7 @@ private:
     IGameObject* m_object;
     shared_str m_sound_prefix;
     ref_sound m_cst_audio_sound;
-    cst_npc_audio::Events m_cst_audio_events;
+    csce_npc_audio::Events m_cst_audio_events;
     u64 m_cst_audio_epoch=0;
     u32 m_cst_audio_until=0;
     void cst_audio_stop();

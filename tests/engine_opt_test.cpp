@@ -1,8 +1,8 @@
-#include "../src/cst_engine_opt.hpp"
+#include "../src/csce_engine_opt.hpp"
 #include <iostream>
 #include <random>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
-using namespace cst_engine_opt;
+using namespace csce_engine_opt;
 int main(){
     Scratch s;auto& a=s.get(4096);auto* p=a.data();
     a[0]='X';a[1]='Y';CHECK(s.get(4096).data()==p&&a[0]==0&&a[1]=='Y');

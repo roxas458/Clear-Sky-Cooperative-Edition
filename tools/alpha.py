@@ -72,7 +72,7 @@ def read_config(path):
 
 
 def binaries(c):
-    return c['build']/'Release'/'cst_server.exe', c['build']/'Release'/'cst_bridge.dll'
+    return c['build']/'Release'/'csce_server.exe', c['build']/'Release'/'csce_bridge.dll'
 
 
 def game_check(c, bridge=False):
@@ -82,8 +82,8 @@ def game_check(c, bridge=False):
         raise ValueError('game_exe must be inside the test game directory')
     pe_x64(exe.parent/'xrGame.dll')
     if bridge:
-        pe_x64(exe.parent/'cst_bridge.dll')
-        if (exe.parent/'cst_bridge.dll').read_bytes() != pe_x64(binaries(c)[1]).read_bytes():
+        pe_x64(exe.parent/'csce_bridge.dll')
+        if (exe.parent/'csce_bridge.dll').read_bytes() != pe_x64(binaries(c)[1]).read_bytes():
             raise ValueError('Installed bridge differs from this build; check deploy instructions')
     return exe
 
@@ -91,7 +91,7 @@ def game_check(c, bridge=False):
 def deploy(c):
     exe = game_check(c)
     source = pe_x64(binaries(c)[1])
-    dest = exe.parent/'cst_bridge.dll'
+    dest = exe.parent/'csce_bridge.dll'
     data = source.read_bytes()
     if dest.exists():
         if dest.read_bytes() != data:
@@ -141,11 +141,11 @@ def log_report(path):
     matches=[]
     with need(path).open('r',encoding='utf-8',errors='replace') as f:
         for line in f:
-            if '[CST]' in line:
+            if '[CSCE]' in line or '[CST]' in line:
                 matches.append(line.rstrip())
                 if len(matches)>80:
                     matches.pop(0)
-    print('\n'.join(matches) if matches else 'No [CST] lines found. Check the log, enter a level and verify the patched engine.')
+    print('\n'.join(matches) if matches else 'No [CSCE] lines found. Check the log, enter a level and verify the patched engine.')
     return len(matches)
 
 

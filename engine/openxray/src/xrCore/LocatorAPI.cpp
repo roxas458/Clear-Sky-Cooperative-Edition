@@ -2115,4 +2115,4 @@ CLocatorAPI::archive_file_header::archive_file_header(IWriter& writer,
     writer.w_u32(ptr);
 }
 
-#include "cst_locator_profile_lab.inc"
+#include "csce_locator_profile_lab.inc"

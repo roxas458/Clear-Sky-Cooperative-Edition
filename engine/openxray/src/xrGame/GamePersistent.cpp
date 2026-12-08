@@ -691,7 +691,7 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
         R_ASSERT(game);
         game->restart_simulator(saved_name);
         Level().cst_hud_world.finish_reload();
-        Msg("[CST reload] simulator restart returned; waiting for native actor and ready gate");
+        Msg("[CSCE reload] simulator restart returned; waiting for native actor and ready gate");
         xr_free(saved_name);
         return;
     }

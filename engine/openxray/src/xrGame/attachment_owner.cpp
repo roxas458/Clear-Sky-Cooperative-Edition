@@ -13,7 +13,7 @@
 #include "inventory_item.h"
 #include "PhysicsShellHolder.h"
 
-#include "cst_npc_props_native.inc"
+#include "csce_npc_props_native.inc"
 CAttachmentOwner::~CAttachmentOwner() {cst_props_clear();}
 void CAttachmentOwner::reload(LPCSTR section)
 {

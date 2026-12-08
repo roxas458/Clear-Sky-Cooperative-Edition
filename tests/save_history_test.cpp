@@ -1,8 +1,8 @@
-#include "../src/cst_save_history.hpp"
+#include "../src/csce_save_history.hpp"
 #include <iostream>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
 namespace fs=std::filesystem;
-using cst_save_history::Checkpoint;
+using csce_save_history::Checkpoint;
 std::string cmd(Checkpoint& s,unsigned id,const std::string& command){
     std::istringstream in(command);return s.process(id,1,in);
 }
@@ -13,8 +13,8 @@ std::string sample(char c){
 }
 bool publish(Checkpoint& s,const std::string& b){
     if(cmd(s,1,"START "+std::to_string(b.size()))!="OK START")return false;
-    for(size_t n=0;n<b.size();n+=cst_checkpoint::chunk)
-        if(cmd(s,1,"PUT "+std::to_string(n)+" "+cst_checkpoint::encode(b,n))!="OK PUT")return false;
+    for(size_t n=0;n<b.size();n+=csce_checkpoint::chunk)
+        if(cmd(s,1,"PUT "+std::to_string(n)+" "+csce_checkpoint::encode(b,n))!="OK PUT")return false;
     return cmd(s,1,"COMMIT")=="OK COMMIT";
 }
 int main(){
@@ -23,32 +23,32 @@ int main(){
     if(!fs::create_directory(path))return 1;
     struct Cleanup{fs::path p;~Cleanup(){std::error_code e;fs::remove_all(p,e);}} cleanup{path};
     {
-        cst_persist::Disk d;d.open(path);Checkpoint save;save.attach(d);
+        csce_persist::Disk d;d.open(path);Checkpoint save;save.attach(d);
         CHECK(cmd(save,2,"HISTORY")=="HISTORY 0");
         for(char c='A';c<='E';++c)CHECK(publish(save,sample(c)));
         CHECK(save.revision==5);
         CHECK(cmd(save,2,"HISTORY")=="HISTORY 4 5:5000 4:5000 3:5000 2:5000");
-        CHECK(cmd(save,2,"META2 0")=="SAVE2 5 5000 "+std::to_string(cst_checkpoint::checksum(sample('E'))));
-        CHECK(cmd(save,2,"META2 2")=="SAVE2 2 5000 "+std::to_string(cst_checkpoint::checksum(sample('B'))));
-        CHECK(cmd(save,2,"GET 2 4096")=="DATA "+cst_checkpoint::encode(sample('B'),4096));
+        CHECK(cmd(save,2,"META2 0")=="SAVE2 5 5000 "+std::to_string(csce_checkpoint::checksum(sample('E'))));
+        CHECK(cmd(save,2,"META2 2")=="SAVE2 2 5000 "+std::to_string(csce_checkpoint::checksum(sample('B'))));
+        CHECK(cmd(save,2,"GET 2 4096")=="DATA "+csce_checkpoint::encode(sample('B'),4096));
         CHECK(cmd(save,2,"GET 1 0")=="ERR checkpoint_changed");
         CHECK(cmd(save,2,"META2 1")=="ERR no_checkpoint");
         CHECK(cmd(save,2,"START 5000")=="ERR host_only");
         CHECK(cmd(save,1,"START 5000")=="OK START");
-        CHECK(cmd(save,1,"PUT 0 "+cst_checkpoint::encode(sample('F'),0))=="OK PUT");
+        CHECK(cmd(save,1,"PUT 0 "+csce_checkpoint::encode(sample('F'),0))=="OK PUT");
         CHECK(cmd(save,1,"COMMIT")=="ERR checkpoint");
     }
     {
-        cst_persist::Disk d;d.open(path);Checkpoint save;save.attach(d);
+        csce_persist::Disk d;d.open(path);Checkpoint save;save.attach(d);
         CHECK(cmd(save,2,"HISTORY")=="HISTORY 4 5:5000 4:5000 3:5000 2:5000");
         fs::create_directory(path/"checkpoint.cst.tmp");
         CHECK(!publish(save,sample('F'))&&d.fault);
         CHECK(save.revision==5&&save.published==sample('E'));
-        CHECK(cmd(save,2,"GET 5 0")=="DATA "+cst_checkpoint::encode(sample('E'),0));
+        CHECK(cmd(save,2,"GET 5 0")=="DATA "+csce_checkpoint::encode(sample('E'),0));
         CHECK(cmd(save,2,"GET 2 0")=="ERR checkpoint_changed");
     }
     {
-        cst_persist::Disk d;d.open(path);Checkpoint save;save.attach(d);
+        csce_persist::Disk d;d.open(path);Checkpoint save;save.attach(d);
         CHECK(cmd(save,2,"HISTORY")=="HISTORY 3 5:5000 4:5000 3:5000");
         CHECK(save.published==sample('E'));
         fs::remove(path/"checkpoint.cst.tmp");

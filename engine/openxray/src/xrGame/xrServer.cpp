@@ -80,7 +80,7 @@ u16 xrServer::CstReservePeerId(u64& ticket)
     const auto id=m_tID_Generator.tfGetID();
     // The allocator must never return a currently registered server entity.
     if(id==u16(-1)||ID_to_entity(id)||m_cst_peer_ids.count(id)){
-        Msg("! [CST] local peer ID reservation conflict");return u16(-1);
+        Msg("! [CSCE] local peer ID reservation conflict");return u16(-1);
     }
     // Main-thread-only, process-wide tickets survive replacement of xrServer.
     static u64 next_peer_ticket=0;
@@ -98,7 +98,7 @@ void xrServer::CstReleasePeerId(u16 id,u64 ticket)
     if(!CstOwnsPeerId(id,ticket))return;
     m_cst_peer_ids.erase(id);
     if(ID_to_entity(id)){
-        Msg("! [CST] peer ID belongs to an engine entity; refusing to free");return;
+        Msg("! [CSCE] peer ID belongs to an engine entity; refusing to free");return;
     }
     m_tID_Generator.vfFreeID(id,Device.TimerAsync());
 }

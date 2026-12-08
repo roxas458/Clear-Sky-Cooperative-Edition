@@ -1,12 +1,12 @@
-#include "../src/cst_teamplay.hpp"
+#include "../src/csce_teamplay.hpp"
 #include <iostream>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
-using namespace cst_teamplay;
+using namespace csce_teamplay;
 struct Player{std::string level;bool alive=true;Clock::time_point presence_at;};
 int main(){
     const auto now=Clock::now();
     std::map<unsigned,Player> players{{1,{"marsh",true,now}},{2,{"marsh",true,now}}};
-    Store store;cst_stash::Ledger stash;
+    Store store;csce_stash::Ledger stash;
     auto set=[&](unsigned id,const char* text,Clock::time_point at){std::istringstream in(text);return store.set(id,players,in,at);};
     CHECK(set(1,"2",now)=="OK TEAMSIGNAL");
     CHECK(set(1,"3",now)=="ERR team_rate");
@@ -14,8 +14,8 @@ int main(){
     CHECK(set(2,"4 extra",now)=="ERR team_signal");
     CHECK(set(2,"9",now)=="ERR team_signal");
     CHECK(set(2,"3",now)=="OK TEAMSIGNAL");
-    stash.items.emplace(10,cst_stash::Item{10,"bread"});
-    stash.items.emplace(11,cst_stash::Item{11,"bandage"});
+    stash.items.emplace(10,csce_stash::Item{10,"bread"});
+    stash.items.emplace(11,csce_stash::Item{11,"bandage"});
     auto r=report(store,2,1,players,stash,now);
     CHECK(r.bread==1&&r.bandage==1&&!r.frozen&&r.signals.at(1)==Signal::Regroup&&r.signals.at(2)==Signal::Supplies);
     Report parsed;CHECK(parse(write(r),parsed)&&parsed.signals==r.signals);

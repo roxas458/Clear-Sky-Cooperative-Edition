@@ -15,7 +15,7 @@
 #include "MainMenu.h"
 #include "xrGameSpy/GameSpy_Full.h"
 #include "UIHelper.h"
-#include "cst_coop_menu_native.inc"
+#include "csce_coop_menu_native.inc"
 #ifdef _WIN32
 static UINT cst_menu_language(const xr_vector<CUIStatic*>& buttons);
 static std::string cst_menu_encode(const wchar_t* value,UINT cp);
@@ -670,13 +670,13 @@ void CUIMMShniaga::ProcessEvent(EVENT ev)
 
 #ifdef _WIN32
 #include <fstream>
-#include "cst_native_storage.inc"
+#include "csce_native_storage.inc"
 #endif
-#include "../cst_runtime_win.hpp"
+#include "../csce_runtime_win.hpp"
 bool cst_runtime_deactivate();
 bool cst_profile_verified();
 const char* cst_boot_status();
-#include "cst_native_page.inc"
-#include "cst_pre_menu.inc"
-#include "xrCore/cst_shutdown_trace.hpp"
-#include "cst_native_panel.inc"
+#include "csce_native_page.inc"
+#include "csce_pre_menu.inc"
+#include "xrCore/csce_shutdown_trace.hpp"
+#include "csce_native_panel.inc"
