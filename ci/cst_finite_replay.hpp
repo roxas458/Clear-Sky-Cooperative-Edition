@@ -32,6 +32,16 @@ public:
     }
     void finish(){if(!name_.empty())complete_=true;}
     bool blocked()const{return complete_;}
+    // Use the accepted high-water phase even after a visual interruption.
+    // A tentative wrap must never become the initial playback phase.
+    unsigned accepted_phase()const{return phase_;}
 };
+// Carry only the exact, already playing callback-free loop through a fresh
+// pending observation. The caller must enforce identity, native ownership,
+// stationary movement, adjacent generation and the original deadline.
+inline bool same_loop_handover(const std::string& current,const std::string& next,
+    bool live,bool definition_ok,bool finite){
+    return live&&definition_ok&&!finite&&!current.empty()&&current==next;
+}
 }
 #endif

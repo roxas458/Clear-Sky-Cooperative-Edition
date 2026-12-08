@@ -144,7 +144,9 @@ bool CStalkerAnimationManager::cst_rest_grant(const std::string& name,unsigned p
     if(m_cst_rest_name!=name)
         Msg("[CST NPC activity] native id=%u clip=%s phase=%u",object().ID(),name.c_str(),phase);
     m_cst_rest_name=name;
-    m_cst_rest_phase=phase;
+    // Finite playback must use the phase accepted by the occurrence tracker,
+    // including the first alignment after a transient local interruption.
+    m_cst_rest_phase=(def->flags&esmStopAtEnd)?m_cst_rest_replay.accepted_phase():phase;
     m_cst_rest_phase_pending=true;
     m_cst_rest_epoch=cst_ai_authority::current();
     m_cst_rest_until=Device.dwTimeGlobal+cst_ai_authority::hold_lease_ms;
@@ -157,13 +159,17 @@ bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
     const auto* blend=m_skeleton_animated?cst_live_rest_blend(*m_skeleton_animated,m_cst_rest_pair):nullptr;
     const unsigned live_phase=blend?cst_rest_animation::sample_phase(blend->timeCurrent,blend->timeTotal,true):
         cst_rest_animation::unknown_phase;
+    const auto* def=blend?m_skeleton_animated->LL_GetMotionDef(blend->motionID):nullptr;
+    const bool same_loop=cst_rest_animation::same_loop_handover(m_cst_rest_name,next,
+        blend&&blend->channel==0&&!blend->Callback,cst_rest_definition(m_cst_rest_name,def),
+        def&&(def->flags&esmStopAtEnd));
     const char* reason=m_cst_rest_epoch+1!=epoch?"generation_gap":
         !cst_ai_authority::time_valid(m_cst_rest_until,now)?"deadline":
         cst_native_transition_pending()?"native_transition":
         !object().cst_can_follow()||object().animation_movement_controlled()?"native_guard":
         !m_script_animations.empty()||m_global_selector||m_global_callback||m_global_modifier?"native_owner":
         !cst_rest_motion_ready()?"locomotion_pending":
-        !(cst_rest_animation::seated_handover(m_cst_rest_name,next)||
+        !(same_loop||cst_rest_animation::seated_handover(m_cst_rest_name,next)||
           (cst_rest_animation::seated_arrival_handover(m_cst_rest_name,next,m_cst_rest_phase)&&
            cst_rest_animation::seated_arrival_handover(m_cst_rest_name,next,live_phase)))?"posture_changed":nullptr;
     if(reason){
@@ -175,7 +181,8 @@ bool CStalkerAnimationManager::cst_rest_continue(const std::string& next){
         return false;
     }
     // Keep only the already playing blend until its original deadline.
-    // The new motion still needs two observations and local validation.
+    // A changed motion still needs two observations and local validation.
+    // Same-loop carry is not a new grant and never extends the deadline.
     m_cst_rest_epoch=epoch;
     return true;
 }

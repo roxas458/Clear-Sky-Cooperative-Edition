@@ -4388,3 +4388,8 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_guest_animation_recovery_test tests/guest_animation_recovery_test.cpp)\nadd_test(NAME guest_animation_recovery COMMAND cst_guest_animation_recovery_test)\n")
 copyfile("ci/GUEST_ANIMATION_RECOVERY_0792.md","ci-runtime/GUEST_ANIMATION_RECOVERY_0792.md")
 print("CST 0.79.2 Guest Animation Recovery source milestone applied")
+
+# 0.79.3 NPC Animation Synchronization — source-only milestone.
+# Existing 0.78.7 copies and npc_animation CTest now use the extended policy.
+copyfile("ci/NPC_ANIMATION_SYNC_0793.md","ci-runtime/NPC_ANIMATION_SYNC_0793.md")
+print("CST 0.79.3 NPC Animation Synchronization source milestone applied")

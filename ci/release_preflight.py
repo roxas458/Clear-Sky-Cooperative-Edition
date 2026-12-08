@@ -473,6 +473,15 @@ if "--generated" in sys.argv:
     assert animation == expected_rest_adapter, "Generated rest adapter differs from reviewed overlay result"
     assert "m_cst_rest_wait_fresh=true;" in animation
     assert "cst_rest_animation::retain_interrupted_grant(" in animation
+    assert "m_cst_rest_replay.accepted_phase():phase;" in animation
+    assert "cst_rest_animation::same_loop_handover(m_cst_rest_name,next," in animation
+    assert "blend&&blend->channel==0&&!blend->Callback" in animation
+    handover=animation.split("bool CStalkerAnimationManager::cst_rest_continue(",1)[1].split("void CStalkerAnimationManager::cst_rest_reset(",1)[0]
+    assert "m_cst_rest_epoch+1!=epoch" in handover
+    assert "cst_ai_authority::time_valid(m_cst_rest_until,now)" in handover
+    assert "m_cst_rest_until=" not in handover
+    assert "cst_native_transition_pending()" in handover and "cst_rest_motion_ready()" in handover
+    assert (root / "ci-runtime/NPC_ANIMATION_SYNC_0793.md").is_file()
     assert "object().cst_rest_parked()," in animation
     flags = "(def->flags&{})!=0"
     flag_args = ",".join(flags.format(f) for f in ("esmStopAtEnd", "esmFX", "esmRootMover", "esmNoMix"))
