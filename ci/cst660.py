@@ -4405,3 +4405,20 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_npc_bulk_test tests/npc_bulk_test.cpp)\nadd_test(NAME npc_bulk_scheduling COMMAND cst_npc_bulk_test)\nset_tests_properties(npc_bulk_scheduling PROPERTIES TIMEOUT 120)\n")
 copyfile("ci/NPC_NETWORK_UPDATE_0794.md","ci-runtime/NPC_NETWORK_UPDATE_0794.md")
 print("CST 0.79.4 NPC Network Update Optimization source milestone applied")
+
+# 0.79.5 NPC Position Reconciliation — source-only milestone.
+# Catch-up thresholds live in the canonical authority policy. Preserve
+# same-cell jitter suppression, but never keep a detail goal in another cell.
+edit(move_source,'''            if(!restrictions().accessible(old)||cst_ai_authority::precise_goal_changed(
+                old.x-m_cst_goal.x,old.y-m_cst_goal.y,old.z-m_cst_goal.z)){''',
+    '''            const bool old_finite=std::isfinite(old.x)&&std::isfinite(old.y)&&std::isfinite(old.z);
+            const bool old_inside=old_finite&&graph.inside(m_cst_vertex,old);
+            const bool old_accessible=old_inside&&restrictions().accessible(old);
+            if(cst_ai_authority::detail_goal_changed(old_inside,old_accessible,
+                old.x-m_cst_goal.x,old.y-m_cst_goal.y,old.z-m_cst_goal.z)){''')
+copyfile("ci/cst_ai_authority.hpp","tests/cst_ai_authority.hpp")
+copyfile("ci/npc_position_test.cpp","tests/npc_position_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_npc_position_test tests/npc_position_test.cpp)\nadd_test(NAME npc_position_reconciliation COMMAND cst_npc_position_test)\nset_tests_properties(npc_position_reconciliation PROPERTIES TIMEOUT 120)\n")
+copyfile("ci/NPC_POSITION_RECONCILIATION_0795.md","ci-runtime/NPC_POSITION_RECONCILIATION_0795.md")
+print("CST 0.79.5 NPC Position Reconciliation source milestone applied")

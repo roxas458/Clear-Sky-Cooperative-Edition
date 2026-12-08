@@ -522,8 +522,8 @@ int main(){
     assert(frame(4).route_recovered==0&&frame(5).plan(7));
     ah.detail.squad=al.detail.squad=previous_squad;
     using cst_ai_authority::route_catchup;
-    assert(route_catchup(6,0,0,false)&&!route_catchup(5,0,0,false));
-    assert(route_catchup(4,0,0,true)&&!route_catchup(2,0,0,true));
+    assert(route_catchup(4,0,0,false)&&!route_catchup(3.9f,0,0,false));
+    assert(route_catchup(2,0,0,true)&&!route_catchup(1.9f,0,0,true));
     assert(!route_catchup(8,2,0,true));
     // Real playtest regression: an observed seated host may retain a
     // stale walking gait; changing that gait alone must not drop rest.

@@ -261,7 +261,10 @@ if "--generated" in sys.argv:
     movement_source=(root / "upstream/src/xrGame/movement_manager.cpp").read_text(encoding="utf-8")
     assert "if(m_cst_exact&&cst_follow_active())" in movement_source
     assert "detail().set_dest_position(m_cst_goal)" in movement_source
-    assert movement_source.index('#include "cst_ai_authority.hpp"') < movement_source.index("cst_ai_authority::precise_goal_changed("), "AI authority header must precede its first use"
+    assert movement_source.index('#include "cst_ai_authority.hpp"') < movement_source.index("cst_ai_authority::detail_goal_changed("), "AI authority header must precede its first use"
+    assert "old_finite&&graph.inside(m_cst_vertex,old)" in movement_source
+    assert "old_inside&&restrictions().accessible(old)" in movement_source
+    assert "cst_ai_authority::detail_goal_changed(old_inside,old_accessible," in movement_source
     builder = (game_root / "level_path_builder.h").read_text(encoding="utf-8")
     submit = builder.split("void register_to_process()",1)[1].split("void process_impl()",1)[0]
     assert "m_retry.enqueue(Device.dwTimeGlobal,time_to_wait_after_fail,m_object->m_wait_for_distributed_computation" in submit
@@ -492,6 +495,9 @@ if "--generated" in sys.argv:
     assert (root / "src/cst_npc_bulk.hpp").read_bytes() == (root / "tests/cst_npc_bulk.hpp").read_bytes() == (root / "ci/cst_npc_bulk.hpp").read_bytes()
     assert "add_test(NAME npc_bulk_scheduling " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert (root / "ci-runtime/NPC_NETWORK_UPDATE_0794.md").is_file()
+    assert (root / "tests/cst_ai_authority.hpp").read_bytes() == (root / "upstream/src/xrGame/cst_ai_authority.hpp").read_bytes() == (root / "ci/cst_ai_authority.hpp").read_bytes()
+    assert "add_test(NAME npc_position_reconciliation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "ci-runtime/NPC_POSITION_RECONCILIATION_0795.md").is_file()
     assert "object().cst_rest_parked()," in animation
     flags = "(def->flags&{})!=0"
     flag_args = ",".join(flags.format(f) for f in ("esmStopAtEnd", "esmFX", "esmRootMover", "esmNoMix"))
