@@ -4007,7 +4007,7 @@ edit(authority_mail,
     "    uint64_t generation=0,request_epoch=0;")
 edit(authority_mail,
     "        role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;authority_deadline=deadline;",
-    "        if(role!=r||map!=m||reconcile!=enabled||entities!=entity_enabled||\n           remote.owner!=snap.owner){\n            ++request_epoch;latest.clear();corrected=0;\n        }\n        role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;authority_deadline=deadline;")
+    "        if(role!=r||map!=m||reconcile!=enabled||entities!=entity_enabled||\n           remote.owner!=snap.owner){\n            ++request_epoch;latest.clear();authority_report.clear();corrected=0;\n        }\n        role=r;map=m;reconcile=enabled;entities=entity_enabled;remote=snap;authority_deadline=deadline;")
 edit(authority_mail,
     "++generation;role=0;",
     "++generation;++request_epoch;role=0;")
@@ -4021,8 +4021,8 @@ edit(authority_mail,
     "return generation==r.gen&&role==r.role&&map==r.map&&",
     "return generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map&&")
 edit(authority_mail,
-    "if(generation==r.gen&&role==r.role&&map==r.map){",
-    "if(generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map){")
+    "if(generation==r.gen&&role==r.role&&map==r.map&&entities==r.entities){",
+    "if(generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map&&entities==r.entities){")
 edit("tests/authority_mailbox_test.cpp",
     "    box.reset();\n    if(box.still_current(r)||box.request().role)return 6;",
     "    box.reset();\n    if(box.still_current(r)||box.request().role)return 6;\n    box.configure(1,\"marsh\",true,snap,true,future);\n    const auto a=box.request();\n    if(!a.role||!box.still_current(a))return 7;\n    // A disable/enable cycle must invalidate the old request even if\n    // all visible fields and the census revision return to their old values.\n    box.configure(1,\"marsh\",false,snap,false,future);\n    box.configure(1,\"marsh\",true,snap,true,future);\n    if(box.still_current(a))return 8;\n    box.publish(a,\"obsolete\",1);\n    if(!box.get().first.empty())return 9;\n    box.reset();\n    box.configure(1,\"marsh\",true,snap,true,future);\n    const auto b=box.request();\n    auto other=snap;other.owner=2;\n    box.configure(1,\"marsh\",true,other,true,future);\n    box.configure(1,\"marsh\",true,snap,true,future);\n    if(box.still_current(b))return 10;\n    box.publish(b,\"obsolete_owner\",1);\n    if(!box.get().first.empty())return 11;")
@@ -4142,7 +4142,7 @@ edit(root/"cst_entity_engine.inc",
     "        tracker.clear();owned.clear();generation=request.gen;authority=request.remote.owner;\n    }\n    if(!request.entities||!request.reconcile||request.role!=1){\n        tracker.clear();owned.clear();return 0;\n    }",
     "        tracker.clear();owned.clear();generation=request.gen;authority=request.remote.owner;\n    }\n    // A temporary authorization interruption does not forget which\n    // native replicas were already created in this registry.\n    if(request_epoch!=request.epoch){tracker.invalidate();request_epoch=request.epoch;}\n    if(!request.entities||!request.reconcile||request.role!=1){\n        tracker.invalidate();return 0;\n    }")
 edit(authority_mail,
-    "if(generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map){",
+    "if(generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map&&entities==r.entities){",
     "if(generation==r.gen&&request_epoch==r.epoch&&role==r.role&&map==r.map&&\n           reconcile==r.reconcile&&entities==r.entities&&\n           (!r.reconcile||(remote.owner==r.remote.owner&&remote.revision==r.remote.revision&&\n             Clock::now()<=authority_deadline&&Clock::now()<=r.authority_deadline))){")
 edit("tests/authority_mailbox_test.cpp",
     "    if(box.still_current(r))return 5;",
