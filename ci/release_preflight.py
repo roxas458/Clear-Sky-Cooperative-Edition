@@ -180,7 +180,9 @@ if "--generated" in sys.argv:
     assert "if(!cst_runtime::permit_start())return;" in runtime_hook
     assert "!::cst_profile_verified()" in runtime_hook
     assert "cst_runtime::controller().profile_invalid();" in runtime_hook
-    assert "cst_runtime::world_ready()=(gate==0);" in runtime_hook
+    assert "cst_runtime::world_ready()=cst_actor_ready&&level.cst_hud_world.ready();" in runtime_hook
+    assert "level.cst_hud_world.observe_actor(cst_actor_ready)" in runtime_hook
+    assert "level.CurrentControlEntity()==g_actor&&!g_actor->getDestroy()" in runtime_hook
     assert "cst_runtime::controller().bridge_started();" in runtime_hook
     assert "CstAction::RuntimeToggle" in page and "cst_runtime::controller().toggle()" in page
     level = (root / "upstream/src/xrGame/Level.cpp").read_text(encoding="utf-8")
@@ -222,7 +224,10 @@ if "--generated" in sys.argv:
     assert "runtime.deactivate(false,!hook.module&&!hook.tick&&!hook.stop)" in level
     assert "cst_runtime::controller().blocked())return;" in runtime_hook
     assert "cst_runtime::controller().note_shutdown(unloaded);" in runtime_hook
-    assert "cst_hud_frame_live=(gate==0)&&level.cst_hud_world.ready();" in runtime_hook
+    assert "cst_hud_frame_live=cst_runtime::world_ready();" in runtime_hook
+    assert "add_test(NAME native_actor_reload " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "tests/cst_hud_world.hpp").read_bytes() == (root / "upstream/src/xrGame/cst_hud_world.hpp").read_bytes()
+    assert (root / "ci-runtime/NATIVE_ACTOR_RELOAD_0791.md").is_file()
     assert "if(level.cst_hud_world.replication_blocked()){" in runtime_hook
     assert "native_scope_level!=&Level()||native_scope_server!=Level().Server" in runtime_hook
     assert "cst_reload::accept_pose(pose_generation,world_generation,hide_pending,!p.empty())" in give_bridge
@@ -353,6 +358,10 @@ if "--generated" in sys.argv:
     assert "cst_cutscene::may_follow(" in camera_capture
     talk_native = (root / "upstream/src/xrGame/ui/UITalkWnd.cpp").read_text(encoding="utf-8")
     talk_capture = (root / "upstream/src/xrGame/cst_dialogue_capture.inc").read_text(encoding="utf-8")
+    assert "Actor()" not in talk_capture
+    assert "Actor()" not in give_ui
+    assert "!g_actor" in talk_capture
+    assert "::cst_talk_close();::cst_talk_choice_reset();" in runtime_hook
     talk_bridge = (root / "src/cst_dialogue_bridge.inc").read_text(encoding="utf-8")
     assert 'op=="DIALOGUE"||op=="DIALOGUEREAD"||op=="DIALOGUEGUEST"' in server
     assert "guest_hold.update(id,world.host,sample)" in server

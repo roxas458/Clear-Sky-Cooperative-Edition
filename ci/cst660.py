@@ -4347,3 +4347,34 @@ p.write_text(s.replace("0.78.0","0.79.0",1)+
     "\n0.79.0: исправления загрузки сохранений, интерполяции и анимаций игроков, жизненного цикла, движения и анимаций NPC, оптимизация переписи A-Life и длительных сессий. Экспериментальная версия, игровая проверка обязательна. См. PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md.\n",encoding="utf-8")
 copyfile("ci/PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md","ci-runtime/PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md")
 print("CST 0.79.0 Performance & Gameplay Stabilization source candidate applied")
+
+# 0.79.1 Native Actor Reload Fix — source-only milestone.
+# Actor() asserts g_actor before returning. Do not use it as a nullable
+# probe, and do not release the reload gate just because the simulator returned.
+edit(hook,'''        cst_runtime::world_ready()=(gate==0);
+        cst_hud_frame_live=(gate==0)&&level.cst_hud_world.ready();''',
+    '''        const bool cst_actor_ready=(gate==0)&&g_actor&&
+            level.CurrentControlEntity()==g_actor&&!g_actor->getDestroy();
+        if(level.cst_hud_world.observe_actor(cst_actor_ready))
+            Msg("[CST reload] native actor ready; releasing cooperative gate");
+        cst_runtime::world_ready()=cst_actor_ready&&level.cst_hud_world.ready();
+        cst_hud_frame_live=cst_runtime::world_ready();''')
+edit(hook,'if(talk.active&&g_pGameLevel&&Actor()&&replica.owner&&replica.level==talk.map){',
+    'if(talk.active&&g_pGameLevel&&IsGameTypeSingle()&&g_actor&&replica.owner&&replica.level==talk.map){')
+edit(hook,'npc->Position().distance_to_sqr(Actor()->Position())<=25.f){',
+    'npc->Position().distance_to_sqr(g_actor->Position())<=25.f){')
+edit(hook,'''        if(!request.active||request.target_name=="-"||!g_pGameLevel||!Actor()||
+           Actor()->IsTalking()||request.map!=Level().name().c_str())return false;''',
+    '''        if(!request.active||request.target_name=="-"||!g_pGameLevel||!IsGameTypeSingle()||!g_actor||
+           g_actor->IsTalking()||request.map!=Level().name().c_str())return false;''')
+edit(hook,'        Msg("[CST reload] begin: invalidate old world before object removal");',
+    '        ::cst_talk_close();::cst_talk_choice_reset();\n        Msg("[CST reload] begin: invalidate old world before object removal");')
+edit(root/"GamePersistent.cpp",
+    '[CST reload] simulator restart returned; waiting for normal ready gate',
+    '[CST reload] simulator restart returned; waiting for native actor and ready gate')
+copyfile("ci/cst_hud_world.hpp","tests/cst_hud_world.hpp")
+copyfile("ci/native_actor_reload_test.cpp","tests/native_actor_reload_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_native_actor_reload_test tests/native_actor_reload_test.cpp)\nadd_test(NAME native_actor_reload COMMAND cst_native_actor_reload_test)\n")
+copyfile("ci/NATIVE_ACTOR_RELOAD_0791.md","ci-runtime/NATIVE_ACTOR_RELOAD_0791.md")
+print("CST 0.79.1 Native Actor Reload Fix source milestone applied")

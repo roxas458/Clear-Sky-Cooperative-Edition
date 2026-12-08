@@ -24,6 +24,9 @@ int main(){
     world.begin_reload();
     CHECK(world.replication_blocked());
     world.finish_reload();
+    CHECK(!world.ready()&&world.replication_blocked());
+    CHECK(!world.observe_actor(false));
+    CHECK(world.observe_actor(true));
     CHECK(world.ready()&&!world.replication_blocked());
     world.begin_reload();
     world.stop();

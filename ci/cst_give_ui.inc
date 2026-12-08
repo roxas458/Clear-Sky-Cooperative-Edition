@@ -69,9 +69,10 @@ struct CstGiveChoice {
     std::string name;
 };
 std::vector<CstGiveChoice> cst_give_choices(CInventoryItem* item){
-    auto* actor=Actor();
-    if(!g_pGameLevel||!actor||!actor->g_Alive()||!Level().Server||!Level().game_configured||
-       !IsGameTypeSingle()||!item||item->IsQuestItem()||
+    if(!g_pGameLevel||!IsGameTypeSingle())return {};
+    auto* actor=g_actor;
+    if(!actor||!actor->g_Alive()||!Level().Server||!Level().game_configured||
+       !item||item->IsQuestItem()||
        item->object().H_Parent()!=actor||item->object().getDestroy()||
        actor->inventory().ActiveItem()==item||actor->inventory().ItemFromSlot(OUTFIT_SLOT)==item)return {};
     cst_delivery::Item payload;

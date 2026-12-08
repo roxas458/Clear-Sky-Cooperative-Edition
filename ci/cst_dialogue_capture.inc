@@ -9,7 +9,7 @@ uint64_t cst_clicked_serial=0;
 }
 void cst_talk_begin(unsigned npc){
     cst_talk_capture.close();
-    if(ClearSkyMode&&g_pGameLevel&&Actor()&&Actor()->IsTalking())
+    if(ClearSkyMode&&g_pGameLevel&&IsGameTypeSingle()&&g_actor&&g_actor->IsTalking())
         cst_talk_capture.begin(Level().name().c_str(),npc);
 }
 void cst_talk_line(unsigned speaker,const char* dialog,const char* text){
@@ -19,10 +19,10 @@ void cst_talk_choice(const char* dialog,const char* choice){
     if(dialog&&choice)cst_talk_capture.choose(dialog,choice);
 }
 void cst_talk_clicked(const char* key){
-    if(!key||!g_pGameLevel||!Actor())return;
+    if(!key||!g_pGameLevel||!IsGameTypeSingle()||!g_actor)return;
     const auto& sample=cst_talk_capture.sample();
     const std::string map=Level().name().c_str();
-    if(!Actor()->IsTalking()&&(!sample.active||sample.map!=map))return;
+    if(!g_actor->IsTalking()&&(!sample.active||sample.map!=map))return;
     const auto encoded=cst_dialogue::choice_text_encode(key);
     if(encoded.empty()){
         Msg("[CST dialogue local] rejected caption: invalid or oversized");
@@ -34,7 +34,7 @@ void cst_talk_clicked(const char* key){
     Msg("[CST dialogue local] serial=%llu key=%s",static_cast<unsigned long long>(cst_clicked_choice.serial),cst_clicked_choice.text.c_str());
 }
 cst_dialogue::Choice cst_talk_clicked_sample(){
-    if(!g_pGameLevel||!Actor()||cst_clicked_choice.map!=Level().name().c_str()||
+    if(!g_pGameLevel||!IsGameTypeSingle()||!g_actor||cst_clicked_choice.map!=Level().name().c_str()||
        cst_dialogue::Clock::now()-cst_clicked_at>=cst_dialogue::choice_lease)return {};
     return cst_clicked_choice;
 }
@@ -46,7 +46,7 @@ std::string cst_talk_choice_text(const std::string& key){
 void cst_talk_choice_reset(){cst_clicked_choice={};cst_clicked_at={};}
 void cst_talk_close(){cst_talk_capture.close();}
 cst_dialogue::Sample cst_talk_sample(){
-    if(!g_pGameLevel||!Actor()||!Actor()->IsTalking()||
+    if(!g_pGameLevel||!IsGameTypeSingle()||!g_actor||!g_actor->IsTalking()||
         (cst_talk_capture.sample().active&&cst_talk_capture.sample().map!=Level().name().c_str()))
         cst_talk_close();
     return cst_talk_capture.sample();
