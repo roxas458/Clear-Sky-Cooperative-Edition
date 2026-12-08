@@ -225,8 +225,8 @@ if "--generated" in sys.argv:
     assert "cst_hud_frame_live=(gate==0)&&level.cst_hud_world.ready();" in runtime_hook
     assert "if(level.cst_hud_world.replication_blocked()){" in runtime_hook
     assert "native_scope_level!=&Level()||native_scope_server!=Level().Server" in runtime_hook
-    assert "cst_reload::accept_pose(pose_generation,world_generation,hide_pending,!p.empty())" in bridge
-    assert "pose_generation=world_generation;" in bridge
+    assert "cst_reload::accept_pose(pose_generation,world_generation,hide_pending,!p.empty())" in give_bridge
+    assert "pose_generation=world_generation;" in give_bridge
     assert (root / "ci-runtime/CRASH_SAVE_RELOAD_0781.md").is_file()
     assert "add_test(NAME save_reload_guard " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert 'cst_shutdown::write("CST HUD disabled before shutdown");' in runtime_hook
