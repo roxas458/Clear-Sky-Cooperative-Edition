@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - cst/native-source
     paths:
       - ci/NATIVE_BUILD_REQUEST.txt
   workflow_dispatch:

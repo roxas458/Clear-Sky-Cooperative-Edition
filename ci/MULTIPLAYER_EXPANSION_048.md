@@ -1,9 +1,0 @@
-# CST 0.48.0 — Multiplayer Expansion
-
-An isolated experimental replication room supports 8, 16 or 32 admitted synthetic peers (not status observers). Start the existing server binary with 127.0.0.1 <port> Host --replication-lab 8 (or 16/32). This mode is loopback-only, rejects ordinary JOIN/ADMIN/AUTH/gameplay commands and does not open a campaign or persistent directory. Normal server sessions still admit four gameplay peers. No change to legacy DLL ABI, native proxy arrays, story, inventory, travel, actor registry or save formats.
-
-LABJOIN <name> reserves a connection-scoped ID; LABPOSE <seq> <map> <x> <y> <z> submits a strictly increasing pose sequence; LABREAD <count> <radius> returns a complete, distance-sorted same-map interest snapshot (1–16 peers, radius 1–1000 world units). LABINFO reports capacity, admitted count, fresh pose count and revision. Pose samples older than three seconds are omitted; reconnect uses a new ID. Each joined peer has a bounded request budget (40 per one-second window), a bounded command size (512 bytes) and reply size controlled by the 16-row cap. Room operations are serialized by a dedicated mutex. Cleanup is RAII-based.
-
-The new manual TCP regression starts temporary local servers for all three sizes, checks full-room admission, sequence rejection, distance and map filtering, concurrent pose/read pairs and slot cleanup, and reports measured p50/p95 pair RTT only when run. The old four-peer benchmark remains unchanged except release identity. No performance numbers or native gameplay capacity are claimed without execution.
-
-This is a scalable transport/interest-management foundation, not a 32-player playable mode or dedicated X-Ray world. Game-client integration, synchronized larger group story/inventory, native actor ownership and validation remain future work. Do not expose the experimental protocol to the internet. Manual builds only.

@@ -1,5 +1,0 @@
-# CST 0.50.2 — Native Server Browser
-
-Server browser is integrated into the original menu. Opening it or choosing Refresh checks at most eight explicitly saved IPv4 endpoints using SERVERINFO only. Rows display address, occupancy and request latency when available. Choose a row for campaign, map, players, ping and version/status, then Select & join to edit the player name and run the existing fresh join check. Ping is application request latency, not ICMP. Results expire after 15 seconds. No public directory or automatic subnet scan. Offline, invalid protocol, incompatible, full and storage fault are distinct. Read-only hidden helper, bounded anonymous pipe, no external setup window. Back cancels the display; the short-lived helper can finish independently. Four real gameplay slots remain. The engine still restarts on launch.
-
-Fixed the 0.50.1 clipboard compilation failure by using SDL clipboard functions rather than unavailable Win32 clipboard declarations. Added parser and routing regression assertions. No build or gameplay validation has been run for this revision. Build only on explicit request: workflow_dispatch or a push changing ci/BUILD_REQUEST.txt.

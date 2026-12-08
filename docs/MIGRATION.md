@@ -10,9 +10,12 @@ It does not publish binaries, original game assets, saves or credentials.
 
 The unchanged engine and third-party submodules are deliberately not
 duplicated. This is a direct source overlay of complete files, not a series
-of text-patching scripts. The old archive and historical generator remain
-in Git history and the legacy branch; the initial candidate also retains
-them for audit provenance. They are not invoked by the new build.
+of text-patching scripts. The old archive and historical generator remain in Git history and the
+legacy branch. They have been removed from the active main tree together
+with their obsolete input copies and legacy workflows. They are not
+invoked by the new build. The original import manifest is retained;
+two retired generator-only required entries are explicitly excluded by
+the direct-source validator. Unique historical notes are in docs/history.
 
 ## Local Windows build (after successful import)
 Install Git, Python 3.12, CMake, Visual Studio 2022 with C++ tooling and
@@ -43,7 +46,7 @@ Do not edit disposable `upstream/` without copying changes back.
 4. Promote a validated build to a release only after those checks pass.
 At the owner's request the imported source tree is visible on `main` before
 Windows/gameplay validation. This is a source candidate, not a certified release.
-The untouched `cst/0.16.4-lan` branch and `cst/native-source` snapshot are rollback paths.
-The old Windows workflow is retained for legacy audit reproducibility;
-do not dispatch it on this branch. No source-only success implies binary
+The untouched `cst/0.16.4-lan` branch and imported commit
+`dc77ef71a948e547e7516b462c5a051a21d7a0e4` are rollback paths.
+The old Windows workflow remains available on the legacy branch. No source-only success implies binary
 or gameplay success. Distribution version remains 0.79.0 during migration.

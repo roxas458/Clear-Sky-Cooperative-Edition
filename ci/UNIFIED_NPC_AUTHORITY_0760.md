@@ -1,9 +1,0 @@
-# CST 0.76.0 — Unified NPC Authority
-
-First integration of host-owned ordinary human decision planning. Previously a confirmed native route could compete with the guest brain every scheduled update. A valid, safe route now suppresses brain().update while preserving native movement().update. The rest hold skips Think but preserves the enclosing native scheduled network/feel-touch, inventory and physics paths. Script control takes precedence. Protected or invalid routes release authority; stale local goals are not restored into protected objects. Existing epoch/lease expiry and unique identity gates are retained.
-
-Explicit Local / Route / Rest / Visual modes coordinate decisions. Visual-only scripted observations never confer planner ownership. The guest audio path uses the common presentation eligibility check; existing animation and prop eligibility remain. New policy tests and preflight anchors are included. No build request.
-
-Limitations: this is not full centralized AI or A-Life. Only confirmed ordinary loaded humans with accepted safe routes or idle grants are controlled. Native sensory updates, combat, script actions, story actors, offline simulation, spawning, inventory, quests, and full animation/audio/prop matching are not centralized. If native route conditions fail the local brain resumes. The complete Windows overlay and gameplay have not been compiled or validated since 0.74.7.
-
-Manual acceptance after explicit build: compare two clients on a disposable campaign, observe ordinary walking, reaching a goal, resting, resuming movement, protected/scripted NPCs, local dialogue, inaccessible routes, dropped snapshots, reconnect, level change and normal shutdown. Verify native locomotion remains functional while decisions yield, and no NPC becomes stranded after grant expiry. Check existing audio/animation/prop regression tests and all CTest before release.

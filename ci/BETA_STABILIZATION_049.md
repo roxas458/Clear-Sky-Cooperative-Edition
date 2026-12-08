@@ -1,9 +1,0 @@
-# CST 0.49.0 — Beta Stabilization
-
-Targeted source review, not a completed full engine audit. World authority now refuses unloaded/placeholder locations; the old loaded epoch cannot authorize a new write. Character capture receipts include the observed actor's life state as well as native binding, so a death transition requires fresh telemetry before capture. The isolated replication lab also limits pre-JOIN requests to eight per one-second window per socket, and no longer locks the lab room on ordinary connection teardown. Joined lab peers retain their existing budget. Extended unit and TCP regression fixtures are included.
-
-The manual workflow runs a generated-source beta audit after the overlay chain, comparing copied stabilized headers/tests by SHA-256, checking literal overlay inputs, CTest/wire test registrations, loopback isolation and unchanged four-player gameplay limits. The JSON report in source-diagnostics/beta-audit.json records source evidence only; it explicitly marks compilation, runtime tests, gameplay and beta certification as not validated. Failure diagnostics retain source evidence if it was generated.
-
-Manual source-only workflow: source_only=true generates the sources, executes static checks and publishes source diagnostics. Full workflow: source_only=false performs Windows compilation, tests and experimental packaging. No automatic builds. Do not treat either a source-only report or a successful package as proof of in-game multiplayer.
-
-Release criteria remain open: compatible native binaries, actual two-PC gameplay and reconnect, map transitions, quest/NPC consistency, save integrity, hour-long session and distribution/license review. The playable cap is still four, with synthetic replication lab sizes 8/16/32. No native dedicated world, automatic actor restore or complete shared campaign exists. 0.50.0 may be a beta candidate only until the criteria are verified. Preserve original game and closed campaign backups.

@@ -1,7 +1,0 @@
-# CST 0.75.0 — Native NPC Animation Synchronization
-
-First native visual playback candidate: capture selected stationary script/global resting loops by their actual local motion name, append optional R metadata to NPC detail records, confirm the same name in two consecutive stationary host observations and apply only to an already matched, aligned, ordinary NPC through a separate native animation pair. The guest resolves the cycle in its own model; root motion, FX and one-shot clips are excluded. The short generation-bound lease yields to movement, local script/global callbacks, combat/dialog protections, unload or loss of authority. Reinitialization/reload clears it. No remote Lua, script queue, root transforms, or quest changes.
-
-This is deliberately a limited visual candidate, not complete campfire/sleep/scripted action synchronization. Exact installed animation names and loop flags have not been observed in gameplay; the conservative name filter may miss actual campfire clips. Local script-controlled objects remain protected. Moving legs/torso animation phase matching, entering/exiting seated poses and props are not implemented.
-
-Manual acceptance after explicit Windows build: compare idle/sitting/sleeping NPCs with same native identity and model; move away, interrupt with dialogue, change level, disconnect, reload and verify native control resumes. Repeat with unavailable clips and different models. Check 0.74.7 shutdown and 0.74.9 dialogue behavior. Full compile, CTest and gameplay not yet verified. No build requested.

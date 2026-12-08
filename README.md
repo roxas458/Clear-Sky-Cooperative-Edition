@@ -9,7 +9,7 @@ Native C++ source snapshot imported; Windows and gameplay validation pending.
 
 ## Source layout
 
-After the one-time audited import, these are directly editable source directories:
+The following directories contain directly editable source files:
 
 | Path | Purpose |
 | --- | --- |
@@ -21,14 +21,18 @@ After the one-time audited import, these are directly editable source directorie
 | `ci-runtime/` | Runtime configuration and documentation |
 | `windows/` | Windows project/build support |
 | `CMakeLists.txt` | Root C++ build definition |
-| `ci/` | Validation and packaging tools; historical overlay generator retained for reproducibility |
+| `ci/` | Validation, integration tests and packaging tools |
 | `docs/migration/` | Import provenance, source inventory and upstream license |
 
 Unmodified OpenXRay and its dependencies are fetched from the pinned commit `e973013044fd9afcfa4eb214a811988d14b71a0d`. The directly tracked engine replacements are copied onto that checkout; the regular native build does not replay the 77 historical Python overlays.
 
 ## Build and verification
 
-The native C++ source tree is now the primary development tree on `main`. The original `cst/0.16.4-lan` branch and imported `cst/native-source` snapshot remain available for rollback. Use the **CST native source Windows build** workflow on `main` for validation and builds. It retains the existing Windows CTest, wire integration and packaging pipeline. Local instructions and migration details: [docs/MIGRATION.md](docs/MIGRATION.md).
+The native C++ source tree is now the primary development tree on `main`. The original `cst/0.16.4-lan` branch remains available for rollback. The imported source snapshot and previous generator are preserved in Git history. Use the **CST native source Windows build** workflow on `main` for validation and builds. It retains the existing Windows CTest, wire integration and packaging pipeline. Local instructions and migration details: [docs/MIGRATION.md](docs/MIGRATION.md).
+
+## Repository maintenance
+
+The obsolete bootstrap ZIP, historical generator scripts and their intermediate C++ and documentation inputs have been removed from the active tree. The active source, runtime guides, tests and original import manifests are preserved. Historical material is available in the [legacy branch](https://github.com/roxas458/Clear-Sky-Together/tree/cst/0.16.4-lan) and [audited native import](https://github.com/roxas458/Clear-Sky-Together/commit/dc77ef71a948e547e7516b462c5a051a21d7a0e4).
 
 ## Project status
 
