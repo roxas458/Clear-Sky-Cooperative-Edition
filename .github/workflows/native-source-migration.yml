@@ -1,0 +1,458 @@
+name: CST 0.79.6 native source migration
+on:
+  push:
+    branches:
+      - cst/native-source
+    paths:
+      - ci/NATIVE_SOURCE_REQUEST.txt
+permissions:
+  contents: write
+concurrency:
+  group: cst-native-source-migration
+  cancel-in-progress: false
+jobs:
+  materialize:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract CST project
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath Clear_Sky_Together_0.10.0_Cloud_Build.zip -DestinationPath extracted
+          $src = 'extracted/clear_sky_together'
+          foreach ($item in @('src','engine','tests','tools','ci-runtime','windows','CMakeLists.txt','alpha_config.json')) {
+            Copy-Item -Recurse -LiteralPath "$src/$item" -Destination .
+          }
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenXRay/xray-16
+          ref: e973013044fd9afcfa4eb214a811988d14b71a0d
+          path: upstream
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Static source preflight and package regression
+        run: |
+          python ci/release_preflight.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/build_native_ui_asset.py --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/release_package_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/world_probe_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: microsoft/setup-msbuild@v2
+      - uses: NuGet/setup-nuget@v2
+      - name: Check and apply CST source hook
+        run: |
+          python engine/apply.py upstream --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python engine/apply.py upstream
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Normalize temporary test paths
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          p = Path("tests/alpha_test.py")
+          source = p.read_text(encoding="utf-8")
+          old = "root=Path(td);game="
+          new = "root=Path(td).resolve();game="
+          if source.count(old) == 1:
+              p.write_text(source.replace(old, new), encoding="utf-8")
+          elif new not in source:
+              raise RuntimeError("Unexpected alpha_test.py; cannot apply path fix")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Add CST initialization diagnostics
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          p = Path("upstream/src/xrGame/cst_engine_hook.hpp")
+          s = p.read_text(encoding="utf-8")
+          def replace(old, new):
+              global s
+              if s.count(old) != 1:
+                  raise RuntimeError("Unexpected hook source: " + old[:80])
+              s = s.replace(old, new, 1)
+          replace("    bool attempted=false, visuals=false, animate=false, labels=false;",
+                  "    int last_gate=-1;\n    bool attempted=false, visuals=false, animate=false, labels=false;")
+          replace("        if(!ni||ni>=sizeof(ip)||!nn||nn>=sizeof(player)) return;",
+                  '        if(!ni||ni>=sizeof(ip)||!nn||nn>=sizeof(player)) { Msg("[CST] missing or invalid CST_IP/CST_NAME; start CST_HOST.cmd or CST_GUEST.cmd"); return; }\n        Msg("[CST] setup requested: %s:%s as %s",ip,np?port_text:"27040",player);')
+          replace('if(*end||!port||port>65535) return;',
+                  'if(*end||!port||port>65535) { Msg("[CST] invalid CST_PORT"); return; }')
+          replace("reinterpret_cast<LPCWSTR>(&attempted),&own)) return;",
+                  'reinterpret_cast<LPCWSTR>(&attempted),&own)) { Msg("[CST] GetModuleHandleEx failed: %lu",(unsigned long)GetLastError()); return; }')
+          replace("if(!n||n>=32768) return;",
+                  'if(!n||n>=32768) { Msg("[CST] cannot locate xrGame.dll: %lu",(unsigned long)GetLastError()); return; }')
+          replace("if(!n || n+sizeof(leaf)/sizeof(wchar_t)>32768) return;",
+                  'if(!n || n+sizeof(leaf)/sizeof(wchar_t)>32768) { Msg("[CST] invalid bridge path"); return; }')
+          replace('Msg("[CST] cst_bridge.dll not loaded")',
+                  'Msg("[CST] cst_bridge.dll not loaded, Win32 error %lu",(unsigned long)GetLastError())')
+          replace("    void frame(CLevel& level) {",
+                  '''    void frame(CLevel& level) {
+                  int gate=0;
+                  if(GEnv.isDedicatedServer) gate=1;
+                  else if(!level.game) gate=2;
+                  else if(!level.game_configured) gate=3;
+                  else if(!IsGameTypeSingle()) gate=4;
+                  else if(!smart_cast<CActor*>(level.CurrentEntity())) gate=5;
+                  else { auto name=level.name(); if(!name.c_str() || !name.c_str()[0]) gate=6; }
+                  if(gate!=last_gate) {
+                      last_gate=gate;
+                      const char* reasons[]={"ready","dedicated server","no game","game not configured","not single player","no current actor","no map"};
+                      Msg("[CST 0.10.1] frame hook active: %s; network requested=%d",reasons[gate],(!env("CST_IP").empty()&&!env("CST_NAME").empty())?1:0);
+                  }''')
+          p.write_text(s, encoding="utf-8")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.10.2 multiplayer foundation
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          def edit(path, replacements):
+              p=Path(path)
+              s=p.read_text(encoding="utf-8")
+              for old,new in replacements:
+                  if s.count(old)!=1:
+                      raise RuntimeError(f"{path}: unexpected anchor {old[:90]}")
+                  s=s.replace(old,new,1)
+              p.write_text(s,encoding="utf-8")
+          edit("src/server.cpp",[
+              ('        return "OK JOIN "+std::to_string(id)+" "+std::to_string(world.host);',
+               '        std::cout<<"[JOIN] "<<name<<" id="<<id<<" players="<<world.players.size()<<"/4 host="<<world.host<<std::endl;\n        return "OK JOIN "+std::to_string(id)+" "+std::to_string(world.host);'),
+              ('auto& p=world.players.at(id); p.level=level;',
+               'auto& p=world.players.at(id); if(p.level!=level) std::cout<<"[MAP] "<<p.name<<" -> "<<level<<std::endl; p.level=level;'),
+              ('std::lock_guard<std::mutex> lock(world.mutex); world.players.erase(id);',
+               'std::lock_guard<std::mutex> lock(world.mutex); std::string name; if(id && world.players.count(id)) name=world.players.at(id).name; world.players.erase(id);'),
+              ('if(!designated_host.empty()) world.flags.clear(); }',
+               'if(!designated_host.empty()) world.flags.clear(); }\n        if(!name.empty()) std::cout<<"[LEAVE] "<<name<<" id="<<id<<" players="<<world.players.size()<<"/4 host="<<world.host<<std::endl;'),
+              ('Clear Sky Together 0.10 |','Clear Sky Together 0.10.2 |'),
+          ])
+          edit("CMakeLists.txt",[("VERSION 0.10.0","VERSION 0.10.2")])
+          edit("upstream/src/xrGame/cst_engine_hook.hpp",[
+              ("    int last_gate=-1;","    std::string hud_text;\n    int last_gate=-1;"),
+              ("        if(!labels || proxies.empty() || Device.IsAnselActive) return;",
+               "        if(Device.IsAnselActive || (hud_text.empty() && (!labels || proxies.empty()))) return;"),
+              ("        font->SetColor(0xff9ee7ff);\n        for(const auto& entry:proxies) {",
+               '        font->SetColor(0xff9ee7ff);\n        if(!hud_text.empty()) font->Out(16.f,36.f,"%s",hud_text.c_str());\n        if(labels) for(const auto& entry:proxies) {'),
+              ("        proxies.clear(); clear_npc(); font.reset();","        proxies.clear(); clear_npc(); font.reset(); hud_text.clear(); last_gate=-1;"),
+              ("        if(GEnv.isDedicatedServer || !level.game || !level.game_configured || !IsGameTypeSingle()) { proxies.clear();",
+               "        if(gate!=0) hud_text.clear();\n        if(GEnv.isDedicatedServer || !level.game || !level.game_configured || !IsGameTypeSingle()) { proxies.clear();"),
+              ("        if(!tick) return;\n        auto now=",
+               '        if(!tick) { if(env("CST_HUD")=="1") hud_text="CST | bridge inactive"; return; }\n        auto now='),
+              ('            char buffer[8192]{}; status(buffer,sizeof(buffer)); Msg("[CST] %s",buffer);',
+               '''            char buffer[8192]{}; status(buffer,sizeof(buffer)); Msg("[CST] %s",buffer);
+                      if(env("CST_HUD")=="1") {
+                          std::string state(buffer);
+                          if(state.rfind("STATE ",0)==0) hud_text="CST | Online | other players on map: "+std::to_string(count);
+                          else if(state.rfind("ERROR",0)==0) hud_text="CST | Connection error";
+                          else if(state=="RECONNECTING") hud_text="CST | Reconnecting";
+                          else hud_text="CST | Connecting";
+                      } else hud_text.clear();'''),
+              ("[CST 0.10.1] frame hook active:","[CST 0.10.2] frame hook active:"),
+          ])
+          runtime=Path("ci-runtime")
+          def launcher(role):
+              name="Host" if role=="HOST" else "Guest"
+              capture="1" if role=="HOST" else "0"
+              lines=[
+                  "@echo off","setlocal",'cd /d "%~dp0"',
+                  'for /f "tokens=1 delims==" %%V in (\'set CST_ 2^>nul\') do set "%%V="',
+                  'set "CST_IP=127.0.0.1"','if not "%~1"=="" set "CST_IP=%~1"',
+                  'set "CST_PORT=27040"',f'set "CST_NAME={name}"',
+                  f'set "CST_ALIFE_CAPTURE={capture}"','set "CST_WORLD_DIAGNOSTICS=1"',
+                  'set "CST_VISUALS=0"','set "CST_LABELS=0"','set "CST_HUD=1"',
+                  'if /i "%~2"=="visual" set "CST_VISUALS=1"',
+                  'if /i "%~2"=="visual" set "CST_LABELS=1"',
+                  'if not exist "bin\x5cxrEngine.exe" (echo Missing bin\x5cxrEngine.exe & pause & exit /b 1)',
+                  'if not exist "bin\x5ccst_bridge.dll" (echo Missing bin\x5ccst_bridge.dll & pause & exit /b 1)',
+                  'echo [CST 0.10.2] %CST_NAME% - %CST_IP%:%CST_PORT% - visuals=%CST_VISUALS%',
+                  'start "" /wait "%~dp0bin\x5cxrEngine.exe"',
+                  'if errorlevel 1 (echo Engine exited with an error & pause & exit /b 1)',
+                  "endlocal",
+              ]
+              (runtime/f"CST_{role}.cmd").write_bytes(("\r\n".join(lines)+"\r\n").encode("ascii"))
+          for role in ("HOST","GUEST"):
+              launcher(role)
+              (runtime/f"CST_{role}_VISUAL.cmd").write_bytes((f'@echo off\r\ncall "%~dp0CST_{role}.cmd" "%~1" visual\r\n').encode("ascii"))
+          (runtime/"CST_SERVER.cmd").write_bytes(('\r\n'.join(['@echo off','setlocal','cd /d "%~dp0"','set "CST_BIND=127.0.0.1"','if not "%~1"=="" set "CST_BIND=%~1"','bin\\cst_server.exe "%CST_BIND%" 27040 Host','pause','endlocal',''])).encode("ascii"))
+          (runtime/"CST_PROBE.cmd").write_bytes(('@echo off\r\ncd /d "%~dp0"\r\nbin\\cst_client.exe 127.0.0.1 27040 Probe\r\npause\r\n').encode("ascii"))
+          (runtime/"CST_0.10.2_README.txt").write_text(
+              "CST 0.10.2 experimental. Start CST_SERVER.cmd then CST_HOST.cmd, load a save. Server prints JOIN/MAP/LEAVE. HUD shows status and other players on the same map. "
+              "CST_PROBE.cmd starts a console-only second client; type STATE2 or DIAG, then quit. It is not a second game actor. "
+              "For two game instances, use separate installations AND app-data directories; second PC on trusted LAN is preferable. "
+              "Server and host/guest launchers accept the host's LAN IPv4 address as first argument; default is loopback. "
+              "Do not expose unauthenticated server to internet. Visual launchers enable experimental player render proxies only; default launchers leave visuals off. "
+              "No unified AI, inventory or story synchronization. Back up saves. Build/standalone tests do not prove in-game rendering.\n",encoding="utf-8")
+          edit("tests/integration.py",[
+              ("    print('PASS: join, validation",'''    server.terminate(); server.wait(timeout=5)
+              logs=server.stdout.read()
+              assert "[JOIN] Scar id=1 players=1/4 host=1" in logs
+              assert "[JOIN] Friend id=2 players=2/4 host=1" in logs
+              assert "[MAP] Scar -> marsh" in logs
+              assert "[LEAVE] Scar id=1 players=3/4 host=2" in logs
+              print('PASS: join, validation'''),
+          ])
+          # Packaging assertions also cover the actual Windows launcher contents.
+          for role in ("HOST","GUEST"):
+              s=(runtime/f"CST_{role}.cmd").read_text()
+              assert 'set "CST_HUD=1"' in s and 'start "" /wait' in s
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.10.3 player replication
+        shell: pwsh
+        run: |
+          python ci/cst103.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.10.4 player pose fix
+        shell: pwsh
+        run: |
+          python ci/cst104.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.11.0 shared world foundation
+        shell: pwsh
+        run: |
+          python ci/cst110.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.12.0 Living Zone
+        shell: pwsh
+        run: |
+          python ci/cst120.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.13.0 shared inventory
+        shell: pwsh
+        run: |
+          python ci/cst130.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.14.0 launcher and interactions
+        shell: pwsh
+        run: |
+          python ci/cst140.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.15.0 Story Together
+        shell: pwsh
+        run: |
+          python ci/cst150.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.15.1 native NPC reconciliation
+        shell: pwsh
+        run: |
+          python ci/cst151.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.15.5 A-Life expansion
+        shell: pwsh
+        run: |
+          python ci/cst155.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.0 cross-level A-Life
+        shell: pwsh
+        run: |
+          python ci/cst160.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.1 stability fixes
+        shell: pwsh
+        run: |
+          python ci/cst161.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.2 campaign travel
+        run: |
+          python ci/cst162.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST campaign checkpoints and Russian launcher
+        run: |
+          python ci/cst163.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.4 isolated LAN mode
+        run: |
+          python ci/cst164.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.5 adaptive locomotion and co-op presets
+        run: |
+          python ci/cst165.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.6 player interaction
+        run: |
+          python ci/cst166.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.7 live team status
+        run: |
+          python ci/cst167.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.16.8 scalable A-Life
+        run: |
+          python ci/cst168.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.17.0 unified A-Life foundation
+        run: |
+          python ci/cst170.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.18.0 shared world inventory
+        run: |
+          python ci/cst180.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.19.0 story together
+        run: |
+          python ci/cst190.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.20.0 Dynamic World
+        run: |
+          python ci/cst200.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.21.0 Persistent World
+        run: |
+          python ci/cst210.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.22.0 Network Optimization
+        run: |
+          python ci/cst220.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.23.0 Native Interface
+        run: |
+          python ci/cst230.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.24.0 Stability Update
+        run: |
+          python ci/cst240.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.25.0 Campaign Integration
+        run: |
+          python ci/cst250.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.26.0 Cooperative Gameplay
+        run: |
+          python ci/cst260.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.27.0 Advanced Save System
+        run: |
+          python ci/cst270.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.28.0 Engine Optimization
+        run: |
+          python ci/cst280.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.29.0 Release Preparation
+        run: |
+          python ci/cst290.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Apply CST 0.30.0 Alpha Milestone
+        run: |
+          python ci/cst300.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst310.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst320.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst330.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst340.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst350.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst360.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst370.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst380.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst390.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst400.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst410.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst420.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst421.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst430.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst440.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst450.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst460.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst470.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst480.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst490.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst500.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst501.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst502.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst503.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst600.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst601.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst610.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst620.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst630.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst640.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst641.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst642.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst643.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst644.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst645.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst646.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst647.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst648.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst650.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst651.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst652.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst653.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst654.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst655.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/cst660.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/release_preflight.py --generated
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record generated-source manifest
+        run: |
+          python ci/beta_audit.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/source_manifest.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Commit verified native source snapshot
+        shell: pwsh
+        run: |
+          python ci/native_source.py publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload migration diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CST-0796-native-source-migration
+          path: |
+            source-diagnostics/
+            docs/migration/
+          if-no-files-found: ignore

@@ -1,0 +1,35 @@
+# Clear Sky Together
+
+Experimental cooperative modification for S.T.A.L.K.E.R.: Clear Sky, based on OpenXRay.
+
+**Development milestone: 0.79.6 — Repository & Native Source Restructure**  
+**Runtime distribution: 0.79.0 (Build 103 last playable baseline).**
+
+Migration prepared; source snapshot not yet published.
+
+## Source layout
+
+After the one-time audited import, these are directly editable source directories:
+
+| Path | Purpose |
+| --- | --- |
+| `src/` | Cooperative networking, server, bridge and launcher |
+| `engine/` | Integration headers and helpers |
+| `engine/openxray/` | Complete modified/new OpenXRay source files at their original relative paths |
+| `tests/` | C++ regressions and integration tests |
+| `tools/` | Developer tools |
+| `ci-runtime/` | Runtime configuration and documentation |
+| `windows/` | Windows project/build support |
+| `CMakeLists.txt` | Root C++ build definition |
+| `ci/` | Validation and packaging tools; historical overlay generator retained for reproducibility |
+| `docs/migration/` | Import provenance, source inventory and upstream license |
+
+Unmodified OpenXRay and its dependencies are fetched from the pinned commit `e973013044fd9afcfa4eb214a811988d14b71a0d`. The directly tracked engine replacements are copied onto that checkout; the regular native build does not replay the 77 historical Python overlays.
+
+## Build and verification
+
+The migration branch is isolated from the working legacy branch `cst/0.16.4-lan`. Use the **CST native source Windows build** workflow for the direct-source candidate after the snapshot is published. It retains the existing Windows CTest, wire integration and packaging pipeline. Local instructions and migration details: [docs/MIGRATION.md](docs/MIGRATION.md).
+
+## Project status
+
+Experimental, up to four participants. A successful source import is not a successful Windows compilation or a two-client game test. The original game files and private saves are not included. OpenXRay remains subject to its own licensing; see its license copied during the migration. CST redistribution licensing review is still pending.

@@ -1,0 +1,3 @@
+0.79.6: materialize and publish the audited 0.79.5 source snapshot; no binary build.
+Legacy base: f7e53f690f4fa085dd1e113a08d8abecb8d53ce2
+OpenXRay: e973013044fd9afcfa4eb214a811988d14b71a0d
