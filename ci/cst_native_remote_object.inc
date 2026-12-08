@@ -8,6 +8,8 @@
 #include "xrServerEntities/clsid_game.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "cst_native_player_lifetime.hpp"
+#include "cst_engine_opt.hpp"
+#include "cst_remote_frame_budget.hpp"
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
 // Resolve the attachment only from the receiving game's local LTX data.
@@ -71,6 +73,29 @@ class CstRemotePlayerObject final : public CGameObject {
     bool adopted_=false;
     cst_native_player::Identity peer_identity_;
     cst_native_player::MotionFilter motion_filter_;
+    cst_remote_perf::WireCache<cst_equipment::Presentation> appearance_cache_;
+    cst_engine_opt::Timings pose_perf_,bone_perf_;
+    uint64_t appearance_hits_=0,attachment_layout_changes_=0,bone_forced_=0,bone_native_=0;
+    std::chrono::steady_clock::time_point next_perf_log_{};
+    void report_pose_perf(std::chrono::steady_clock::time_point started){
+        const auto now=std::chrono::steady_clock::now();
+        pose_perf_.record(static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(now-started).count()));
+        if(next_perf_log_==std::chrono::steady_clock::time_point{}){
+            next_perf_log_=now+std::chrono::seconds(5);return;
+        }
+        if(now<next_perf_log_)return;
+        Msg("[CST perf remote] peer=%u calls=%llu pose_mean_us=%llu pose_peak_us=%llu bones_mean_us=%llu bones_peak_us=%llu cache_hits=%llu layout_changes=%llu bone_forced=%llu bone_native=%llu",
+            peer_identity_.peer().connection,
+            (unsigned long long)pose_perf_.calls,(unsigned long long)pose_perf_.mean(),
+            (unsigned long long)pose_perf_.peak_us,(unsigned long long)bone_perf_.mean(),
+            (unsigned long long)bone_perf_.peak_us,(unsigned long long)appearance_hits_,
+            (unsigned long long)attachment_layout_changes_,(unsigned long long)bone_forced_,
+            (unsigned long long)bone_native_);
+        next_perf_log_=now+std::chrono::seconds(5);
+        pose_perf_={};bone_perf_={};
+        appearance_hits_=attachment_layout_changes_=bone_forced_=bone_native_=0;
+    }
     cst_native_player::Fresh interaction_fresh_;
     std::string peer_name_,peer_faction_;
     std::string torso_section_;
@@ -213,7 +238,10 @@ class CstRemotePlayerObject final : public CGameObject {
     }
     void update_held(const std::string& section){
         auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
-        if(!skeleton||section=="-"){clear_held();return;}
+        if(!skeleton||section=="-"){
+            if(held_section_!="-"||held_.visual)clear_held();
+            return;
+        }
         if(section!=held_section_){
             clear_held();held_section_=section;
             // Accept only an installed item section and local world mesh.
@@ -261,11 +289,13 @@ class CstRemotePlayerObject final : public CGameObject {
     void update_attachment(const cst_equipment::Attachments& desired,bool torch_on){
         auto* skeleton=Visual()?Visual()->dcast_PKinematics():nullptr;
         if(!skeleton){clear_attachment();return;}
-        std::set<std::string> wanted(desired.begin(),desired.end());
-        for(auto it=attachments_.begin();it!=attachments_.end();){
-            if(!wanted.count(it->first)){release_attachment(it->second);it=attachments_.erase(it);}
-            else ++it;
-        }
+        if(!cst_remote_perf::same_keys(desired,attachments_)){
+            ++attachment_layout_changes_;
+            for(auto it=attachments_.begin();it!=attachments_.end();){
+                if(std::find(desired.begin(),desired.end(),it->first)==desired.end()){
+                    release_attachment(it->second);it=attachments_.erase(it);
+                }else ++it;
+            }
         for(const auto& name:desired){
             if(attachments_.count(name))continue;
             // Keep a failed entry until the equipment changes, avoiding
@@ -303,6 +333,9 @@ class CstRemotePlayerObject final : public CGameObject {
                 unsigned(ID()),name.c_str(),bone,mesh,item.visual?1u:0u,
                 item.trace_bone==u16(-1)?-1:int(item.trace_bone));
         }
+        }
+        // Keep per-frame bone transforms and torch visibility, even when
+        // the attachment roster itself did not change.
         for(auto& row:attachments_){
             auto& item=row.second;item.ready=false;
             if(!item.visual||item.bone==u16(-1))continue;
@@ -464,8 +497,12 @@ public:
     }
     template<class Pose>
     bool apply_pose(const Pose& p){
-        cst_equipment::Presentation observed;
-        if(!cst_equipment::parse_presentation(p.appearance,observed))return false;
+        const auto pose_started=std::chrono::steady_clock::now();
+        bool reused=false;
+        const auto* cached=appearance_cache_.read(p.appearance,cst_equipment::parse_presentation,reused);
+        if(!cached)return false;
+        if(reused)++appearance_hits_;
+        const auto& observed=*cached;
         const auto grounding=observed.actor.grounding;
         if(!initialized_||getDestroy()||!Visual()||!matches_peer({p.id,p.binding,p.incarnation})||
            !motion_filter_.update({p.x,p.y,p.z,p.yaw},cst_native_player::MotionFilter::Clock::now(),
@@ -477,7 +514,10 @@ public:
         const bool phase_locked=grounding==cst_equipment::Grounding::jump||
             grounding==cst_equipment::Grounding::fall||grounding==cst_equipment::Grounding::air||
             grounding==cst_equipment::Grounding::landing;
-        if(previous_grounding_!=grounding||(!phase_locked&&previous_motion_!=p.motion)||previous_motion_==~0u){
+        const bool transition=previous_grounding_!=grounding||
+            (!phase_locked&&previous_motion_!=p.motion)||previous_motion_==~0u;
+        const bool equipped_before=!attachments_.empty()||held_.visual;
+        if(transition){
             const bool was_full_body=full_body_phase_;
             auto play=[&](const char* name){
                 const auto cycle=anim->ID_Cycle_Safe(name);
@@ -511,10 +551,17 @@ public:
             }
             previous_motion_=p.motion;previous_grounding_=grounding;
         }
+        const auto old_torso=torso_cycle_;
         update_torso(*anim,p.alive?observed.held:"-",p.motion);
         anim->UpdateTracks();
         if(auto* bones=Visual()->dcast_PKinematics()){
-            bones->CalculateBones_Invalidate();bones->CalculateBones();
+            cst_engine_opt::Measure measure(bone_perf_);
+            const bool equipped_after=p.alive&&(!observed.attachments.empty()||observed.held!="-");
+            if(cst_remote_perf::force_bones(transition,old_torso!=torso_cycle_,
+                equipped_before,equipped_after,p.alive)){
+                bones->CalculateBones_Invalidate();++bone_forced_;
+            }else ++bone_native_;
+            bones->CalculateBones();
         }
         // Render, attachments and native body queries all use this exact
         // transform; do not smooth the collision shape independently.
@@ -538,9 +585,13 @@ public:
             if(spatial_registered_)SpatialBase::spatial_move();
             publish_recognition();
         }
+        report_pose_perf(pose_started);
         return true;
     }
     void net_Destroy() override {
+        appearance_cache_.clear();
+        pose_perf_={};bone_perf_={};next_perf_log_={};
+        appearance_hits_=attachment_layout_changes_=bone_forced_=bone_native_=0;
         remove_recognition();
         clear_torch();clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();motion_filter_.clear();
         interaction_fresh_.clear();peer_name_.clear();peer_faction_.clear();

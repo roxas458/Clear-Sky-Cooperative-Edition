@@ -392,6 +392,18 @@ if "--generated" in sys.argv:
     assert apply_pose.index("previous_motion_=p.motion;previous_grounding_=grounding;\n        }") < apply_pose.index("update_torso(") < apply_pose.index("anim->UpdateTracks()")
     assert 'actor_bone(*skeleton,one_hand?"weapon_bone2":"weapon_bone1")' in remote_visual
     assert "cst_equipment::held_transform(held_.transform,hand,guide,XFORM(),held_.offset)" in remote_visual
+    assert "appearance_cache_.read(p.appearance,cst_equipment::parse_presentation,reused)" in apply_pose
+    assert "if(!cached)return false;" in apply_pose
+    assert "cst_remote_perf::same_keys(desired,attachments_)" in remote_visual
+    assert "std::set<std::string> wanted(desired.begin(),desired.end())" not in remote_visual
+    assert apply_pose.index("anim->UpdateTracks()") < apply_pose.index("cst_remote_perf::force_bones(") < apply_pose.index("bones->CalculateBones();")
+    assert "report_pose_perf(pose_started);" in apply_pose
+    assert "[CST perf remote]" in remote_visual
+    assert "appearance_cache_.clear();" in remote_visual.split("void net_Destroy()",1)[1]
+    for folder in ("src","upstream/src/xrGame"):
+        assert (root / folder / "cst_remote_frame_budget.hpp").read_bytes() == (root / "ci/cst_remote_frame_budget.hpp").read_bytes()
+    assert "add_test(NAME remote_frame_budget " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "ci-runtime/ENGINE_PERFORMANCE_0782.md").is_file()
     assert "def->bone_or_part!=part" in remote_visual and "cycle!=torso_cycle_" in remote_visual
     assert "[CST remote torch]" in remote_visual
     assert "clear_torch();remove_recognition();" in remote_visual

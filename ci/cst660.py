@@ -4179,3 +4179,12 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_save_reload_guard_test tests/save_reload_guard_test.cpp)\nadd_test(NAME save_reload_guard COMMAND cst_save_reload_guard_test)\n")
 copyfile("ci/CRASH_SAVE_RELOAD_0781.md","ci-runtime/CRASH_SAVE_RELOAD_0781.md")
 print("CST 0.78.1 Crash & Save Reload Fix source milestone applied")
+
+# 0.78.2 Engine Performance Optimization — source milestone only.
+for folder in (Path("src"),root):
+    copyfile("ci/cst_remote_frame_budget.hpp",folder/"cst_remote_frame_budget.hpp")
+copyfile("ci/remote_frame_budget_test.cpp","tests/remote_frame_budget_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_remote_frame_budget_test tests/remote_frame_budget_test.cpp)\nadd_test(NAME remote_frame_budget COMMAND cst_remote_frame_budget_test)\n")
+copyfile("ci/ENGINE_PERFORMANCE_0782.md","ci-runtime/ENGINE_PERFORMANCE_0782.md")
+print("CST 0.78.2 Engine Performance Optimization source milestone applied")
