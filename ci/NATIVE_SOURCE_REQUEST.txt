@@ -1,3 +1,5 @@
 0.79.6: materialize and publish the audited 0.79.5 source snapshot; no binary build.
 Legacy base: f7e53f690f4fa085dd1e113a08d8abecb8d53ce2
 OpenXRay: e973013044fd9afcfa4eb214a811988d14b71a0d
+
+Retry 2: fetch full CST commit history for merge-base ancestry validation. Previous run 48127352650 passed all 77 overlays, static/generated preflight, beta audit and source manifest, then failed at publication due to shallow checkout. Retain all checks and publish only to cst/native-source.

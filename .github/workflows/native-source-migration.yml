@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # required for the pinned legacy ancestry check
       - name: Extract CST project
         shell: pwsh
         run: |
