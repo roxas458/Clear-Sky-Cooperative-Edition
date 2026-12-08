@@ -4199,3 +4199,12 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_network_interpolation_test tests/network_interpolation_test.cpp)\nadd_test(NAME network_interpolation COMMAND cst_network_interpolation_test)\n")
 copyfile("ci/NETWORK_INTERPOLATION_0783.md","ci-runtime/NETWORK_INTERPOLATION_0783.md")
 print("CST 0.78.3 Network Interpolation source milestone applied")
+
+# 0.78.4 Player Animation Synchronization — source milestone only.
+for folder in (Path("src"),root):
+    copyfile("ci/cst_player_animation.hpp",folder/"cst_player_animation.hpp")
+copyfile("ci/player_animation_test.cpp","tests/player_animation_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_player_animation_test tests/player_animation_test.cpp)\nadd_test(NAME player_animation COMMAND cst_player_animation_test)\n")
+copyfile("ci/PLAYER_ANIMATION_0784.md","ci-runtime/PLAYER_ANIMATION_0784.md")
+print("CST 0.78.4 Player Animation Synchronization source milestone applied")

@@ -407,6 +407,9 @@ if "--generated" in sys.argv:
     assert 't.playhead+1.25*dt' in player_buffer
     assert 'std::clamp(now-t.delay,q.front().time,q.back().time)' in player_buffer
     assert "add_test(NAME network_interpolation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert "add_test(NAME player_animation " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    assert (root / "src/cst_player_animation.hpp").read_bytes() == (root / "upstream/src/xrGame/cst_player_animation.hpp").read_bytes()
+    assert (root / "ci-runtime/PLAYER_ANIMATION_0784.md").is_file()
     assert (root / "ci-runtime/NETWORK_INTERPOLATION_0783.md").is_file()
     assert "[CST perf remote]" in remote_visual
     assert "appearance_cache_.clear();" in remote_visual.split("void net_Destroy()",1)[1]

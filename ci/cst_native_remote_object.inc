@@ -10,6 +10,7 @@
 #include "cst_native_player_lifetime.hpp"
 #include "cst_engine_opt.hpp"
 #include "cst_remote_frame_budget.hpp"
+#include "cst_player_animation.hpp"
 // A remote participant must never be spawned as the single-player CActor.
 // This factory accepts a locally reserved engine ID, not a peer's native ID.
 // Resolve the attachment only from the receiving game's local LTX data.
@@ -102,8 +103,11 @@ class CstRemotePlayerObject final : public CGameObject {
     unsigned torso_slot_=0,torso_motion_=~0u;
     MotionID torso_cycle_;
     bool full_body_phase_=false;
-    unsigned previous_motion_=~0u;
-    cst_equipment::Grounding previous_grounding_=cst_equipment::Grounding::unknown;
+    cst_player_anim::Movement movement_;
+    cst_player_anim::Cycle previous_cycle_=cst_player_anim::Cycle::idle;
+    MotionID locomotion_cycle_;
+    bool pose_cycle_initialized_=false,cycle_started_=false;
+    unsigned fallback_reported_=0;
     Fbox fallback_box_{};
     CCF_Shape* body_query_=nullptr;
     unsigned body_stance_=~0u;
@@ -508,50 +512,64 @@ public:
            !motion_filter_.accept_buffered({p.x,p.y,p.z,p.yaw},pose_started))return false;
         auto* anim=Visual()->dcast_PKinematicsAnimated();
         if(!anim)return false;
-        // Jump/fall/landing phase changes may switch a cycle, but changes
-        // to the horizontal movement flag alone must not restart that phase.
-        const bool phase_locked=grounding==cst_equipment::Grounding::jump||
-            grounding==cst_equipment::Grounding::fall||grounding==cst_equipment::Grounding::air||
-            grounding==cst_equipment::Grounding::landing;
-        const bool transition=previous_grounding_!=grounding||
-            (!phase_locked&&previous_motion_!=p.motion)||previous_motion_==~0u;
+        // Use the same buffered transform that is rendered by the native object.
+        // Animation selection is visual only: it never changes the network pose.
+        using namespace cst_player_anim;
+        const double seconds=std::chrono::duration<double>(pose_started.time_since_epoch()).count();
+        if(!p.alive)movement_.clear();
+        const auto gait=p.alive?movement_.update(p.motion,p.x,p.z,seconds):Gait::idle;
+        const auto desired=select(gait,p.alive?static_cast<unsigned>(grounding):0u,p.alive?p.motion:0u);
+        const bool transition=!pose_cycle_initialized_||desired!=previous_cycle_;
         const bool equipped_before=!attachments_.empty()||held_.visual;
         if(transition){
             const bool was_full_body=full_body_phase_;
+            const auto preferred=candidates(desired);
+            const char* used=nullptr;
             auto play=[&](const char* name){
+                if(!name)return false;
                 const auto cycle=anim->ID_Cycle_Safe(name);
                 if(!cycle.valid())return false;
                 const auto* def=anim->LL_GetMotionDef(cycle);
                 if(!def)return false;
-                // LL_PlayCycle broadcasts BI_NONE to every part and returns nullptr.
                 const bool all=def->bone_or_part==u16(-1);
-                if(!anim->PlayCycle(cycle,previous_motion_!=~0u?TRUE:FALSE)&&!all)return false;
-                full_body_phase_=all;
+                if(!all&&def->bone_or_part>=MAX_PARTS)return false;
+                // Adjacent states can resolve to the same asset. Preserve its
+                // phase rather than blending it back to the first frame.
+                if(!cycle_started_||cycle!=locomotion_cycle_){
+                    if(!anim->PlayCycle(cycle,cycle_started_?TRUE:FALSE)&&!all)return false;
+                    locomotion_cycle_=cycle;cycle_started_=true;
+                }
+                full_body_phase_=all;used=name;
                 return true;
             };
-            const char* legs=p.motion==1?"norm_walk_fwd_0":
-                (p.motion==2||p.motion==3)?"norm_run_fwd_0":p.motion==4?"cr_idle_0":"norm_idle_0";
-            const char* phase=nullptr;
-            using G=cst_equipment::Grounding;
-            switch(grounding){
-                case G::jump:phase="norm_jump_begin";break;
-                case G::fall:case G::air:phase="norm_jump_idle";break;
-                case G::landing:phase="norm_jump_end";break;
-                case G::climb:phase=p.motion?"cl_run_fwd_0":"cl_idle_1";break;
-                default:break;
+            auto try_names=[&](const Names& names){
+                for(const auto* name:names)if(play(name))return true;
+                return false;
+            };
+            bool played=try_names(preferred);
+            const auto ground_cycle=select(gait,0,p.motion);
+            if(!played&&ground_cycle!=desired)played=try_names(candidates(ground_cycle));
+            if(!played&&desired!=Cycle::idle)played=try_names(candidates(Cycle::idle));
+            const unsigned bit=1u<<static_cast<unsigned>(desired);
+            if((!played||used!=preferred[0])&&!(fallback_reported_&bit)){
+                fallback_reported_|=bit;
+                Msg("[CST player animation] local=%u requested=%s selected=%s",
+                    unsigned(ID()),preferred[0],used?used:"unavailable");
             }
-            // NPC meshes may lack actor-specific cycles. Check locally and
-            // keep locomotion fallback rather than destroying the peer.
-            if(!(phase&&play(phase))&&!play(legs)&&!play("norm_idle_0"))return false;
-            if(!full_body_phase_&&(was_full_body||previous_motion_==~0u)){
+            // An unsupported cycle on an already visible model must not
+            // retire and recreate the remote object every frame.
+            if(!played&&!pose_cycle_initialized_)return false;
+            if(played&&!full_body_phase_&&(was_full_body||!pose_cycle_initialized_)){
                 const auto head=anim->ID_Cycle_Safe("head_idle_0");
                 const auto* def=head.valid()?anim->LL_GetMotionDef(head):nullptr;
                 if(def&&def->bone_or_part<MAX_PARTS)anim->PlayCycle(head,TRUE);
             }
-            previous_motion_=p.motion;previous_grounding_=grounding;
+            previous_cycle_=desired;pose_cycle_initialized_=true;
         }
+        const unsigned visual_motion=gait==Gait::crouch_idle||gait==Gait::crouch_walk?4u:
+            gait==Gait::sprint?3u:gait==Gait::run?2u:gait==Gait::walk?1u:0u;
         const auto old_torso=torso_cycle_;
-        update_torso(*anim,p.alive?observed.held:"-",p.motion);
+        update_torso(*anim,p.alive?observed.held:"-",visual_motion);
         anim->UpdateTracks();
         if(auto* bones=Visual()->dcast_PKinematics()){
             cst_engine_opt::Measure measure(bone_perf_);
@@ -589,6 +607,10 @@ public:
     }
     void net_Destroy() override {
         appearance_cache_.clear();
+        movement_.clear();pose_cycle_initialized_=false;cycle_started_=false;
+        locomotion_cycle_.invalidate();full_body_phase_=false;fallback_reported_=0;
+        previous_cycle_=cst_player_anim::Cycle::idle;
+        torso_motion_=~0u;torso_cycle_.invalidate();
         pose_perf_={};bone_perf_={};next_perf_log_={};
         appearance_hits_=attachment_layout_changes_=bone_forced_=bone_native_=0;
         remove_recognition();
