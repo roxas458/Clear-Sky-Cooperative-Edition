@@ -61,13 +61,21 @@ with tempfile.TemporaryDirectory() as td:
     save.unlink()
     rejects(lambda: create(root, root / "nested", "b" * 40))
     rejects(lambda: create(root, out, "not-a-commit"))
+    # A missing stabilization guide is a packaging failure, not a warning.
+    guide = root / "PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md"
+    content = guide.read_bytes()
+    guide.unlink()
+    rejects(lambda: inventory(root))
+    guide.write_bytes(content)
     path = create(root, out, "b" * 40)
     with zipfile.ZipFile(path) as z:
         manifest = json.loads(z.read(MANIFEST))
-        assert VERSION == "0.78.0" and manifest["version"] == VERSION
-        assert path.name == "CST-0.78.0-Windows-x64-EXPERIMENTAL.zip"
+        assert VERSION == "0.79.0" and manifest["version"] == VERSION
+        assert path.name == "CST-0.79.0-Windows-x64-EXPERIMENTAL.zip"
         assert "NPC_WORLD_STABILIZATION_0770.md" in manifest["files"]
         assert "STABILIZATION_RELEASE_0780.md" in manifest["files"]
+        for doc in ("CRASH_SAVE_RELOAD_0781.md", "ENGINE_PERFORMANCE_0782.md", "NETWORK_INTERPOLATION_0783.md", "PLAYER_ANIMATION_0784.md", "PLAYER_LIFECYCLE_0785.md", "NPC_MOVEMENT_0786.md", "NPC_ANIMATION_0787.md", "ALIFE_PERFORMANCE_0788.md", "MULTIPLAYER_STABILITY_0789.md", "PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md",):
+            assert doc in manifest["files"]
         assert manifest["channel"] == "experimental"
         assert not manifest["gameplay_validated"]
         assert manifest["source_commit"] == "b" * 40

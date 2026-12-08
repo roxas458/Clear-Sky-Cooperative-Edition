@@ -4320,3 +4320,30 @@ with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(cst_multiplayer_stability_test tests/multiplayer_stability_test.cpp)\nadd_test(NAME multiplayer_stability COMMAND cst_multiplayer_stability_test)\n")
 copyfile("ci/MULTIPLAYER_STABILITY_0789.md","ci-runtime/MULTIPLAYER_STABILITY_0789.md")
 print("CST 0.78.9 Multiplayer Stability Review source milestone applied")
+
+# 0.79.0 Performance & Gameplay Stabilization — experimental release candidate.
+# All earlier 0.78.x source milestones remain in the existing overlay chain.
+edit("src/cst_server_browser.hpp",'version="0.78.0"','version="0.79.0"')
+edit("src/cst_coop_menu.cpp","0.78.0","0.79.0",2)
+edit(hook,'row("CLEAR SKY TOGETHER 0.78.0",','row("CLEAR SKY TOGETHER 0.79.0",')
+edit(hook,"[CST 0.78.0] frame hook active:","[CST 0.79.0] frame hook active:")
+for path in ("CMakeLists.txt","src/server.cpp","src/cst_launcher.cpp","src/cst_gui.cpp",*[
+    f"tests/{n}_test.py" for n in ("session","living_wire","inventory","interactions","story","zone_wire",
+        "checkpoint","pose_state","presence_wire","party_wire","alife_scale_wire","native_stash_wire",
+        "campaign_sync_wire","dynamic_world_wire","persistent_world_wire","netopt_wire")
+]):
+    edit(path,"0.78.0","0.79.0")
+old=Path("ci-runtime/CST_0.78.0_README.txt")
+new=old.with_name("CST_0.79.0_README.txt")
+text=old.read_text(encoding="utf-8")
+if "0.78.0 - Stabilization Release" not in text:raise RuntimeError("Missing previous release README title")
+new.write_text(text.replace("0.78.0 - Stabilization Release","0.79.0 - Performance & Gameplay Stabilization",1)+
+    "\n0.79.0 EXPERIMENTAL: accumulated 0.78.1–0.78.9 source improvements. See PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md for the two-client validation plan. No gameplay or FPS certification. Use matching builds and backup saves.\n",encoding="utf-8")
+old.unlink()
+p=Path("ci-runtime/CST_README.txt")
+s=p.read_text(encoding="utf-8")
+if "0.78.0" not in s:raise RuntimeError("Missing current README version")
+p.write_text(s.replace("0.78.0","0.79.0",1)+
+    "\n0.79.0: исправления загрузки сохранений, интерполяции и анимаций игроков, жизненного цикла, движения и анимаций NPC, оптимизация переписи A-Life и длительных сессий. Экспериментальная версия, игровая проверка обязательна. См. PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md.\n",encoding="utf-8")
+copyfile("ci/PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md","ci-runtime/PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md")
+print("CST 0.79.0 Performance & Gameplay Stabilization source candidate applied")

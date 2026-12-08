@@ -47,12 +47,12 @@ expected_rest_adapter = expected_rest_source("cst_stalker_rest_animation.inc", 6
 expected_rest_header = expected_rest_source("cst_npc_rest_animation.hpp", 3)
 if "--generated" in sys.argv:
     for name, marker in {
-        "CMakeLists.txt": "VERSION 0.78.0",
-        "src/server.cpp": "Clear Sky Together 0.78.0",
-        "src/cst_gui.cpp": "0.78.0",
-        "src/cst_launcher.cpp": "0.78.0",
-        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.78.0] frame hook active:",
-        "ci-runtime/CST_0.78.0_README.txt": "0.78.0",
+        "CMakeLists.txt": "VERSION 0.79.0",
+        "src/server.cpp": "Clear Sky Together 0.79.0",
+        "src/cst_gui.cpp": "0.79.0",
+        "src/cst_launcher.cpp": "0.79.0",
+        "upstream/src/xrGame/cst_engine_hook.hpp": "[CST 0.79.0] frame hook active:",
+        "ci-runtime/CST_0.79.0_README.txt": "0.79.0",
     }.items():
         assert marker in (root / name).read_text(encoding="utf-8"), f"Wrong version: {name}"
     server = (root / "src/server.cpp").read_text(encoding="utf-8")
@@ -161,7 +161,7 @@ if "--generated" in sys.argv:
     assert "beta_join_ok(ip)" in (root / "src/cst_coop_menu.cpp").read_text(encoding="utf-8"), "Missing beta join preflight"
     assert "socket_lease" not in server, "Redundant worker lease"
     assert "ERR campaign_host_reserved" in (root / "src/cst_campaign_catalog.hpp").read_text(encoding="utf-8"), "Missing named host slot reservation"
-    assert 'version="0.78.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
+    assert 'version="0.79.0"' in (root / "src/cst_server_browser.hpp").read_text(encoding="utf-8")
     menu = (root / "upstream/src/xrGame/ui/UIMMShniaga.cpp").read_text(encoding="utf-8")
     assert "if(btn<0||btn>=BtnCount())return;" in menu, "Unchecked menu index"
     assert "if(!m_selected||m_selected_btn<0||m_selected_btn>=BtnCount())return;" in menu, "Unchecked menu selection"
@@ -431,6 +431,9 @@ if "--generated" in sys.argv:
     assert (root / "src/cst_player_lifecycle.hpp").read_bytes() == (root / "tests/cst_player_lifecycle.hpp").read_bytes()
     assert "add_test(NAME multiplayer_stability " in (root / "CMakeLists.txt").read_text(encoding="utf-8")
     assert (root / "ci-runtime/MULTIPLAYER_STABILITY_0789.md").is_file()
+    assert (root / "ci-runtime/PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md").is_file()
+    assert not (root / "ci-runtime/CST_0.78.0_README.txt").exists()
+    assert '0.79.0' in (root / "ci-runtime/CST_README.txt").read_text(encoding="utf-8")
     assert "life_history.clear();" in player_buffer
     assert (root / "ci-runtime/PLAYER_LIFECYCLE_0785.md").is_file()
     assert (root / "src/cst_player_animation.hpp").read_bytes() == (root / "upstream/src/xrGame/cst_player_animation.hpp").read_bytes()
