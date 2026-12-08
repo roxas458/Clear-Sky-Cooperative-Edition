@@ -1,11 +1,11 @@
-# Clear Sky Together
+# S.T.A.L.K.E.R.: Clear Sky — Cooperative Edition
 
-Experimental cooperative modification for S.T.A.L.K.E.R.: Clear Sky, based on OpenXRay.
+**Clear Sky: Cooperative Edition (CSCE)** is an independent experimental cooperative modification for S.T.A.L.K.E.R.: Clear Sky, based on OpenXRay. It is not an official edition of the game.
 
-**Development milestone: 0.79.6 — Repository & Native Source Restructure**  
+**Development milestone: 0.79.7 — Project Rebranding**  
 **Runtime distribution: 0.79.0 (Build 103 last playable baseline).**
 
-Native C++ source snapshot imported; Windows and gameplay validation pending.
+Native C++ source snapshot imported and public branding updated; Windows and gameplay validation pending. The planned 0.80.0 distribution name is `CSCE-0.80.0-Windows-x64.zip`. Current version numbers and experimental status are unchanged. Legacy internal CST binary, configuration and save identifiers remain for compatibility.
 
 ## Source layout
 
@@ -28,7 +28,7 @@ Unmodified OpenXRay and its dependencies are fetched from the pinned commit `e97
 
 ## Build and verification
 
-The native C++ source tree is now the primary development tree on `main`. The original `cst/0.16.4-lan` branch remains available for rollback. The imported source snapshot and previous generator are preserved in Git history. Use the **CST native source Windows build** workflow on `main` for validation and builds. It retains the existing Windows CTest, wire integration and packaging pipeline. Local instructions and migration details: [docs/MIGRATION.md](docs/MIGRATION.md).
+The native C++ source tree is now the primary development tree on `main`. The original `cst/0.16.4-lan` branch remains available for rollback. The imported source snapshot and previous generator are preserved in Git history. Use the **CSCE native source Windows build** workflow on `main` for validation and builds. It retains the existing Windows CTest, wire integration and packaging pipeline. Local instructions and migration details: [docs/MIGRATION.md](docs/MIGRATION.md).
 
 ## Repository maintenance
 

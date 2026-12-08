@@ -5,7 +5,7 @@ Do not start a separate local game in each profile.
 No automated build without an explicit request; use manual CI only when approved.
 Historical sections below are not current installation instructions.
 
-Clear Sky Together 0.79.0 - Performance & Gameplay Stabilization
+Clear Sky: Cooperative Edition (CSCE) 0.79.0 - Performance & Gameplay Stabilization
 
 Install bin and CST_LAUNCHER.exe into the existing OpenXRay Clear Sky game.
 Keep original archives, gamedata, fsgame.ltx and cst_profiles. No root CMD

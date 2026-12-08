@@ -5,7 +5,7 @@ Do not start a separate local game in each profile.
 No automated build without an explicit request; use manual CI only when approved.
 Historical sections below are not current installation instructions.
 
-Clear Sky Together 0.79.0 — экспериментальная сборка для Чистого Неба 1.5.10.
+Clear Sky: Cooperative Edition (CSCE) 0.79.0 — экспериментальная сборка для Чистого Неба 1.5.10.
 
 Сделайте резервную копию игры и сохранений. Распакуйте сборку в тестовую
 копию игры с ресурсами OpenXRay для Clear Sky. Откройте CST_LAUNCHER.exe,

@@ -1,4 +1,4 @@
-name: CST native source Windows build
+name: CSCE native source Windows build
 on:
   push:
     branches:
@@ -227,19 +227,19 @@ jobs:
         run: |
           python ci/release_package.py out release $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python ci/verify_beta_zip.py release/CST-0.79.0-Windows-x64-EXPERIMENTAL.zip
+          python ci/verify_beta_zip.py release/CSCE-0.79.0-Windows-x64.zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.source_only }}
         with:
-          name: CST-0.79.0-Windows-x64-EXPERIMENTAL
+          name: CSCE-0.79.0-Windows-x64
           path: release/
           if-no-files-found: error
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: CST-0.79.0-build-diagnostics
+          name: CSCE-0.79.0-build-diagnostics
           path: |
             source-diagnostics/
             engine-build.binlog

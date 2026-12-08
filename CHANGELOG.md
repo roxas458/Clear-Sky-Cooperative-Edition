@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.79.7 — Project Rebranding
+- Public project identity: Clear Sky: Cooperative Edition (CSCE).
+- Updated launcher, setup window and server display names, documentation and ZIP naming.
+- Retain the current 0.79.0 runtime version until a new candidate is validated; planned 0.80.0 archive: `CSCE-0.80.0-Windows-x64.zip`.
+- Keep existing protocol, executable names, profile and save paths. Historical references retain their original wording.
+- Repository slug rename and Windows/gameplay validation remain pending.
+
 ## 0.79.6 — Repository & Native Source Restructure
 - Prepare a separate native-source development branch.
 - Materialize the audited 0.79.5 sources and complete modified engine files.

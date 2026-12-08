@@ -165,7 +165,7 @@ LRESULT CALLBACK wndproc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         case WM_CREATE:
             window=h;font=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,
                 CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
-            control(L"STATIC",L"CLEAR SKY TOGETHER BETA  /  0.79.0",0,20,16,500,28);
+            control(L"STATIC",L"CLEAR SKY: COOPERATIVE EDITION  /  0.79.0",0,20,16,500,28);
             control(L"STATIC",L"\u0420\u0435\u0436\u0438\u043c",0,20,60,130,25);
             mode=control(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,155,55,390,180,MODE);
             for(auto s:{L"\u0421\u043e\u0437\u0434\u0430\u0442\u044c \u043a\u0430\u043c\u043f\u0430\u043d\u0438\u044e",L"\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043a\u0430\u043c\u043f\u0430\u043d\u0438\u044e",L"\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c\u0441\u044f \u043f\u043e IP",L"\u041e\u0434\u0438\u043d\u043e\u0447\u043d\u0430\u044f \u0438\u0433\u0440\u0430"})
@@ -260,7 +260,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int show){
     WNDCLASSW c{};c.lpfnWndProc=wndproc;c.hInstance=inst;c.lpszClassName=L"CSTCooperativeMenu038";
     c.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));c.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_BTNFACE+1);
     if(!RegisterClassW(&c)){close(parent);close(mutex);return 1;}
-    HWND h=CreateWindowW(c.lpszClassName,L"Clear Sky Together \u2014 \u041a\u043e\u043e\u043f\u0435\u0440\u0430\u0442\u0438\u0432",WS_OVERLAPPED|WS_CAPTION|
+    HWND h=CreateWindowW(c.lpszClassName,L"Clear Sky: Cooperative Edition \u2014 \u041a\u043e\u043e\u043f\u0435\u0440\u0430\u0442\u0438\u0432",WS_OVERLAPPED|WS_CAPTION|
         WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,590,680,nullptr,nullptr,inst,nullptr);
     if(!h){close(parent);close(mutex);return 1;}
     ShowWindow(h,show);UpdateWindow(h);

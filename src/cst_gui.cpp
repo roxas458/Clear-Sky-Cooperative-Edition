@@ -169,7 +169,7 @@ LRESULT CALLBACK wndproc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     switch(msg){
     case WM_CREATE:
         window=h;font=CreateFontW(-17,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
-        control(L"STATIC",L"CLEAR SKY TOGETHER  /  0.79.0",0,22,8,520,30);
+        control(L"STATIC",L"CLEAR SKY: COOPERATIVE EDITION  /  0.79.0",0,22,8,520,30);
         control(L"STATIC",L"Режим игры",0,22,47,112,25);
         mode=control(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL,145,42,384,210,MODE);
         for(auto s:{L"Создать игру",L"Подключиться к серверу",L"Два игрока на одном компьютере",L"Одиночная игра",L"Только сервер",L"Создать LAN-тест (отдельный профиль)",L"Подключиться к LAN-тесту (отдельный профиль)"})SendMessageW(mode,CB_ADDSTRING,0,(LPARAM)s);
@@ -223,7 +223,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,LPWSTR,int show){
     if(!mutex||GetLastError()==ERROR_ALREADY_EXISTS){if(mutex)CloseHandle(mutex);MessageBoxW(nullptr,L"Лаунчер уже открыт.",L"CST",MB_OK);return 1;}
     WNDCLASSW c{};c.lpfnWndProc=wndproc;c.hInstance=inst;c.lpszClassName=L"CSTLauncher0160";c.hCursor=LoadCursorW(nullptr,IDC_ARROW);c.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);
     if(!RegisterClassW(&c)){CloseHandle(mutex);return 1;}
-    HWND h=CreateWindowW(c.lpszClassName,L"Clear Sky Together",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,570,722,nullptr,nullptr,inst,nullptr);
+    HWND h=CreateWindowW(c.lpszClassName,L"Clear Sky: Cooperative Edition",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,570,722,nullptr,nullptr,inst,nullptr);
     if(!h){CloseHandle(mutex);return 1;}ShowWindow(h,show);UpdateWindow(h);
     MSG msg{};while(GetMessageW(&msg,nullptr,0,0)>0){if(!IsDialogMessageW(h,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}}
     CloseHandle(mutex);return (int)msg.wParam;

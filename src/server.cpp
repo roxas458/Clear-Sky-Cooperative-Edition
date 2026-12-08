@@ -1118,7 +1118,7 @@ int main(int argc,char** argv) {
 #endif
         auto addr=endpoint(ip,port);
         if(bind(listener.fd,reinterpret_cast<sockaddr*>(&addr),sizeof(addr))!=0 || listen(listener.fd,static_cast<int>(cst_admin::socket_limit))!=0) throw std::runtime_error("bind/listen");
-        std::cout<<"Clear Sky Together 0.79.0 | "<<ip<<":"<<port<<" | host policy: "<<(designated_host.empty()?"migration":designated_host)<<std::endl;
+        std::cout<<"Clear Sky: Cooperative Edition 0.79.0 | "<<ip<<":"<<port<<" | host policy: "<<(designated_host.empty()?"migration":designated_host)<<std::endl;
         if(world.campaign.enabled())std::cout<<"Named campaign: "<<campaign_id
             <<" | slots="<<campaign_slots<<" | authority=host_relay"<<std::endl;
         else if(world.disk.enabled)std::cout<<"Persistent session: cst_persistent/host_"<<designated_host

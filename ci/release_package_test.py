@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory() as td:
     with zipfile.ZipFile(path) as z:
         manifest = json.loads(z.read(MANIFEST))
         assert VERSION == "0.79.0" and manifest["version"] == VERSION
-        assert path.name == "CST-0.79.0-Windows-x64-EXPERIMENTAL.zip"
+        assert path.name == "CSCE-0.79.0-Windows-x64.zip"
         assert "NPC_WORLD_STABILIZATION_0770.md" in manifest["files"]
         assert "STABILIZATION_RELEASE_0780.md" in manifest["files"]
         for doc in ("CRASH_SAVE_RELOAD_0781.md", "ENGINE_PERFORMANCE_0782.md", "NETWORK_INTERPOLATION_0783.md", "PLAYER_ANIMATION_0784.md", "PLAYER_LIFECYCLE_0785.md", "NPC_MOVEMENT_0786.md", "NPC_ANIMATION_0787.md", "ALIFE_PERFORMANCE_0788.md", "MULTIPLAYER_STABILITY_0789.md", "PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md",):

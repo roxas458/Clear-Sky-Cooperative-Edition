@@ -20,7 +20,7 @@ REQUIRED = (
 MANIFEST = "CST_MANIFEST.json"
 PRIVATE_DIRS = {"cst_profiles", "cst_persistent", "cst_campaigns", "cst_world_probes", "cst_access.local", "appdata", "_appdata_", "savedgames", "logs", "screenshots"}
 PRIVATE_SUFFIXES = {".sav", ".save", ".cst", ".log", ".dmp", ".tmp", ".pdb"}
-NAME = f"CST-{VERSION}-Windows-x64-EXPERIMENTAL.zip"
+NAME = f"CSCE-{VERSION}-Windows-x64.zip"
 
 
 def sha256(path):

@@ -19,7 +19,7 @@ exe=Path(sys.argv[1]).resolve()
 proc=subprocess.Popen([str(exe)])
 try:
     for _ in range(100):
-        window=u.FindWindowW("CSTLauncher0160","Clear Sky Together")
+        window=u.FindWindowW("CSTLauncher0160","Clear Sky: Cooperative Edition")
         if window and u.GetDlgItem(window,100):break
         time.sleep(.05)
     else: raise AssertionError("Launcher window did not open")
