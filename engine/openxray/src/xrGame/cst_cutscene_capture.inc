@@ -1,0 +1,88 @@
+// Included from level_script.cpp. Observe only absolute script cameras.
+// The original camera manager remains responsible for playback and callbacks.
+#include "cst_cutscene.hpp"
+namespace {
+struct CstCameraCapture {
+    cst_cutscene::Sample sample;
+    const void* actor=nullptr;
+    const void* effector=nullptr;
+    int id=0;
+    bool seen=false;
+    cst_cutscene::Clock::time_point added{};
+} cst_camera;
+}
+void cst_camera_reset(){
+    cst_camera.sample.active=false;cst_camera.sample.key=0;cst_camera.sample.pose={};
+    cst_camera.actor=nullptr;cst_camera.effector=nullptr;cst_camera.seen=false;
+}
+void cst_camera_started(const char* name,int id,const void* effector){
+    if(!ClearSkyMode||!g_pGameLevel||!Actor())return;
+    const auto key=cst_cutscene::camera_key(name,id);
+    if(!key)return;
+    ++cst_camera.sample.serial;
+    cst_camera.sample.key=key;cst_camera.sample.active=true;
+    cst_camera.actor=Actor();cst_camera.effector=effector;cst_camera.id=id;
+    cst_camera.seen=false;cst_camera.added=cst_cutscene::Clock::now();
+}
+cst_cutscene::Sample cst_camera_sample(){
+    if(!cst_camera.sample.active)return cst_camera.sample;
+    if(!g_pGameLevel||!Actor()||cst_camera.actor!=Actor()){
+        cst_camera_reset();return cst_camera.sample;
+    }
+    const auto* current=Actor()->Cameras().GetCamEffector((ECamEffectorType)cst_camera.id);
+    cst_camera.sample.pose={};
+    if(current==cst_camera.effector){
+        cst_camera.seen=true;
+        const auto& camera=Actor()->Cameras();
+        const auto p=camera.Position(),d=camera.Direction(),n=camera.Up();
+        cst_cutscene::Pose pose;
+        pose.map=Level().name().c_str();
+        pose.v={p.x,p.y,p.z,d.x,d.y,d.z,n.x,n.y,n.z,camera.Fov()};
+        if(pose.valid())cst_camera.sample.pose=std::move(pose);
+    }
+    else if(cst_camera.seen||cst_cutscene::Clock::now()-cst_camera.added>std::chrono::milliseconds(500))
+        cst_camera_reset();
+    return cst_camera.sample;
+}
+
+
+// Optional guest-side visual preview, main game thread only. No script
+// callback, actor movement, input lock, or lifetime-owned camera effector.
+namespace {
+bool cst_follow_enabled=false;
+cst_cutscene::View cst_follow_view;
+cst_cutscene::Clock::time_point cst_follow_received{};
+const CActor* cst_follow_actor=nullptr;
+}
+void cst_camera_follow_reset(){
+    cst_follow_enabled=false;cst_follow_view={};cst_follow_actor=nullptr;
+    cst_follow_received={};
+}
+void cst_camera_follow_update(bool guest,const cst_cutscene::View& view){
+    cst_follow_view={};cst_follow_actor=nullptr;
+    if(!cst_follow_enabled||!guest||!g_pGameLevel||!Actor())return;
+    if(!view.scene.pose.valid())return;
+    cst_follow_view=view;cst_follow_actor=Actor();
+    cst_follow_received=cst_cutscene::Clock::now();
+}
+void cst_camera_follow_command(const char* args){
+    const std::string command=args?args:"";
+    if(command=="off"){
+        cst_camera_follow_reset();Msg("[CST camera] Preview off");
+    }else if(command=="on"&&ClearSkyMode&&g_pGameLevel&&Actor()){
+        cst_follow_enabled=true;
+        Msg("[CST camera] Guest preview enabled for this session; use cst_camera_follow off to stop.");
+    }else Msg("[CST camera] cst_camera_follow on | off (guest camera preview, no story replay)");
+}
+void cst_camera_follow_apply(SCamEffectorInfo& info,const CActorCameraManager* manager,bool local_absolute){
+    if(!cst_follow_enabled||!g_pGameLevel||!Actor()||cst_follow_actor!=Actor()||
+       manager!=&Actor()->Cameras()||Device.Paused()||info.dont_apply)return;
+    const auto age=cst_cutscene::Clock::now()-cst_follow_received;
+    if(!cst_cutscene::may_follow(true,true,local_absolute,cst_follow_view,Level().name().c_str(),age))return;
+    const auto& v=cst_follow_view.scene.pose.v;
+    info.p.set(v[0],v[1],v[2]);info.d.set(v[3],v[4],v[5]);info.n.set(v[6],v[7],v[8]);
+    info.d.normalize();info.n.normalize();
+    info.r.crossproduct(info.n,info.d);info.r.normalize();
+    info.n.crossproduct(info.d,info.r);
+    info.fFov=v[9];
+}

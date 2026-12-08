@@ -1,0 +1,16 @@
+# Local game/server data and credentials — never commit these
+cst_access.local
+cst_profiles/
+cst_persistent/
+cst_campaigns/
+cst_world_probes/
+
+# Disposable generated/build checkouts (direct source is tracked)
+/upstream/
+/extracted/
+/build/
+/out/
+/release/
+/source-diagnostics/
+**/__pycache__/
+*.pyc

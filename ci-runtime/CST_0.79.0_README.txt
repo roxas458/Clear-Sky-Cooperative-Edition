@@ -1,0 +1,893 @@
+NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
+Start bin/xrEngine.exe -> Cooperative / Кооператив. The public CST_LAUNCHER.exe is retired.
+Keep bin/cst_launcher.exe and bin/cst_coop_menu.exe: they are internal services.
+Do not start a separate local game in each profile.
+No automated build without an explicit request; use manual CI only when approved.
+Historical sections below are not current installation instructions.
+
+Clear Sky: Cooperative Edition (CSCE) 0.79.0 - Performance & Gameplay Stabilization
+
+Install bin and CST_LAUNCHER.exe into the existing OpenXRay Clear Sky game.
+Keep original archives, gamedata, fsgame.ltx and cst_profiles. No root CMD
+launchers are shipped in 0.14.0. Previously installed CMD files are obsolete;
+you may keep or manually remove only the old CST_*.cmd files.
+Run CST_LAUNCHER.exe. Local two-player test is selected by default.
+PLAY launches a loopback server and two isolated clients. Load the same map.
+Host / Join / Server only accept IPv4 and Latin player names; host and guest
+use the original game profile, local test uses separate existing profiles.
+No public server exposure: the experimental network has no authentication.
+If Windows reports error 740, check the game executable compatibility settings;
+use authorized administrator launch only if needed. No automatic elevation.
+Close both games before stopping the owned server. Closing the GUI does not
+terminate the games or server; close the separate server console when done.
+
+Optional local settings: model preview, clock/weather, NPC preview, inventory
+lab, interaction telemetry, paused door pose. NPC and inventory labs are off
+by default. Inventory remains a virtual test ledger. cst_inventory help/list.
+cst_interactions prints host door, anomaly and container states on the same
+map. Up to 64 objects within 90m of host; snapshots expire after 4 seconds.
+Door pose option is OFF by default: only unambiguous matching paused animated
+doors with matching duration can receive a new animation phase. No script
+callbacks, unlocking, physics authority, zone damage, contents or quest logic
+is replicated. Compare both clients before enabling on backed-up local saves.
+No native item transfers or full shared AI yet. Manual Windows GUI and
+in-game tests remain necessary after CI passes.
+
+Story Together: read-only native quest journal (main/side tasks, root and
+objective states, active main task and active objective). 24 tasks / 128 total
+objective states per player, active main task first, incomplete scans flagged.
+Server records last 12 host journal changes; in-memory only. All clients
+report independently, and matching active main task, objectives and map is
+required for the readiness marker. Unknown states are never treated as matched.
+Any changed journal, connection, level or stale member clears readiness.
+Open console and use cst_story list, cst_story ready, cst_story unready.
+State codes: 0 failed, 1 active, 2 complete, x unknown. Readiness is advisory,
+not a gate on native level transitions. No quest callbacks, info-portions,
+rewards, NPC dialog or task completion are applied to native saves. No shared
+save files or unified A-Life yet. This feature is automatically enabled for
+networked game clients; no new launcher checkbox or CMD file.
+
+
+Native NPC position sync is an experimental isolated LOCAL test option (off
+by default). On guest it reconciles actual already spawned CCustomMonster
+objects, including supported stalkers/mutants, toward host positions. It
+requires unique matching section/name or story ID, group, model and level
+on both clients. Both must be alive. Same-ID-only, ambiguous or missing
+objects are never moved. Each fresh revision can apply at most a 0.8m
+correction, only for initial divergence 0.45-6m and vertical difference
+at most 0.6m. The engine's nav restrictions and physics/controller checks
+must pass; script-controlled or animation-controlled NPCs are skipped.
+No corrections near the local player. Render-only NPC previews are disabled
+while this option is enabled. HUD native corrected/matched counts and
+[CST native NPC] log lines report actual correction attempts.
+
+This is NOT unified AI, shared combat, health/death application or offline
+A-Life. Native guest AI continues independently. No spawning, deletion,
+forced quest changes or save transfer. Back up both saves before enabling.
+Use the same save/level in both clients to maximize matching. Test a normal
+NPC and compare positions with option off/on. Turn it off if movement
+jitters, NPCs become stuck, or the game crashes. Build and automated
+policy tests do not prove engine behavior in a running game.
+
+
+New isolated local test options, OFF by default:
+- Host idle authority: for uniquely matched, ordinary, alive, stationary
+  NPCs with no script/animation/dialog control, temporarily bypass the main
+  guest AI decision branch. Derived monster controls and local movement
+  still run. Leases expire in 1.25 game-device seconds without refresh.
+- NPC health sync: real positive health for matched ordinary living NPCs.
+  No resurrection or damage attribution; local condition simulation remains.
+- Mutant life-state sync: matching non-story dead host mutants can trigger
+  the native guest death event once. No forced death of stalkers or story
+  NPCs. Existing script and death callbacks may still run.
+- Host NPC conversation reservation: refuse new offers of talk involving
+  an NPC marked busy by host. Existing dialogs and trade transactions are
+  not copied or forcibly closed.
+The new options imply native NPC mode. For ordinary play leave them off
+until tested. Native matching never uses runtime IDs across saves.
+cst_alife prints host team/squad/group membership and last 24 observed
+lifecycle/group/interaction changes. Online/not observed are snapshot
+observations, not proof of spawning/deletion: the snapshot is capped.
+No creation/removal of arbitrary native NPCs, offline simulation or
+shared combat yet. Same-save, same-map local test only; back up profiles.
+
+
+Cross-level A-Life registry: all registered monsters/stalkers and native
+online/offline squads counted by level/team; up to 128 detail records and
+128 aggregate rows per snapshot, truncation flagged. Native group membership,
+smart-terrain assignment, graph positions, online/offline and alive state
+are collected on the actual ALife update thread. Only validated value data
+crosses the thread boundary. The host owns the network census; snapshots
+expire after 5 seconds and on host change or level unload.
+Use cst_zone list / squads / sites / entities / help. The sites list is
+observed assignments from the bounded sample, not authoritative ownership.
+Census is automatic for multiplayer. Offline A-Life graph movement is a
+separate experimental checkbox, off by default, local tests only.
+It attempts adjacent graph-vertex correction for uniquely matched, existing,
+alive standalone non-story offline mutants with no squad, smart terrain or
+children. Both graphs must have identical GUID and vertex count; destination
+must appear in two fresh host snapshots, both endpoints outside both players'
+loaded maps. Up to four corrections per scheduler sample, through the native
+teleport_object API. No arbitrary coordinate, spawning or deletion. Other
+native AI and faction war scripts remain independent; real shared control
+points, faction simulation, cross-map players and complete spawning are not
+implemented. Back up profiles before enabling and keep 0.15.5 as rollback.
+
+0.16.1 resets the local A-Life census before a same-level quick load and
+sends the server an unload before advertising the new player position.
+Offline corrections require adjacent host revisions from the same map.
+
+In Local two-player test, start with offline graph movement disabled.
+Load both profiles on the same map and run cst_zone list. Quick-load a
+save on that map as Host. Check the Host log for "cleared co-op state
+before quick load", the server log for the renewed [MAP] entry, and the
+Guest HUD / cst_zone list for a fresh census. Then repeat after a map
+transition and after returning to the main menu. Test offline movement
+separately using backed-up profiles. For rollback, close the game and
+restore the 0.16.0 archive and backed-up profiles.
+
+Travel together at level exits: enable this launcher option on all PCs.
+Gather at the same enabled exit and accept the native invitation. Silent
+level changers register arrival automatically. Stay inside until the group
+agrees. Walking away withdraws consent. A vote expires after 45 seconds.
+Each game travels with its own native destination and save. Script-directed
+transitions still follow the local campaign. Disable the option for
+independent travel or sessions with older clients.
+
+Use cst_campaign publish <save>, fetch, or status. A guest receives a new native save and chooses when to load it. Matching non-story NPCs already using local level paths can follow fresh host navigation goals for 1.5 seconds.
+
+
+0.16.4 introduces two separate LAN test modes for a trusted private network.
+Both use the host's Radmin IPv4 address, not loopback. LAN saves/logs are
+isolated under cst_profiles/lan_host or lan_guest and original fsgame.ltx
+is unchanged. LAN mode allows clock/weather, read-only interaction telemetry,
+and the experimental native NPC position/path reconciliation option. Other
+native mutation experiments remain local-only. Native NPC option is off
+by default. Set matching options on both PCs and use a matching save copy.
+The launcher checks TCP listener readiness, not game/protocol compatibility.
+Checkpoint transfer remains an explicit operation; never load saves from
+untrusted participants. No authentication or encryption is provided.
+
+
+0.16.5: player positions use an adaptive buffered timeline (140-650 ms),
+shortest-arc rotation and no unbounded extrapolation. Map/model/identity
+changes and large discontinuities reset the buffer. Game pose sampling
+targets 20 Hz; actual network cadence depends on RTT and auxiliary RPCs.
+POSESTATE/POSSTATE combine update and snapshot atomically. Legacy raw
+commands and DLL ABI remain unchanged. Clients and server must match versions.
+
+All multiplayer GUI modes now default to isolated test profiles and enable
+all compatible co-op options. Native NPC sync takes precedence over visual
+NPC clones. Every experimental option remains individually configurable.
+Host/Join and the previous LAN modes use lan_host/lan_guest; local two-window
+tests use host/guest. Single player keeps the original profile. Existing
+saves are never moved or overwritten automatically. Back up profiles before
+using the full preset; if unstable disable the experimental NPC mutations,
+door correction and offline reconciliation first. These remain experimental,
+not proven gameplay synchronization. Only trusted private networks.
+
+
+Player interaction: living rendered peers now block ordinary local movement
+with an experimental swept body check (not native network physics entities).
+Existing overlapping spawns may move apart; teleports and dead peers do
+not block. The correction uses the visible buffered pose, not raw future
+positions. Test head-on walking/running, moving around a stationary peer,
+different floor heights, reconnect and quickload; two real clients required.
+HUD_INFO displays the peer name and actual actor community ID translated
+by the normal HUD when the camera ray reaches a nearby visible peer (5m).
+The old always-visible labels are removed. Unknown faction is not guessed.
+The network metadata is self-reported, not an authenticated player identity.
+
+
+Team status: the session overlay is restored. The team panel includes all
+connected slots (maximum four), host label, map, same-map distance, health
+and stamina as reported by each local game. Missing statistics remain
+unavailable, not zero; stale map/position is shown as waiting for map.
+This is read-only status, not shared health or authoritative gameplay.
+cst_party list prints the current roster, on/off controls just the panel.
+No additional launcher settings required. Native crosshair identity and
+player movement blocking remain from 0.16.6.
+
+
+A-Life coverage: detailed current-host-map snapshots support up to 2048
+loaded NPC/mutant entities; cross-map server registry census up to 8192
+entries and 512 map/team aggregates. Atomic snapshots remain bounded;
+partial census and ambiguous matches are reported, not invented.
+Native position/path/idle/health/busy reconciliation no longer stops at
+70m from the guest. Existing movement safety checks remain, longer
+divergence uses native navigation, not teleportation. Offline movement
+remains restricted to already existing, uniquely matched standalone
+offline mutants and now verifies graph registry membership.
+No automatic spawn/deletion, resurrection, story mutation or full
+cross-map AI ownership. Same starting world is strongly recommended.
+Large snapshots can increase latency; test first in backed-up profiles.
+
+
+0.17.0 combines development stages 0.16.9 through 0.16.13:
+- complete contiguous host census history and registered/unregistered events;
+- bounded native online/offline transitions for uniquely matched, existing
+  standalone mutants and existing squads with exact member sets;
+- NPC host locomotion metadata (stance/gait) and bounded native movement
+  target leases, stationary facing, script/dialog/enemy safeguards;
+- squad membership and smart terrain consistency diagnostics;
+- multi-edge offline routing, one validated native edge per update;
+- reset on host changes, map loads, incomplete or gapped registry data.
+These are experimental mechanisms, not fully authoritative multiplayer
+AI. Missing registry entries are reported, NOT automatically created or
+deleted. Actual animation IDs/phases, scripted behaviors, all group
+membership changes, and cross-map AI simulation remain local. Online/offline
+switches respect native streaming distance on the guest. Source integration
+and tests are pending Windows compilation and real two-PC testing.
+
+
+Native stash (experimental; existing Shared inventory lab checkbox):
+  cst_stash list - view native server stash and its status
+  cst_stash pack - list eligible native rucksack item IDs
+  cst_stash put <local_id> - deposit one full item
+  cst_stash ground - host-only eligible ground item IDs within 2.5m
+  cst_stash groundput <local_id> - host-only native ground deposit
+  cst_stash take <serial> - withdraw one specific server stash item
+
+Host and guest must be alive, on the same loaded map and within 8m of
+the host to initiate a transfer. No initial free items. Only full single-use
+bread, bandage and medkit; excludes quest items, modified/partial items
+and equipped items. The host-proximity stash is session memory only.
+Deposits use native destruction and wait for object removal before credit.
+Withdrawals debit the server before one marked native spawn request;
+native inventory ownership and exact marker confirm the request.
+No automatic retries, refunds after uncertain spawn, persistent save
+transactions, arbitrary native item spawning, remote ground pickup,
+or native player-to-player currency trade. Loading, map transitions,
+disconnect or uncertainty freeze the session after any transfer begins.
+Use backed-up isolated profiles and a fresh server for each test.
+Old virtual inventory lab remains separate and cannot grant native items.
+The new code and regression tests are pending manual Windows compilation
+and actual two-PC gameplay validation.
+
+
+Campaign journal: 256 tasks / 2048 objective states per player, complete
+journal comparison, 64 recent host changes with per-objective events,
+missing/extra/different/unknown status and strict cooperative readiness.
+Native PDA automatically follows a matching host active main task and
+objective on the guest when local task states match; follow can be disabled.
+Only real existing tasks with identical known state are selected via
+CGameTaskManager::SetActiveTask. No forced quest grant/completion, Lua
+callbacks, rewards, info portions or NPC dialog choices. For real progress
+divergence, finish local prerequisites or use a trusted host checkpoint;
+loading a checkpoint copies the host's character and world, not a merge.
+cst_story list / compare / follow on / follow off / ready / unready
+Readiness is advisory, not a mandatory lock on map transitions.
+Networked mode enables the campaign journal automatically.
+Windows build and two-PC validation remain pending.
+
+
+Dynamic World: host loaded-map census, up to 1024 eligible objects,
+including zones, animated doors, containers, artefacts and loose items.
+Container composition fingerprints compare item sections, not full
+inventory or unique item identity. Missing/unavailable/ambiguous objects
+are diagnostics; disappearance from a scan is not proof of deletion.
+The latest 48 object events describe host changes in a loaded map scope.
+Native non-story paused door correction uses two adjacent stable host
+snapshots, identity checks and player clearance, up to eight per update.
+Weather FX name and remaining game time are reported. Optional visual FX
+start via the locally installed native weather effect, only in a compatible
+cycle and with no active local effect. No forced stop, no emission script
+or gameplay damage synchronization. WFX start is OFF by default; enable
+with cst_dynamic fx on in an isolated test session. Existing ordinary
+clock/weather options remain unchanged.
+cst_dynamic status / events / fx on / fx off / help.
+No automatic artefact creation/deletion, anomaly gameplay control,
+container contents mutation or global multi-map world authority.
+Windows compilation and real two-PC tests remain pending.
+
+
+Persistent World: GUI network host/server-only modes start a named
+persistent server. Local two-window tests remain ephemeral. CLI:
+  cst_server.exe <IPv4> 27040 <host_name> --persistent
+Session directory relative to game root: cst_persistent/host_<host_name>.
+Use the same host name to reopen the same slot. Never copy or edit an
+active session directory; back it up with the game profiles when closed.
+The directory has a process-held lock, a host identity record, an atomic
+checksummed checkpoint record, and a durable native stash ledger.
+The host explicitly saves and publishes using cst_campaign publish <name>.
+Both host and guests can fetch the last committed save after reconnecting.
+An interrupted upload does not replace the previous committed checkpoint.
+Loading the save remains manual and copies the host's character and world;
+it does not merge separate player inventories or restore a server-side AI.
+Corrupt records block startup. Disk write failures reject new persistent
+mutations. Checksums detect corruption, not malicious tampering.
+Native stash tickets are durably recorded before granting an item or
+acknowledging a transfer. Pending transfers are quarantined on restart;
+any touched native stash stays frozen until a future save reconciliation
+mechanism exists. Contents are preserved, not automatically granted.
+The virtual inventory lab, player positions and live A-Life/quest/object
+telemetry remain session-local and must be captured afresh. No automatic
+save rollback, persistence across unrelated host names, or authenticated
+identities. Use trusted private networks and backed-up test profiles.
+For a fresh experiment, use a different host name and separate backups.
+Windows build and two-PC validation remain pending.
+
+
+Network optimization: official launcher enables CST_NET_OPT=1. Each
+connection negotiates NETCAPS 1 and uses exact, connection-local
+snapshot reuse for WORLD, ZONEREAD, STORYREAD, INTERREAD, PARTYREAD
+and COOPREAD. Identical replies become NETSAME; fresh/changed data
+remain full snapshots. The bridge reconstructs the exact response
+before normal parsing and generation checks. Dynamic snapshots contain
+age metadata and are intentionally not cached. Mutation commands,
+travel, checkpoint transfer and player poses are never cached/replayed.
+The oldest due of world/zone/dynamic bulk jobs is selected per pose pass;
+active travel moves before bulk jobs. The loop targets a 50 ms interval
+with a minimum 5 ms yield, rather than always adding a fixed 35 ms sleep.
+Unnegotiated clients retain legacy scheduling and commands. This is
+still a single TCP connection; large RPCs and actual network RTT can
+delay player movement. No measured latency/FPS improvement is claimed.
+cst_net status reports smoothed pose RPC time, completed application
+payload bytes, unchanged-response hits and gross saved response bytes.
+These are per connection, not measured network/VPN packet overhead.
+Tests added; full Windows compilation and two-PC validation pending.
+
+
+Native Interface (experimental, Windows x64): press F9 in the original
+main or pause menu. Left/Right selects Session, Team, Campaign,
+Checkpoint, Network or Display; Esc or F9 closes the panel. Campaign
+R/U delegates to existing ready/unready validation; Checkpoint Enter
+twice calls the existing fetch handler. Check the real status and use
+the original Load Game screen after a successful download. The host
+publishes an existing named save using the existing campaign command.
+The Display page cycles the CST HUD between compact, full and hidden.
+No second connection, automatic save loading or automatic quest changes.
+Host/Join and server creation still use CST_LAUNCHER.exe to preserve
+isolated profiles; connection activates after loading a level. Menu is
+keyboard-driven and uses the existing game font with ASCII English text.
+The original menu remains available; this is not a new mouse-driven lobby.
+Windows compilation, render/input testing, and two-PC validation pending.
+
+
+Stability Update: UI roster and generation are captured together under
+the bridge mutex. A reconnect, host change or local unload invalidates
+the confirmation even when IDs are reused. UI checkpoint and readiness
+requests validate that generation again while queueing. Readiness is
+built from the fresh bridge journal, not the last rendered HUD.
+The original server validates the revision. No automatic retries of
+mutation commands. The main menu frame consumes pending transfer results
+and rescans received saves on the game thread while the level is paused.
+Direct checkpoint requests reject unload in progress.
+Server snapshot cache keeps at most 1 MiB per command baseline, six
+baselines per socket; larger valid replies are transmitted in full.
+Invalidation releases baseline storage. Legacy NETCAPS 1 clients and
+servers remain supported; the client can still decode a legacy large
+baseline. This is a payload limit, not a whole-process RAM limit.
+Experimental synchronization is not certified stable. Windows build and
+long-duration two-PC tests remain pending. See STABILITY_TEST_PLAN.md.
+
+
+Campaign Integration: F9 / Campaign displays server-side consensus for
+each connected player. G (host only) requests strict group travel on/off.
+Default OFF; host change and server restart reset it to OFF. R/U request
+existing strict story readiness. Return to gameplay to refresh journals;
+journals expire after four seconds without a report. A strict group
+travel grant requires current complete matching journals, same loaded
+map and ready status from all connected players in addition to the
+existing matching-exit consent. Pending votes wait or expire normally.
+Already granted travel survives the other participants unloading.
+Only the optional CST group-travel path is affected; script-directed
+transitions, local quest execution, dialogue choices, rewards and
+individual saves remain local. No forced quest completion or script
+replay. Existing legacy travel remains unchanged when strict mode is OFF.
+Full Windows compilation and campaign playthrough remain pending.
+
+
+Cooperative Gameplay: F9 / Team, Enter cycles the selected signal
+(None, Wait, Regroup, Need supplies, Thanks); R submits it. Signals are
+server-owned, one per player, last 30 seconds, and are removed on map
+change, unloading, disconnect, host change or inactive player. Requests
+require fresh player presence; rate limit one per second. Signals are
+informational only and appear in team HUD and menu. F9 / Supplies shows
+read-only counts of bread, bandage and medkit, frozen status and uncertain
+transfers. Existing cst_stash commands and transaction protections remain
+unchanged. No automatic item grants, refunds or native actions.
+Windows build and two-PC validation pending.
+
+
+Advanced Save System: named persistent servers keep the latest complete
+host checkpoint plus up to three prior revisions in fixed history slots.
+Old session directories migrate without rewriting the existing save.
+cst_campaign history lists revision:size pairs; cst_campaign fetch <revision>
+downloads the selected revision as a new cst_team_r<revision>_<stamp>.sav.
+cst_campaign fetch still requests latest. Modern downloads verify the
+server-provided FNV-1a checksum before publishing the local save. This
+detects accidental corruption, not malicious tampering or invalid game
+scripts. Legacy latest downloads use the historical header-only check.
+If archive writing fails, the new commit is rejected. If latest writing
+fails after archiving, the latest remains valid and the oldest history
+slot may have been replaced by a duplicate latest. Corrupt records block
+startup; preserve backups. Local ephemeral servers keep latest only.
+No automatic rollback, save loading, merged individual saves or stash
+unfreezing. Loading a host save copies its character and world. Back up
+all isolated game profiles and the closed persistent server directory.
+Windows build and actual game-save compatibility validation pending.
+
+
+Engine Optimization: reusable game-thread scratch buffers for world,
+zone, story and dynamic snapshots; lazily allocated and released on hook
+shutdown. This trades retained scratch capacity for fewer allocations
+and repeated zero fills. Dynamic loaded-map census retains at most
+1024 eligible rows as it scans, using the same overflow priority and
+ID ordering; incomplete census remains incomplete. No objects are skipped
+before inspection, and native correction limits remain unchanged.
+The bridge records age metadata with the validated dynamic snapshot;
+game-thread reads update age without a duplicate full parse under lock.
+Original expiry limits and hostless response behavior remain.
+F9 / Network shows observed story, zone and dynamic hook call counts,
+mean and peak microseconds (including capture/parse/compare as applicable).
+These are per-hook measurements, not FPS or total frame time.
+No change to the original A-Life scheduler, NPC authority, save format,
+or game graphics settings. Windows build and in-game profiling pending.
+
+
+Release Preparation: the Windows workflow checks the full ordered source
+overlay chain and generated build identity. After all existing automated
+tests and launcher self-tests pass, it stages a separate experimental ZIP
+with SHA-256 per-file manifest and source/OpenXRay commit IDs. The ZIP is
+read back and checked before artifact upload. No automatic public release.
+Read ALPHA_TEST_GUIDE.md and verify the extracted package before installing.
+No claim of validated game compatibility or completed manual playtesting.
+
+
+Alpha Milestone: the Windows workflow checks the full ordered source
+overlay chain and generated build identity. After all existing automated
+tests and launcher self-tests pass, it stages a separate experimental ZIP
+with SHA-256 per-file manifest and source/OpenXRay commit IDs. The ZIP is
+read back and checked before artifact upload. No automatic public release.
+Read ALPHA_TEST_GUIDE.md and verify the extracted package before installing.
+No claim of validated game compatibility or completed manual playtesting.
+
+
+Shared World Foundation: prefer native validated path goals for uniquely
+matched existing NPCs at medium distance, preserve native update streams
+during idle decision leases, report missing/extra/ambiguous/model/group/life
+mismatches via cst_alife, and start from one host checkpoint.
+No automatic NPC creation/removal, no full authority over scripted behavior
+or offline simulation. Independent new games may create different NPCs.
+The CST installer ZIP intentionally excludes generic OpenXRay patches and
+fsgame.ltx. Preserve original Clear Sky resources; install the separate
+Clear Sky compatibility gamedata as documented by OpenXRay.
+
+
+Architecture Overhaul: optional named campaigns, independent of the host
+directory name, durable stable participant slots and a transport/session
+boundary. CLI: cst_server.exe 127.0.0.1 27040 Host --campaign story_01 4
+Original temporary and --persistent modes remain available. Named
+campaigns use cst_campaigns/campaign_<id>, including the existing
+checksummed checkpoint and stash infrastructure, with a separate
+campaign.cst catalog. A persistent name slot is not authentication
+and does not save individual characters. The active cap remains 4.
+CAMPAIGNINFO / CAMPAIGNPLAYER / CAMPAIGNROSTER are raw server protocol
+commands for diagnostics and a future cooperative UI; not game console
+commands. The authority is still the host's engine, not a headless world.
+No automatic campaign migration or public server support.
+See ARCHITECTURE_032.md. Windows builds are manual only.
+
+
+Dedicated World: experimental native OpenXRay dedicated process, isolated
+filesystem profile, optional copied save, actual A-Life scheduler tick
+diagnostics and explicit backend status. Use cst_world_probe.py after a
+manual Windows build. The native single-player path still creates a direct
+local client and a registry actor; no claim of actorless world simulation.
+The probe does not join the CST relay or enable guests. It does not modify
+existing saves. Native multiplayer actors and authoritative replication
+remain future work. See DEDICATED_WORLD_033.md.
+
+
+Native Cooperative: actual local CActor spawn incarnation and native ID
+are observed via POSEACTOR; the server issues unique logical bindings
+scoped to a live connection. Stable campaign participant IDs remain
+separate. HIDE, disconnect, map changes and stale samples invalidate or
+replace bindings. ACTORREAD is a raw protocol diagnostic, not a game
+console command. Old pose ABI remains available. No remote native actor
+spawning, control transfer or dedicated world attachment is enabled yet.
+See NATIVE_COOPERATIVE_034.md. Manual builds only.
+
+
+Unified A-Life: server-side observation catalogue with separate A-Life and
+loaded-object streams, process-local entity IDs, bounded pages and event
+history, freshness/epoch checks, ambiguous identity quarantine and
+two-complete-scan disappearance confirmation. UAINFO, UAPAGE and UAEVENTS
+are read-only raw protocol commands. Existing ZONEPUT/DYNPUT remain host
+observations, not a standalone world simulation. No native NPC or item
+allocation/deletion is enabled by this catalogue. See UNIFIED_ALIFE_035.md.
+Manual builds only.
+
+
+Cooperative Campaign: named campaigns may store an explicit, immutable
+observed host journal reference for the latest committed checkpoint.
+The server verifies the checkpoint revision, the current story revision,
+host authority, completeness and checksums; recovery compares each
+player's journal to the live host and stored reference separately.
+cst_story anchor <checkpoint_revision> (host), cst_story recovery.
+Requires named campaign mode; ordinary launcher sessions are unchanged.
+This is a host-attested reference, not proof of quest data inside a save.
+No quest grants, script callbacks, rewards, forced travel or native save
+merging. See COOPERATIVE_CAMPAIGN_036.md. Manual builds only.
+
+
+Shared Saves: immutable, checkpoint-bound group metadata (up to three
+revisions), atomically committed in shared_saves.cst. Requires named
+campaign, a bound story anchor, fresh native actor observations and
+matching complete journals for every connected participant. Retains
+each participant's observed map, position, yaw, faction, outfit code
+and alive flag; not inventory, health, or a native character save.
+cst_story shared save <revision> (host), shared status, shared player,
+shared history. Old metadata is not applied to the engine. A checkpoint
+and its reference/metadata are separate commits; stale data is reported
+rather than merged. See SHARED_SAVES_037.md. Manual builds only.
+
+
+Cooperative Menu: native Cooperative entry in the initial main menu,
+using the original font and menu navigation without replacing game XML.
+The entry opens bin/cst_coop_menu.exe (Russian Windows setup window)
+and exits the original engine after confirmation. Create or resume a
+named campaign, join by IPv4, or restart in single player. The setup
+waits for the parent process to close and uses the existing isolated
+LAN launcher worker. Original manual save loading remains necessary.
+A native in-game configuration dialog, server browser and automatic
+shared save loading are not implemented. See COOPERATIVE_MENU_038.md.
+Manual builds only.
+
+
+Server Browser: read-only SERVERINFO 1 before JOIN, saved explicit
+IPv4 endpoints and loopback, asynchronous refresh, campaign, host map,
+connected slots, version, checkpoint revision and query latency.
+Select a compatible non-full server to fill Join by IP. Refresh if
+the observation is stale. Manual direct IP remains separate.
+No automatic LAN broadcast, public master server or authentication.
+See SERVER_BROWSER_039.md. Manual builds only.
+
+
+Large Scale Multiplayer: instrument real transport request processing,
+application bytes, cache hits, active/peak socket handlers and errors.
+LOADINFO 1 is a joined-only raw diagnostic. The native POSEACTOR RTT is
+included in client net statistics. A bounded loopback benchmark exercises
+four synthetic admitted peers and 0/4/8/16/32 status-only observers,
+including rejection of a fifth join. It reports measured percentiles
+only when executed. The four-player gameplay cap is unchanged; neither
+32 players nor a dedicated world is implemented or certified.
+See LARGE_SCALE_040.md. Manual builds only.
+
+
+Server Administration: optional private cst_access.local policy, unique
+per-name tokens, admin/player roles, in-memory block/unblock and kick
+revocation, bounded event history and 48 admitted socket handlers.
+Client AUTH uses CST_ACCESS_TOKEN inherited by the bridge. Credentials
+are unencrypted on the wire and stored locally in the policy file;
+do not expose publicly. A separate loopback-only administrator console can manage the server without
+occupying a player slot. No game UI yet.
+Revoked clients disconnect on their next request. Blocks reset on
+restart; edit the local allowlist while the server is stopped for
+persistent exclusion. See SERVER_ADMIN_041.md. Manual builds only.
+
+
+Architecture Stabilization: serialize SERVERINFO with world state,
+unify connection admission at accept (48 TCP sockets, four gameplay
+players), reserve the final named-campaign slot for its absent host,
+add socket idle/send timeouts, safe native menu selection and generated-source invariants.
+Credential package regression and real TCP lifecycle regressions added.
+This is a targeted source review, not a successful build or proof of
+native gameplay. Last confirmed gameplay build remains 0.30.0.
+See ARCHITECTURE_STABILIZATION_042.md. Manual builds only.
+
+
+Build Stabilization: remove duplicate POSEACTOR RTT classification,
+bounded protocol-based startup checks in CI, generated-source manifest
+and a manual source-only workflow option. No new gameplay features.
+The full Windows compile and in-game validation are still required.
+See BUILD_STABILIZATION_0421.md. Manual builds only.
+
+
+Native Player Replication: atomic POSEACTOR2/STATE4 pose and native
+binding observations, a new size-checked replica ABI, identity-aware
+buffer reset and proxy lifecycle. Missing or dead actors are not
+rendered by the new presentation path. Legacy ABI and state commands
+remain available. This is native identity replication, not remote
+CActor spawning, authoritative physics or animation-packet replication.
+See NATIVE_REPLICATION_043.md. Manual builds only.
+
+
+World Authority: server-owned host/map epoch and environment revision,
+atomic AUTHREAD, optimistic AUTHCOOP, explicit sample freshness and
+occupied-location counts. Legacy host environment writes advance the
+same revision. Existing engine correction options and NPC observation
+ownership unchanged. No native world migration or gameplay validation.
+See WORLD_AUTHORITY_044.md. Manual builds only.
+
+
+NPC Lifecycle: read-only NPCINFO/NPCPAGE/NPCEVENTS over the A-Life catalogue,
+same server IDs, explicit observation loss, death/life observations, map
+and online/offline transitions, bounded event history and gap recovery.
+No native spawn/despawn, persistent IDs or centralized AI.
+See NPC_LIFECYCLE_045.md. Manual builds only.
+
+
+Campaign Synchronization: canonical fresh host journal, epoch/revision,
+bounded task pages, idempotent peer acknowledgements and anchor status.
+cst_story sync / ack <epoch> <revision>. No forced quest or dialogue
+execution, reward replay or native save merging.
+See CAMPAIGN_SYNCHRONIZATION_046.md. Manual builds only.
+
+
+Character Persistence: individual durable observed profiles by campaign slot,
+revision checked explicit capture, fresh native binding and complete
+inventory summary. cst_story character status / character save <revision>.
+No automatic actor restore, native inventory grants or item-instance persistence.
+See CHARACTER_PERSISTENCE_047.md. Manual builds only.
+
+
+Multiplayer Expansion: isolated loopback replication room with 8/16/32
+admitted synthetic peers, same-map distance-ranked bounded snapshots,
+pose sequence validation, expiry and per-peer request budget.
+The playable campaign cap remains four. No native engine integration
+or larger-world validation. See MULTIPLAYER_EXPANSION_048.md.
+Manual builds only.
+
+
+Beta Stabilization: invalidate unloaded authority, bind character
+telemetry to actor binding and life state, limit pre-JOIN lab requests,
+and collect generated-source audit evidence. Extended regression tests.
+No gameplay capacity expansion or beta certification.
+See BETA_STABILIZATION_049.md. Manual builds only.
+
+
+Cooperative Beta candidate: connection diagnostics and fresh SERVERINFO
+compatibility check in the in-game cooperative page, offline
+ZIP verification and beta test instructions. This is still experimental:
+four gameplay slots, no dedicated world, no validated gameplay.
+See COOPERATIVE_BETA_050.md. Automatic builds on pushes to the development
+branch; manual workflow dispatch remains available.
+
+
+Native Menu UX: separate Create, Continue and Join pages, local campaign
+picker, saved IP list, paging and keyboard editing with explicit paste.
+All configuration stays in the game. Existing launch helper still
+restarts into the isolated profile. No gameplay validation implied.
+See NATIVE_MENU_UX_051.md. Automatic builds on the development branch.
+
+
+Native Server Browser: live saved-server status, campaign, map, players,
+request latency, version and availability, refresh and details.
+SDL clipboard compatibility fix. Source changes do not trigger builds.
+See NATIVE_SERVER_BROWSER_052.md.
+
+
+Cooperative Lobby: server-owned readiness and session release, F9 Lobby
+tab on the existing joined connection, roster and revision checks.
+Coordination after a level is loaded, not a pre-load lobby or shared
+world start. Builds only on explicit request. See COOPERATIVE_LOBBY_053.md.
+
+
+Next Generation Cooperative: separate named-campaign pre-level control
+room with explicit ready/start/enter, bounded private IPC and a native
+main-menu lobby. Existing joined gameplay transport stays independent.
+Restart into isolated profiles remains necessary. See NEXT_GENERATION_060.md.
+
+
+Session Stabilization: distinct prepare and commit, explicit launch
+acknowledgement, stale member leases, revision validation, timeouts
+and manual retry in the main menu. Restart remains necessary.
+See SESSION_STABILIZATION_061.md.
+
+
+Seamless Session: one-use named admission tickets transfer an approved
+lobby participant to the existing isolated game process. Legacy joins
+cannot occupy reserved seats. Engine restart remains necessary.
+See SEAMLESS_SESSION_0610.md.
+
+
+Native Actor Lifecycle: distinct generation for death, recovery, hidden
+or expired observation and map change. Stable campaign participant IDs
+remain separate from transport and native instance IDs. STATE4 updates
+existing presentation proxies; no remote native CActor spawning yet.
+See NATIVE_ACTOR_LIFECYCLE_062.md.
+
+
+Native NPC Integration: opt-in guest main-menu NPC position reconciliation,
+two distinct host snapshots for unique binding, fresh native object checks,
+and coverage diagnostics. No shared NPC spawn, death or AI ownership.
+See NATIVE_NPC_INTEGRATION_063.md.
+
+
+Shared A-Life: cross-map observational continuity of the A catalogue,
+online/offline population and squad/site links, suspended/stale state guards.
+Native guest NPC position correction defaults ON in the native Join menu.
+No shared spawn or centralized simulation. See SHARED_ALIFE_064.md.
+
+
+World Convergence: confirmed native NPC health, idle and limited
+mutant life state plus the existing guarded offline graph correction.
+Default native-menu NPC sync enables these experiments on isolated guests.
+No full native entity spawning or authoritative AI yet. See WORLD_CONVERGENCE_0641.md.
+
+
+Native Entity Replication: opt-in native factory creation and withdrawal
+of process-owned standalone offline mutant replicas on matching graphs.
+Existing NPC sync stays ON by default; entity creation is a separate test.
+No full online NPC spawning or centralized AI. See NATIVE_ENTITY_REPLICATION_0642.md.
+
+
+AI Authority: host-derived exclusive hold/path leases for confirmed
+ordinary NPCs, consecutive settled observations and generation-based
+revocation on new snapshots, unload and loss of authority.
+No centralized combat or full AI ownership. See AI_AUTHORITY_0643.md.
+
+
+Shared Combat: bounded host-observed NPC health/life journal,
+same-map revision-checked reads and stable health confirmation.
+No guest hit submission or authoritative combat simulation.
+See SHARED_COMBAT_0644.md.
+
+
+Shared Squads: revision-checked roster and observed member views over
+the existing A-Life catalogue, with explicit partial and ambiguous states.
+No native squad assignment or shared AI control. See SHARED_SQUADS_0645.md.
+
+
+Shared Environment: bridge cache age accounting, distinct host clock
+and weather confirmation, guarded visual FX confirmation and anomaly
+state comparison. No shared anomaly or emission scripts.
+See SHARED_ENVIRONMENT_0646.md.
+
+
+Shared Objects: provisional exclusive ground/artefact reservations
+from consecutive complete host samples, scope and identity validation,
+and loaded object diagnostics. No native pickup or item grant.
+See SHARED_OBJECTS_0647.md.
+
+
+World Persistence: durable checkpoint-bound host observations, restart
+recovery and comparison against fresh world feeds. Historical telemetry
+never becomes native live authority. See WORLD_PERSISTENCE_0648.md.
+
+
+Cooperative Campaign: explicitly authorized first start of the original
+story on a newly created local host. Guests do not automatically start an
+independent introduction. Published checkpoints continue to use validated
+pre-game transfer and native loading. Shared cutscenes, synchronized first
+spawn, live joining and automatic first checkpoint publication are not
+implemented. Use trusted LAN and disposable profiles. See COOPERATIVE_CAMPAIGN_0650.md.
+
+
+Shared Game Start: approved guests wait in their original lobby for the
+first checkpoint; a fresh host's completed explicitly named save is queued
+for first-only publication. The guest receives and verifies that checkpoint
+before entering the game. This does not synchronize the introduction itself.
+See SHARED_GAME_START_0651.md.
+
+
+Cutscene Synchronization: native absolute scripted camera events are observed.
+Connected guests may opt into sampled same-map viewpoint preview with
+cst_camera_follow on/off. No synchronized animation, input lock, callback
+replay or synchronized introduction yet.
+See CUTSCENE_SYNC_0652.md.
+
+
+Shared Dialogue: joined same-map guests receive the latest native host
+dialogue snapshot, including visible localization key and selected response ID.
+No remote response execution, dialogue audio or quest mutation is introduced.
+See SHARED_DIALOGUE_0653.md.
+
+
+Shared Quest Progression: native task changes request an earlier bounded
+journal scan; the team report distinguishes host completion from matching
+known complete same-map journals. Use cst_story progress.
+No forced task creation, completion, Lua callbacks or reward replication.
+See SHARED_QUEST_PROGRESS_0654.md.
+
+
+Join in Progress: a guest can reserve an active named campaign seat and
+download its published checkpoint while the host remains in game.
+The reservation is bound to the live host and checkpoint revision, and
+must be sealed before admission. Not live native world cloning.
+See JOIN_IN_PROGRESS_0655.md.
+
+
+Campaign Stabilization validation candidate: bounded late-join reservation
+deadlines, cancellation cleanup and regression coverage. Full native
+compilation and multiplayer playtesting are separate release gates.
+See CAMPAIGN_STABILIZATION_0660.md.
+
+0.74.1 Native Transition Fix: restore and release the cooperative menu
+before normal engine shutdown; record the actual original process exit
+code. Preserve the validated handoff and profile locks. Managed native
+servers stop normally after 15 seconds with no players, open control
+connections or reservations, once gameplay has occurred. Unmanaged
+servers are unaffected. Keep the campaign and both save profiles.
+Exact cause of the reported Fatal Error remains unconfirmed.
+
+0.74.2 NPC Authority & Movement: confirmed human NPCs renew native
+navigation even inside the old deadband. Matching graph targets do not
+force position transforms or rebuild identical destinations. A settled
+guest can park while retaining the host route; the legacy expansion pass
+does not compete for human locomotion. Protected or inaccessible goals
+defer, and new logs report human_routes, parked and deferred. Mutant
+reconciliation remains on the existing path. This is bounded movement
+authority, not full scripted, combat or A-Life ownership. Playtest needed.
+
+0.74.3 World Item Replication: guests render up to 24 missing nearby
+host ground items using local installed meshes, confirmed identity,
+fresh snapshots and duplicate suppression. Movement and disappearance
+update the render-only replicas. Native pickup, ammo, item orientation,
+guest-to-host drops and shared inventory transfer are NOT implemented
+by these previews. Never treat a preview as an owned game object.
+
+0.74.4 Shared Quest Execution: enable guest coordination for existing
+main-story child objectives with purely positive info predicates and no
+objective-specific actions. Require two independently received matching
+host observations and the required host info flags. Apply through the
+native task manager, only while the local objective is in progress.
+The ordinary global task-state notification still runs; test profiles
+and playtesting are required. No new task creation, forced root tasks,
+rewards, failure mirroring, flag writes or arbitrary Lua replication.
+Disable with cst_story execution off; enable with execution on.
+
+0.74.5 Cooperative Stabilization: keep ordinary humans on a single
+route-preserving hold path, clear all idle grants together, separate
+journal reporting from fresh objective execution, reject inconsistent
+cached samples, and validate ground-preview lifetime and identity.
+See COOPERATIVE_STABILIZATION_0745.md for the two-player acceptance test.
+This is a candidate, not proof of full campaign or inventory replication.
+
+0.74.6 Native Shutdown Fix: committed native profile transitions now
+quiesce the UI without rebuilding the ordinary menu. Preserve the
+normal quit command and staged worker validation. Record teardown
+phases and C++/structured error details independently of the original
+engine log in cst_profiles/service_logs/cst_shutdown.<PID>.log.
+The exact cause of the reported late termination is not yet proven;
+verify ordinary exit and host/guest handoffs in game.
+
+0.74.7 Engine Lifecycle Fix: close any remaining live level through
+the native net_Stop/DestroyLevel/Disconnect path before Device.Shutdown.
+Keep the ALife graph ownership assertion intact. Explicitly stop and
+join task workers before destroying the scheduler and filesystem;
+restore SDL's previous log callback before closing the engine log.
+The independent fault trace now identifies a module-relative location
+and, when available, the faulting thread name. The precise source of
+the late access violation from Build 73 is still unconfirmed.
+See ENGINE_LIFECYCLE_0747.md.
+
+0.76.8: guarded existing main-story root completion, no cascading unfinished objectives, fresh two-reply proof and local journal divergence diagnostics. See SHARED_QUEST_EXECUTION_0768.md.
+
+0.76.7: selected visible native item section in bounded player presentation, local world mesh and hand-bone visual, hide/switch/retirement cleanup. See NATIVE_PLAYER_EQUIPMENT_FIX_0767.md.
+
+0.76.6: stationary activity evidence takes priority over stale gait, current-vertex parking with explicit Stand, native movement update and loop recovery, rest diagnostics. See NPC_BEHAVIOR_STABILIZATION_0766.md.
+
+0.76.5: native menu repair, XML-aware top-down row order, original uniform text rows, simple selection marker, no magnifier overlap or nested table cells. See NATIVE_MENU_REPAIR_0765.md.
+
+0.76.4: native lobby and saved-server columns, adaptive narrow layout, localized labels, live readiness summary and existing connection actions. See NATIVE_MULTIPLAYER_LOBBY_0764.md.
+
+0.76.3: original Clear Sky scroll list, font/color, magnifier and wheel sound for cooperative pages; Russian static labels when native locale detected. See NATIVE_CLEAR_SKY_MENU_0763.md.
+
+0.76.2: native loaded instance serial, identity re-confirmation on reuse, spawn-profile confirmation and lifecycle diagnostics. Absence never authorizes spawn or deletion. See UNIFIED_NPC_LIFECYCLE_0762.md.
+
+0.76.1: per-NPC semantic state plan, common route/rest and presentation gates, observed state transitions and snapshot diagnostics. See UNIFIED_NPC_STATE_MACHINE_0761.md.
+
+0.76.0: unified ordinary NPC route/rest decision authority, guarded planner suspension while preserving native movement and schedule updates, visual-only authority separation. See UNIFIED_NPC_AUTHORITY_0760.md.
+
+0.75.4: native NPC sound observation, local registered clip matching, one-shot deduplication and spatial presentation without AI sound events. Script-only sounds remain separate. See NATIVE_NPC_AUDIO_0754.md.
+
+0.75.3: bounded native attached-prop observations and visual-only missing accessories, local configured bones and offsets, lifetime and duplicate checks. Not shared inventory. See NATIVE_NPC_ATTACHMENTS_0753.md.
+
+0.75.2: stationary NPC activity motion families, independent visual confirmation for host script-control observations, guarded native playback and activity diagnostics. Props, audio and actual script actions remain separate. See NATIVE_NPC_ACTIVITY_0752.md.
+
+0.75.1: release-compatible native motion lookup, optional normalized phase, bounded phase convergence and eligible finite resting transitions. Full scripted NPC synchronization remains pending. See NATIVE_NPC_ANIMATION_TRANSITIONS_0751.md.
+
+0.75.0: selected looping native rest animation names, two-snapshot confirmation, matching local model and revocable visual playback. No Lua replay, root motion or general scripted action synchronization. See NATIVE_NPC_ANIMATION_0750.md.
+
+0.74.9: guest dialogue hold for verified ordinary NPCs, aligned idle fallback, separate short guest lease. Scripted campfire animations and full dialogue authority remain unimplemented. See SHARED_NPC_BEHAVIOR_0749.md.
+
+0.74.8 Native Seamless Transition, phase 1: guarded same-process private locator transitions, three profiles, cache refresh and rollback regression. The production lobby still uses the validated 0.74.7 process handoff. See NATIVE_SEAMLESS_TRANSITION_0748.md.
+
+0.77.0: confirmed NPC identity, bounded snapshot freshness, route jitter suppression, seated presentation recovery, and performance recovery without forced background simulation. See NPC_WORLD_STABILIZATION_0770.md. Windows and gameplay acceptance required.
+
+0.78.0: Stabilization Release candidate, source updates 0.77.1–0.77.9. Русский пункт «Кооператив» в главном меню; английский для английской локализации. См. STABILIZATION_RELEASE_0780.md. Компиляция и игровая проверка обязательны перед публикацией.
+
+0.79.0 EXPERIMENTAL: accumulated 0.78.1–0.78.9 source improvements. See PERFORMANCE_GAMEPLAY_STABILIZATION_0790.md for the two-client validation plan. No gameplay or FPS certification. Use matching builds and backup saves.
