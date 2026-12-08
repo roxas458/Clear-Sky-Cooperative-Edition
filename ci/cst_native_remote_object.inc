@@ -339,8 +339,8 @@ public:
         clear_torch();clear_attachment();
         xr_delete(body_query_);
         // CObjectList::Destroy unregisters before deleting the instance.
-        if(reservation_ticket_&&g_pGameLevel==reservation_level_&&
-           reservation_level_->Server==reservation_server_&&
+        if(reservation_ticket_&&reservation_level_&&reservation_server_&&
+           g_pGameLevel==reservation_level_&&reservation_level_->Server==reservation_server_&&
            !reservation_level_->Objects.net_Find(reservation_id_))
             reservation_server_->CstReleasePeerId(reservation_id_,reservation_ticket_);
     }
@@ -363,7 +363,7 @@ public:
         return true;
     }
     bool owns_reservation(const CLevel& level,u64 expected)const{
-        return expected&&reservation_ticket_==expected&&reservation_level_==&level&&level.Server==reservation_server_&&
+        return expected&&reservation_server_&&reservation_ticket_==expected&&reservation_level_==&level&&level.Server==reservation_server_&&
             reservation_server_->CstOwnsPeerId(reservation_id_,reservation_ticket_);
     }
     bool net_Relevant() override {return false;}

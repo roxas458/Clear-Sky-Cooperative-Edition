@@ -16,7 +16,7 @@ def edit(path, replacements):
 engine = Path("upstream/src/xrGame")
 
 edit("src/bridge.cpp", [
-    ('#include <algorithm>', '#include <algorithm>\n#include <utility>'),
+    ('#include <algorithm>', '#include <algorithm>\n#include <utility>\n#include "cst_reload_guard.hpp"'),
     ('std::string pending, status="OFFLINE";',
      'std::string pending, status="OFFLINE";\nbool hide_pending=false;'),
     ('bool world_enabled=false, world_busy=false;',
@@ -33,16 +33,18 @@ void reset_world(const char* reason) {reset_world_cache(reason);current_self=cur
     ('''            { std::lock_guard<std::mutex> l(data); p=pending; }
             if(!p.empty() && (!exchange(s.fd,p,reply) || reply!="OK POS" && reply!="OK POSE" && reply!="OK HIDE")) { report("ERROR position"); return; }''',
      '''            bool hide=false;
+            uint64_t pose_generation=0;
             {
                 std::lock_guard<std::mutex> l(data);
                 hide=std::exchange(hide_pending,false);
                 p=pending;
+                pose_generation=world_generation;
             }
             // A new position from the same map must not overwrite an unload.
             if(hide&&(!exchange(s.fd,"HIDE",reply)||reply!="OK HIDE")) { report("ERROR hide"); return; }
             if(!p.empty()&&(!exchange(s.fd,p,reply)||(reply!="OK POS"&&reply!="OK POSE"))) { report("ERROR position"); return; }'''),
     ('''players.update(poses,self,now_seconds()); status=reply;''',
-     '''if(!hide_pending)players.update(poses,self,now_seconds()); status=reply;'''),
+     '''if(cst_reload::accept_pose(pose_generation,world_generation,hide_pending,!p.empty()))players.update(poses,self,now_seconds()); status=reply;'''),
     ('''world_snapshot.clear(); world_pending.clear(); world_result=host?"HOST_CHANGED":"WAIT_HOST";''',
      '''reset_world_cache(host?"HOST_CHANGED":"WAIT_HOST");'''),
     ('''                std::string batch;bool enabled=false;

@@ -15,6 +15,12 @@ public:
     void stop() { phase_ = Phase::Stopped; }
     static void end_app() { application_ended_ = true; }
     bool ready() const { return !application_ended_ && phase_ == Phase::Ready; }
+    // A native frame may run during loading callbacks. Do not recreate
+    // transient peers, apply A-Life snapshots or publish old actor state.
+    bool replication_blocked() const {
+        return application_ended_ || phase_ == Phase::Loading ||
+            phase_ == Phase::Reloading || phase_ == Phase::Stopped;
+    }
 };
 
 // Defined by the xrGame translation unit that owns the shared HUD font.

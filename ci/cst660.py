@@ -748,7 +748,7 @@ edit(hook,'    cst_native_player::Registry native_players;',
     std::map<unsigned,std::chrono::steady_clock::time_point> native_retry;
     void retire_native_players(){
         const auto retired=native_players.take_retired();
-        if(!g_pGameLevel)return;
+        if(!g_pGameLevel||native_scope_level!=&Level()||native_scope_server!=Level().Server)return;
         for(const auto& h:retired)
             cst_native_factory::retire(Level(),static_cast<u16>(h.id),h.instance,h.ticket);
     }
@@ -3065,7 +3065,7 @@ edit(root/"Level.cpp","CLevel::~CLevel()\n{","CLevel::~CLevel()\n{\n    cst_hud_
 edit(root/"GamePersistent.cpp","        cst_before_quick_load();",
     "        Level().cst_hud_world.begin_reload();\n        cst_before_quick_load();")
 edit(root/"GamePersistent.cpp","        game->restart_simulator(saved_name);",
-    "        game->restart_simulator(saved_name);\n        Level().cst_hud_world.finish_reload();")
+    "        game->restart_simulator(saved_name);\n        Level().cst_hud_world.finish_reload();\n        Msg(\"[CST reload] simulator restart returned; waiting for normal ready gate\");")
 edit(hook,'    void native_draw(){\n        if(Device.IsAnselActive||!pSettings||!pSettings->section_exist("hud_font_medium"))return;\n        if(!font)font.reset(new CGameFont("hud_font_medium"));',
     '''    bool cst_hud_frame_live=false;
     void release_hud(){
@@ -3090,13 +3090,17 @@ edit(hook,'    void shutdown() {',
         release_hud();
         cst_shutdown::write("CST HUD disabled before shutdown");''')
 edit(hook,'    void before_quick_load() {',
-    '    void before_quick_load() {\n        release_hud();')
+    '    void before_quick_load() {\n        cst_runtime::world_ready()=false;\n        release_hud();\n        Msg("[CST reload] begin: invalidate old world before object removal");')
 edit(hook,'#include "cst_npc_binding.hpp"',
     '#include "xrCore/cst_shutdown_trace.hpp"\n#include "cst_npc_binding.hpp"')
 edit(hook,'cst_runtime::world_ready()=(gate==0);',
     '''cst_runtime::world_ready()=(gate==0);
         cst_hud_frame_live=(gate==0)&&level.cst_hud_world.ready();
-        if(!cst_hud_frame_live)font.reset();''')
+        if(!cst_hud_frame_live)font.reset();
+        if(level.cst_hud_world.replication_blocked()){
+            cst_runtime::world_ready()=false;
+            return;
+        }''')
 # In the pinned engine a throttled level-path retry set the shared pending
 # flag without queuing a delegate. Only successful submission has a callback.
 builder=root/"level_path_builder.h"
@@ -4165,3 +4169,13 @@ for doc in (Path("ci-runtime/CST_0.78.0_README.txt"),Path("ci-runtime/CST_README
     with doc.open("a",encoding="utf-8") as f:
         f.write("\n0.78.0: Stabilization Release candidate, source updates 0.77.1–0.77.9. Русский пункт «Кооператив» в главном меню; английский для английской локализации. См. STABILIZATION_RELEASE_0780.md. Компиляция и игровая проверка обязательны перед публикацией.\n")
 print("CST 0.78.0 Stabilization Release source candidate applied")
+
+
+# 0.78.1 Crash & Save Reload Fix: source milestone only.
+# Block native replication during world removal and reject late pose responses.
+copyfile("ci/cst_reload_guard.hpp","src/cst_reload_guard.hpp")
+copyfile("ci/save_reload_guard_test.cpp","tests/save_reload_guard_test.cpp")
+with Path("CMakeLists.txt").open("a",encoding="utf-8") as f:
+    f.write("\nadd_executable(cst_save_reload_guard_test tests/save_reload_guard_test.cpp)\nadd_test(NAME save_reload_guard COMMAND cst_save_reload_guard_test)\n")
+copyfile("ci/CRASH_SAVE_RELOAD_0781.md","ci-runtime/CRASH_SAVE_RELOAD_0781.md")
+print("CST 0.78.1 Crash & Save Reload Fix source milestone applied")
