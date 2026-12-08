@@ -21,8 +21,12 @@ def expected_patched_header(source, target, expected_edits):
     result = read(source)
     overlay = ast.parse(read("ci/cst660.py"), filename="ci/cst660.py")
     applied = 0
-    # Explicitly recognize the two-folder entity overlay and root-relative
-    # native include; all other audited paths use literal top-level edits.
+    # Explicitly recognize the two-folder entity overlay, the native include,
+    # and the stabilization loops. No overlay code is executed.
+    folder_headers = {
+        "ci/cst_population.hpp": ("(Path('engine'), root)", "folder / 'cst_population.hpp'"),
+        "ci/cst_quest_execution.hpp": ("(Path('src'), root)", "folder / 'cst_quest_execution.hpp'"),
+    }
     calls = []
     for node in overlay.body:
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
@@ -35,6 +39,17 @@ def expected_patched_header(source, target, expected_edits):
                                 ast.unparse(node.iter) == "(Path('engine'), root)",
                                 "Unexpected entity overlay target folders")
                         calls.extend(s.value for s in node.body if isinstance(s, ast.Expr) and isinstance(s.value, ast.Call))
+        elif isinstance(node, ast.For) and source in folder_headers:
+            folders, destination = folder_headers[source]
+            for stmt in node.body:
+                if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call):
+                    continue
+                call = stmt.value
+                if (isinstance(call.func, ast.Name) and call.func.id == "edit" and call.args
+                        and ast.unparse(call.args[0]) == destination):
+                    require(ast.unparse(node.target) == "folder" and ast.unparse(node.iter) == folders,
+                            "Unexpected stabilization overlay target folders: " + source)
+                    calls.append(call)
     for call in calls:
         if not isinstance(call.func, ast.Name) or call.func.id != "edit" or not call.args:
             continue
@@ -44,6 +59,8 @@ def expected_patched_header(source, target, expected_edits):
             matches = isinstance(path, ast.Name) and path.id == "entity"
         elif source == "ci/cst_entity_engine.inc":
             matches = ast.unparse(path) == "root / 'cst_entity_engine.inc'"
+        elif source in folder_headers:
+            matches = ast.unparse(path) == folder_headers[source][1]
         if not matches:
             continue
         require(len(call.args) == 3 and not call.keywords, "Unexpected header edit signature: " + target)
@@ -121,8 +138,6 @@ def audit():
         "ci/cst_player_equipment.hpp": "src/cst_player_equipment.hpp",
         "ci/cst_native_player_lifetime.hpp": "engine/cst_native_player_lifetime.hpp",
         "ci/cst_native_remote_object.inc": "upstream/src/xrGame/cst_native_remote_object.inc",
-        "ci/cst_population.hpp": "engine/cst_population.hpp",
-        "ci/cst_quest_execution.hpp": "src/cst_quest_execution.hpp",
         "ci/cst_quest_progress.hpp": "src/cst_quest_progress.hpp",
         "ci/cst_netopt.hpp": "src/cst_netopt.hpp",
         "ci/native_player_lifetime_test.cpp": "tests/native_player_lifetime_test.cpp",
@@ -141,14 +156,17 @@ def audit():
         "src/cst_world_archive.hpp": ("ci/cst_world_archive.hpp", 1),
         "engine/cst_entity_replication.hpp": ("ci/cst_entity_replication.hpp", 2),
         "upstream/src/xrGame/cst_entity_replication.hpp": ("ci/cst_entity_replication.hpp", 2),
-        "upstream/src/xrGame/cst_entity_engine.inc": ("ci/cst_entity_engine.inc", 7),
+        "upstream/src/xrGame/cst_entity_engine.inc": ("ci/cst_entity_engine.inc", 9),
+        "engine/cst_population.hpp": ("ci/cst_population.hpp", 1),
+        "upstream/src/xrGame/cst_population.hpp": ("ci/cst_population.hpp", 1),
+        "src/cst_quest_execution.hpp": ("ci/cst_quest_execution.hpp", 1),
+        "upstream/src/xrGame/cst_quest_execution.hpp": ("ci/cst_quest_execution.hpp", 1),
     }
     for target, (source, count) in patched.items():
         require(read(target) == expected_patched_header(source, target, count),
                 "Unexpected generated header: " + target)
     for name in ("cst_native_inventory.hpp", "cst_player_equipment.hpp",
-                 "cst_native_player_lifetime.hpp", "cst_population.hpp",
-                 "cst_quest_execution.hpp", "cst_quest_progress.hpp"):
+                 "cst_native_player_lifetime.hpp", "cst_quest_progress.hpp"):
         require(digest("ci/" + name) == digest("upstream/src/xrGame/" + name),
                 "Stale native generated header: " + name)
     for marker in ('op=="CAMPAIGNRECOVERY"', 'op=="NATIVEINVCHANGES"',
