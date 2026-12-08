@@ -15,6 +15,36 @@ for path in sorted((root / "ci").glob("*.py")):
 for name in re.findall(r"^\s+python (ci/[\w_]+\.py)(?:\s|$)", workflow, re.M):
     assert (root / name).is_file(), f"Missing workflow source: {name}"
 assert (root / "Clear_Sky_Together_0.10.0_Cloud_Build.zip").is_file()
+def expected_rest_source(name, expected_edits):
+    """Reconstruct only the declared literal rest-animation patches.
+    Never execute the overlay or relax exact generated-source comparison.
+    """
+    canonical = (root / "ci" / name).read_text(encoding="utf-8")
+    overlay = ast.parse((root / "ci/cst660.py").read_text(encoding="utf-8"))
+    changes = []
+    for node in ast.walk(overlay):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != "edit":
+            continue
+        if not node.args:
+            continue
+        target = node.args[0]
+        if not (isinstance(target, ast.BinOp) and isinstance(target.op, ast.Div)
+                and isinstance(target.left, ast.Name) and target.left.id in ("root", "folder")
+                and isinstance(target.right, ast.Constant) and target.right.value == name):
+            continue
+        assert len(node.args) == 3 and not node.keywords, (name, node.lineno)
+        old, new = map(ast.literal_eval, node.args[1:])
+        assert isinstance(old, str) and isinstance(new, str) and old, (name, node.lineno)
+        changes.append((node.lineno, old, new))
+    assert len(changes) == expected_edits, (name, "unexpected rest patch count", len(changes))
+    for line, old, new in sorted(changes):
+        assert canonical.count(old) == 1, (name, "invalid rest patch", line)
+        canonical = canonical.replace(old, new)
+    return canonical
+
+# Check patch anchors even in the initial source-only preflight.
+expected_rest_adapter = expected_rest_source("cst_stalker_rest_animation.inc", 6)
+expected_rest_header = expected_rest_source("cst_npc_rest_animation.hpp", 3)
 if "--generated" in sys.argv:
     for name, marker in {
         "CMakeLists.txt": "VERSION 0.78.0",
@@ -365,7 +395,10 @@ if "--generated" in sys.argv:
     animation = (root / "upstream/src/xrGame/cst_stalker_rest_animation.inc").read_text(encoding="utf-8")
     # Verify the native adapter and exercise flag policy in npc_binding_test.
     assert "ID_Cycle_Safe" in animation
-    assert animation == (root / "ci/cst_stalker_rest_animation.inc").read_text(encoding="utf-8")
+    assert animation == expected_rest_adapter, "Generated rest adapter differs from reviewed overlay result"
+    assert "m_cst_rest_wait_fresh=true;" in animation
+    assert "cst_rest_animation::retain_interrupted_grant(" in animation
+    assert "object().cst_rest_parked()," in animation
     flags = "(def->flags&{})!=0"
     flag_args = ",".join(flags.format(f) for f in ("esmStopAtEnd", "esmFX", "esmRootMover", "esmNoMix"))
     assert "definition_allowed(name," + flag_args + ")" in "".join(animation.split())
@@ -393,8 +426,9 @@ if "--generated" in sys.argv:
         guard = name.upper().replace(".HPP", "_HPP_INCLUDED")
         canonical = (root / "ci" / name).read_text(encoding="utf-8")
         assert canonical.startswith("#ifndef " + guard + "\n#define " + guard + "\n"), name
+        expected_source = expected_rest_header if name == "cst_npc_rest_animation.hpp" else canonical
         for directory in ("src", "engine", "upstream/src/xrGame"):
-            assert (root / directory / name).read_text(encoding="utf-8") == canonical, (directory, name)
+            assert (root / directory / name).read_text(encoding="utf-8") == expected_source, (directory, name)
     assert "confirmed.script_visual" in movement_hook and "activity_eligible(local,remote)" in movement_hook
     assert "activity_visual=%u" in movement_hook and "[CST NPC activity]" in animation
     assert "confirmed.props_visual" in movement_hook and "props_eligible(local,remote)" in movement_hook
