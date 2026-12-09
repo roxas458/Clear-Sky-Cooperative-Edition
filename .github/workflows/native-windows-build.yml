@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: cst-native-build-${{ github.ref }}
+  group: csce-native-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   windows:
@@ -39,6 +39,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/native_source.py validate
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_compatibility.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/build_native_ui_asset.py --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/release_package_test.py
@@ -49,12 +51,14 @@ jobs:
         if: ${{ !inputs.source_only }}
       - uses: NuGet/setup-nuget@v2
         if: ${{ !inputs.source_only }}
-      - name: Build and test CST
+      - name: Build and test CSCE
         if: ${{ !inputs.source_only }}
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Debug
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_compatibility.py --dll build/Debug/csce_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/run_all.py build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -168,6 +172,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_compatibility.py --dll build/Release/csce_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Restore engine dependencies
         if: ${{ !inputs.source_only }}
         working-directory: upstream
@@ -210,6 +216,8 @@ jobs:
           Remove-Item -Force out/fsgame.ltx -ErrorAction SilentlyContinue
           Copy-Item ci-runtime/* out/
           python ci/build_native_ui_asset.py out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/native_compatibility.py --dll out/bin/csce_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & out/bin/csce_launcher.exe --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

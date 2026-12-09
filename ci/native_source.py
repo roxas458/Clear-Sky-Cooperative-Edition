@@ -1,4 +1,4 @@
-"""Restore checked-in native engine files and validate the active CST source tree."""
+"""Restore checked-in native engine files and validate the active CSCE source tree."""
 import argparse
 import ast
 import hashlib

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.79.9 — Native Build & Compatibility Validation
+- Check the migrated engine and required source paths, workflow scripts, runtime files and package naming.
+- Preserve and verify all 70 legacy C ABI declarations and resolve the matching exports in Debug, Release and packaged DLLs.
+- Request the full Windows x64 build, wire and CTest regressions, engine and package validation.
+- Windows build result and in-game acceptance remain pending. No 0.80.0 release yet.
+
 ## 0.79.8 — Complete CSCE Rebranding
 - Migrate source filenames, CMake targets, executable/DLL names, namespaces and diagnostics.
 - Preserve legacy C ABI, environment, protocol, console commands and save formats.

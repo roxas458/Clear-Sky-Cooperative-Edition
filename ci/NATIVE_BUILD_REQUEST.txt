@@ -1,0 +1,4 @@
+CSCE 0.79.9 — Native Build & Compatibility Validation
+Requested full Windows x64 Debug/Release, CTest, TCP/DLL and OpenXRay integration build.
+Source baseline: 9e452966d062bfb3829fa76c9845ee23265979c0
+Retain experimental distribution 0.79.0 until validation; no automatic release.
