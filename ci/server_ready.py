@@ -29,3 +29,14 @@ def wait_ready(proc, port, timeout=12):
             last=type(error).__name__
         time.sleep(min(.05,max(0,deadline-time.monotonic())))
     raise RuntimeError(f"CST {VERSION} did not become ready: {last}")
+
+
+def check_banner(process):
+    line = process.stdout.readline()
+    if isinstance(line, bytes):
+        line = line.decode("ascii")
+    _, address, port, *options = process.args
+    host = options[0] if options else "migration"
+    expected = f"Clear Sky: Cooperative Edition {VERSION} | {address}:{port} | host policy: {host}"
+    if line.rstrip("\r\n") != expected:
+        raise AssertionError(f"Expected server banner {expected!r}, received {line!r}")

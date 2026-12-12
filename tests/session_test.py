@@ -1,4 +1,5 @@
 """Integration test: shared telemetry, host-only world metadata, stale state removal."""
+from server_banner import check_banner
 import ctypes as C
 import socket
 import subprocess
@@ -44,7 +45,7 @@ def connection():
     return s, f, cmd
 
 try:
-    assert "Clear Sky Together 0.79.0" in server.stdout.readline()
+    check_banner(server)
     h, hf, host = connection()
     try:
         assert host("JOIN Host") == "OK JOIN 1 1"

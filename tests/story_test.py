@@ -1,4 +1,5 @@
 """CST 0.15 story journal regression over TCP and the actual bridge DLL."""
+from server_banner import check_banner
 import ctypes as C
 import socket
 import subprocess
@@ -29,7 +30,7 @@ def status():
     return buf.value.decode() if bridge.cst_story_status(buf,len(buf))>0 else ""
 def rev(s):return int(s.split()[1])
 try:
-    assert "Clear Sky Together 0.79.0" in server.stdout.readline()
+    check_banner(server)
     with ExitStack() as stack:
         def conn(name):
             sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))

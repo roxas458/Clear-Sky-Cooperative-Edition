@@ -1,11 +1,12 @@
 """Atomic position/snapshot commands must retain legacy validation and map lifecycle."""
+from server_banner import check_banner
 import socket,subprocess,sys
 from contextlib import ExitStack
 with socket.socket() as reserve:
     reserve.bind(("127.0.0.1",0));port=reserve.getsockname()[1]
 proc=subprocess.Popen([sys.argv[1],"127.0.0.1",str(port),"Host"],stdout=subprocess.PIPE,text=True)
 try:
-    assert "0.79.0" in proc.stdout.readline()
+    check_banner(proc)
     with ExitStack() as stack:
         def conn():
             sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))

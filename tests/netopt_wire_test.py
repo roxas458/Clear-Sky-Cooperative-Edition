@@ -1,4 +1,5 @@
 """Verify negotiated snapshot reuse with real TCP and DLL; no latency claims."""
+from server_banner import check_banner
 import ctypes as C
 import os
 import pathlib
@@ -35,7 +36,7 @@ def stats():
     return dict(word.split("=",1) for word in metrics.value.decode().split()[1:])
 
 try:
-    assert "0.79.0" in proc.stdout.readline()
+    check_banner(proc)
     with ExitStack() as stack:
         def conn(name):
             sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=5))

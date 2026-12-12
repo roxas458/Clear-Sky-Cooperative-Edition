@@ -1,4 +1,5 @@
 """Round-trip binary native-save fixtures through server and actual bridge DLL."""
+from server_banner import check_banner
 import ctypes as C
 from contextlib import ExitStack
 from pathlib import Path
@@ -39,7 +40,7 @@ def connect(stack,name):
     return command
 data=struct.pack("<III",0xffffffff,7,25000)+bytes(range(256))*37
 try:
-    assert b"0.79.0" in server.stdout.readline()
+    check_banner(server)
     with tempfile.TemporaryDirectory() as td, ExitStack() as stack:
         root=Path(td)
         original=root/"original.sav";original.write_bytes(data)

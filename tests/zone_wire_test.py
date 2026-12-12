@@ -1,4 +1,5 @@
 """Cross-map census TCP/bridge integration regression."""
+from server_banner import check_banner
 import ctypes as C
 import socket, subprocess, sys, time
 from contextlib import ExitStack
@@ -64,7 +65,7 @@ def verify_reload_order():
             bridge.cst_stop()
 
 try:
-    assert "Clear Sky Together 0.79.0" in server.stdout.readline()
+    check_banner(server)
     verify_reload_order()
     with ExitStack() as stack:
         def conn(name):

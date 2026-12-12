@@ -1,3 +1,4 @@
+from server_banner import check_banner
 import socket, subprocess, sys, time, ctypes as C
 from contextlib import ExitStack
 with socket.socket() as reserve:
@@ -16,7 +17,7 @@ def wait(fn):
         time.sleep(.025)
     raise AssertionError('timeout')
 try:
-    assert 'Clear Sky Together' in server.stdout.readline()
+    check_banner(server)
     with ExitStack() as stack:
         def conn():
             s=stack.enter_context(socket.create_connection(('127.0.0.1',port),timeout=3));f=stack.enter_context(s.makefile('rwb'))

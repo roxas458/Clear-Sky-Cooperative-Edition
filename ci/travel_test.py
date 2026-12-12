@@ -5,6 +5,7 @@ import subprocess
 import sys
 import time
 from contextlib import ExitStack
+from server_ready import check_banner
 
 with socket.socket() as reserve:
     reserve.bind(("127.0.0.1", 0))
@@ -26,7 +27,7 @@ def wait(check):
     raise AssertionError("timed out")
 
 try:
-    assert b"Clear Sky Together" in server.stdout.readline()
+    check_banner(server)
     with ExitStack() as stack:
         def connect(name):
             sock = stack.enter_context(socket.create_connection(("127.0.0.1", port), timeout=4))

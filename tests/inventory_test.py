@@ -1,4 +1,5 @@
 """CST shared inventory regression through actual server and DLL."""
+from server_banner import check_banner
 import ctypes as C
 import socket
 import subprocess
@@ -39,7 +40,7 @@ def command(s):
     return wait(response)
 
 try:
-    assert "Clear Sky Together 0.79.0" in server.stdout.readline()
+    check_banner(server)
     with ExitStack() as stack:
         def conn(name):
             sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))

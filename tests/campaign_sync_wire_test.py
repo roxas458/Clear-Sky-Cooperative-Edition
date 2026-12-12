@@ -1,4 +1,5 @@
 """Verify full journal readiness and expanded objective events over TCP/DLL."""
+from server_banner import check_banner
 import ctypes as C
 import socket,subprocess,sys,time
 from contextlib import ExitStack
@@ -27,7 +28,7 @@ def status():
     return status_buf.value.decode() if dll.cst_story_status(status_buf,len(status_buf))>0 else ""
 def rev(s):return int(s.split()[1])
 try:
-    assert "0.79.0" in proc.stdout.readline()
+    check_banner(proc)
     with ExitStack() as stack:
         sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))
         stream=stack.enter_context(sock.makefile("rwb"))

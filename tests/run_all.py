@@ -8,4 +8,4 @@ if not server.is_file() or not lib.is_file():sys.exit('Build Debug server and br
 subprocess.run(['ctest','--test-dir',str(build),'-C','Debug','--output-on-failure'],check=True)
 for test,args in [('integration.py',[server]),('bridge_test.py',[server,lib]),('pose_test.py',[server,lib]),('patch_test.py',[]),('world_test.py',[server,lib]),('authority_test.py',[server]),('alpha_test.py',[])]:
     subprocess.run([sys.executable,str(root/'tests'/test),*map(str,args)],check=True)
-print('PASS: all standalone test suites (4 CTest + 7 Python)')
+print('PASS: all standalone test suites (CTest + 7 Python)')

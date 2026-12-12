@@ -1,3 +1,4 @@
+from server_banner import check_banner
 import socket, subprocess, sys, time
 from contextlib import ExitStack
 
@@ -6,7 +7,7 @@ with socket.socket() as reserve:
     port = reserve.getsockname()[1]
 server = subprocess.Popen([sys.argv[1], '127.0.0.1', str(port)], stdout=subprocess.PIPE, text=True)
 try:
-    assert 'Clear Sky Together' in server.stdout.readline()
+    check_banner(server)
     with ExitStack() as stack:
         def connect():
             sock = stack.enter_context(socket.create_connection(('127.0.0.1',port), timeout=3))

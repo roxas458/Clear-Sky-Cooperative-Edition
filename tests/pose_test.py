@@ -1,9 +1,16 @@
+from server_banner import check_banner
 import ctypes as C, socket, subprocess, sys, time
 with socket.socket() as s:
     s.bind(('127.0.0.1',0)); port=s.getsockname()[1]
 def launch():
     p=subprocess.Popen([sys.argv[1],'127.0.0.1',str(port)],stdout=subprocess.PIPE,text=True)
-    assert 'Clear Sky Together' in p.stdout.readline(); return p
+    try:
+        check_banner(p)
+        return p
+    except Exception:
+        p.terminate()
+        p.wait(timeout=5)
+        raise
 server=launch()
 b=C.CDLL(sys.argv[2]); b.cst_start.argtypes=[C.c_char_p,C.c_uint,C.c_char_p]; b.cst_pose.argtypes=[C.c_char_p]+[C.c_float]*4+[C.c_uint]*2
 class Pose(C.Structure):

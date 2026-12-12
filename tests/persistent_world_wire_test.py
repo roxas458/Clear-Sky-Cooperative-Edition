@@ -3,6 +3,7 @@
 This test uses synthetic save headers and simulated native item acknowledgements.
 It does not prove that X-Ray loads a particular save or merges player inventories.
 """
+from server_banner import check_banner
 import os
 import pathlib
 import socket
@@ -27,7 +28,7 @@ with tempfile.TemporaryDirectory() as td:
         if persistent:args.append("--persistent")
         proc=subprocess.Popen(args,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         try:
-            assert "0.79.0" in proc.stdout.readline()
+            check_banner(proc)
             yield p,proc
         finally:
             if proc.poll() is None:proc.kill()

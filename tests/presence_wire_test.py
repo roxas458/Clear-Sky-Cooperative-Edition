@@ -1,4 +1,5 @@
 """Verify live faction changes, death flag, hide and old ABI with real DLL/server."""
+from server_banner import check_banner
 import ctypes as C
 import socket,subprocess,sys,time
 from contextlib import ExitStack
@@ -30,7 +31,7 @@ def wait(fn):
     raise AssertionError("timed out")
 
 try:
-    assert "0.79.0" in proc.stdout.readline()
+    check_banner(proc)
     with ExitStack() as stack:
         sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))
         stream=stack.enter_context(sock.makefile("rwb"))

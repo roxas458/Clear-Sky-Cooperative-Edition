@@ -1,4 +1,5 @@
 """Real TCP test of detailed NPC snapshots and host authority."""
+from server_banner import check_banner
 import socket
 import subprocess
 import sys
@@ -9,7 +10,7 @@ with socket.socket() as reserve:
     port=reserve.getsockname()[1]
 server=subprocess.Popen([sys.argv[1],"127.0.0.1",str(port),"Host"],stdout=subprocess.PIPE,text=True)
 try:
-    assert "Clear Sky Together 0.79.0" in server.stdout.readline()
+    check_banner(server)
     with ExitStack() as stack:
         def conn():
             sock=stack.enter_context(socket.create_connection(("127.0.0.1",port),timeout=4))

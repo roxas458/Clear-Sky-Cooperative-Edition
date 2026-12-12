@@ -1,3 +1,4 @@
+from server_banner import check_banner
 import ctypes as C, socket, subprocess, sys, time
 with socket.socket() as reserve:
     reserve.bind(('127.0.0.1',0)); port=reserve.getsockname()[1]
@@ -17,7 +18,7 @@ def wait(fn):
         time.sleep(.05)
     raise AssertionError(status())
 try:
-    assert 'Clear Sky Together' in server.stdout.readline()
+    check_banner(server)
     assert not b.cst_start(b'127.0.0.1',port,b'bad name')
     assert b.cst_start(b'127.0.0.1',port,b'Scar')
     assert not b.cst_tick(b'marsh',float('nan'),0,0)

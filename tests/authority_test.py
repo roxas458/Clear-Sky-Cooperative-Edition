@@ -1,11 +1,12 @@
 """Fixed host can reconnect; guests never inherit authority."""
+from server_banner import check_banner
 import socket, subprocess, sys, time
 from contextlib import ExitStack
 with socket.socket() as reserve:
     reserve.bind(('127.0.0.1',0)); port=reserve.getsockname()[1]
 server=subprocess.Popen([sys.argv[1],'127.0.0.1',str(port),'Host'],stdout=subprocess.PIPE,text=True)
 try:
-    assert 'Clear Sky Together' in server.stdout.readline()
+    check_banner(server)
     with ExitStack() as stack:
         def conn():
             s=stack.enter_context(socket.create_connection(('127.0.0.1',port),timeout=3)); f=stack.enter_context(s.makefile('rwb'))
