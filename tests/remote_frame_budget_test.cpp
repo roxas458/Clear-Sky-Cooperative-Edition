@@ -31,9 +31,23 @@ int main(){
     CHECK(!same_keys(List{"torch","artifact"},items));
     CHECK(!same_keys(List{},items));
     items.clear();CHECK(same_keys(List{},items));
-    for(unsigned mask=0;mask<32;++mask){
-        const bool transition=mask&1,torso=mask&2,before=mask&4,after=mask&8,alive=mask&16;
-        CHECK(force_bones(transition,torso,before,after,alive)==(mask!=16));
+    struct Counter {
+        unsigned resets=0,exact=0,normal=0;
+        void CalculateBones_Invalidate(){++resets;}
+        void CalculateBones(bool immediate){if(immediate)++exact;else ++normal;}
+    } calls;
+    for(unsigned mask=0;mask<16;++mask){
+        const bool legs=mask&1,torso=mask&2,attached=mask&4,held=mask&8;
+        const auto update=bone_update(legs,torso,attached,held);
+        CHECK((update==BoneUpdate::invalidate)==(legs||torso));
+        CHECK((update==BoneUpdate::exact)==(!legs&&!torso&&(attached||held)));
+        CHECK((update==BoneUpdate::native)==(mask==0));
     }
-    std::cout<<"PASS remote frame cache, attachment keys and conservative bone refresh (10000 repeated reads, 32 states)\n";
+    refresh(calls,bone_update(true,true,true,true));
+    for(unsigned i=0;i<10000;++i)refresh(calls,bone_update(false,false,true,true));
+    CHECK(calls.resets==1&&calls.exact==10001&&!calls.normal);
+    refresh(calls,bone_update(false,true,false,false));
+    refresh(calls,bone_update(false,false,false,false));
+    CHECK(calls.resets==2&&calls.exact==10002&&calls.normal==1);
+    std::cout<<"PASS 10000 stable equipped updates with exact transforms and no repeat invalidation\n";
 }

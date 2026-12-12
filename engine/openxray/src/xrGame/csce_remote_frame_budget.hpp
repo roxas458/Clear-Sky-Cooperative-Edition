@@ -32,10 +32,17 @@ bool same_keys(const List& desired,const Map& existing){
         if(std::find(desired.begin(),desired.end(),row.first)==desired.end())return false;
     return true;
 }
-// Preserve exact bone updates for transitions and attachment transforms.
-// Otherwise let the renderer's CalculateBones use its own update cadence.
-inline bool force_bones(bool transition,bool torso_changed,bool equipped_before,
-                        bool equipped_after,bool alive){
-    return transition||torso_changed||equipped_before||equipped_after||!alive;
+// OpenXRay keeps a same-tick cache even for CalculateBones(TRUE).
+// Invalidating it also resets the bounding-box schedule. Only a new
+// animation can make the pose computed earlier in this tick obsolete.
+enum class BoneUpdate { native, exact, invalidate };
+inline BoneUpdate bone_update(bool legs_changed,bool torso_changed,bool attached,bool held){
+    if(legs_changed||torso_changed)return BoneUpdate::invalidate;
+    return attached||held?BoneUpdate::exact:BoneUpdate::native;
+}
+template<class Skeleton>
+void refresh(Skeleton& bones,BoneUpdate update){
+    if(update==BoneUpdate::invalidate)bones.CalculateBones_Invalidate();
+    bones.CalculateBones(update!=BoneUpdate::native);
 }
 }

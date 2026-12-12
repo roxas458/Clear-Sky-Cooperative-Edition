@@ -7,6 +7,7 @@
 #include "Torch.h"
 #include "xrServerEntities/clsid_game.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
+#include "Include/xrRender/animation_blend.h"
 #include "csce_native_player_lifetime.hpp"
 #include "csce_engine_opt.hpp"
 #include "csce_remote_frame_budget.hpp"
@@ -77,7 +78,7 @@ class CstRemotePlayerObject final : public CGameObject {
     csce_native_player::MotionFilter motion_filter_;
     csce_remote_perf::WireCache<csce_equipment::Presentation> appearance_cache_;
     csce_engine_opt::Timings pose_perf_,bone_perf_;
-    uint64_t appearance_hits_=0,attachment_layout_changes_=0,bone_forced_=0,bone_native_=0;
+    uint64_t appearance_hits_=0,attachment_layout_changes_=0,bone_forced_=0,bone_native_=0,bone_exact_=0;
     std::chrono::steady_clock::time_point next_perf_log_{};
     void report_pose_perf(std::chrono::steady_clock::time_point started){
         const auto now=std::chrono::steady_clock::now();
@@ -87,16 +88,16 @@ class CstRemotePlayerObject final : public CGameObject {
             next_perf_log_=now+std::chrono::seconds(5);return;
         }
         if(now<next_perf_log_)return;
-        Msg("[CSCE perf remote] peer=%u calls=%llu pose_mean_us=%llu pose_peak_us=%llu bones_mean_us=%llu bones_peak_us=%llu cache_hits=%llu layout_changes=%llu bone_forced=%llu bone_native=%llu",
+        Msg("[CSCE perf remote] peer=%u calls=%llu pose_mean_us=%llu pose_peak_us=%llu bones_mean_us=%llu bones_peak_us=%llu cache_hits=%llu layout_changes=%llu bone_forced=%llu bone_native=%llu bone_exact=%llu",
             peer_identity_.peer().connection,
             (unsigned long long)pose_perf_.calls,(unsigned long long)pose_perf_.mean(),
             (unsigned long long)pose_perf_.peak_us,(unsigned long long)bone_perf_.mean(),
             (unsigned long long)bone_perf_.peak_us,(unsigned long long)appearance_hits_,
             (unsigned long long)attachment_layout_changes_,(unsigned long long)bone_forced_,
-            (unsigned long long)bone_native_);
+            (unsigned long long)bone_native_,(unsigned long long)bone_exact_);
         next_perf_log_=now+std::chrono::seconds(5);
         pose_perf_={};bone_perf_={};
-        appearance_hits_=attachment_layout_changes_=bone_forced_=bone_native_=0;
+        appearance_hits_=attachment_layout_changes_=bone_forced_=bone_native_=bone_exact_=0;
     }
     csce_native_player::Fresh interaction_fresh_;
     std::string peer_name_,peer_faction_;
@@ -106,6 +107,22 @@ class CstRemotePlayerObject final : public CGameObject {
     bool full_body_phase_=false;
     csce_player_anim::Movement movement_;
     csce_player_anim::Cycle previous_cycle_=csce_player_anim::Cycle::idle;
+    csce_player_anim::Stride previous_stride_=csce_player_anim::Stride::forward;
+    csce_animation_recovery::LoopCheck loop_check_;
+    static bool lost_loop(IKinematicsAnimated& anim,MotionID cycle){
+        if(!cycle.valid())return false;
+        auto* def=anim.LL_GetMotionDef(cycle);
+        if(!def)return false;
+        return csce_animation_recovery::missing_loop(def->StopAtEnd(),def->bone_or_part,
+            u16(-1),MAX_PARTS,[&](unsigned part){
+                for(u32 n=0;n<anim.LL_PartBlendsCount(part);++n){
+                    const auto* blend=anim.LL_PartBlend(part,n);
+                    if(blend&&blend->channel==0&&blend->motionID==cycle&&
+                       blend->blend_state()==CBlend::eAccrue&&blend->playing)return true;
+                }
+                return false;
+            });
+    }
     MotionID locomotion_cycle_;
     bool pose_cycle_initialized_=false,cycle_started_=false;
     unsigned cycle_reported_=0;
@@ -522,14 +539,22 @@ public:
         // Animation selection is visual only: it never changes the network pose.
         using namespace csce_player_anim;
         const double seconds=std::chrono::duration<double>(pose_started.time_since_epoch()).count();
-        if(!p.alive)movement_.clear();
-        const auto gait=p.alive?movement_.update(p.motion,p.x,p.z,seconds):Gait::idle;
-        const auto desired=select(gait,p.alive?static_cast<unsigned>(grounding):0u,p.alive?p.motion:0u);
-        const bool transition=!pose_cycle_initialized_||desired!=previous_cycle_||locomotion_retry_.due(seconds);
-        const bool equipped_before=!attachments_.empty()||held_.visual;
+        const auto gait=movement_.update(p.motion,p.x,p.z,seconds,p.yaw);
+        const auto desired=select(gait,static_cast<unsigned>(grounding),p.motion);
+        const auto direction=leg_direction(desired,movement_.direction());
+        if(loop_check_.due(seconds)){
+            if(cycle_started_&&lost_loop(*anim,locomotion_cycle_))cycle_started_=false;
+            if(!full_body_phase_&&lost_loop(*anim,torso_cycle_)){
+                torso_cycle_.invalidate();torso_motion_=~0u;
+            }
+        }
+        const bool transition=!pose_cycle_initialized_||desired!=previous_cycle_||
+            direction!=previous_stride_||(!cycle_started_&&!locomotion_retry_.pending())||
+            locomotion_retry_.due(seconds);
+        bool legs_changed=false;
         if(transition){
             const bool was_full_body=full_body_phase_;
-            const auto preferred=candidates(desired);
+            const auto preferred=candidates(desired,direction);
             const char* used=nullptr;
             bool failed_start=false;
             const bool recovering=locomotion_retry_.pending();
@@ -549,7 +574,7 @@ public:
                         return anim->LL_PlayCycle(static_cast<u16>(part),cycle,mix,nullptr,nullptr)!=nullptr;
                     }):anim->PlayCycle(cycle,mix)!=nullptr;
                     if(!started){failed_start=true;return false;}
-                    locomotion_cycle_=cycle;cycle_started_=true;
+                    locomotion_cycle_=cycle;cycle_started_=true;legs_changed=true;
                 }
                 full_body_phase_=all;used=name;
                 return true;
@@ -560,7 +585,7 @@ public:
             };
             bool played=try_names(preferred);
             const auto ground_cycle=select(gait,0,p.motion);
-            if(!played&&ground_cycle!=desired)played=try_names(candidates(ground_cycle));
+            if(!played&&ground_cycle!=desired)played=try_names(candidates(ground_cycle,movement_.direction()));
             if(!played&&desired!=Cycle::idle)played=try_names(candidates(Cycle::idle));
             const unsigned bit=1u<<static_cast<unsigned>(desired);
             const bool retry_needed=!played||failed_start;
@@ -578,7 +603,7 @@ public:
                 const auto* def=head.valid()?anim->LL_GetMotionDef(head):nullptr;
                 if(def&&def->bone_or_part<MAX_PARTS)anim->PlayCycle(head,TRUE);
             }
-            previous_cycle_=desired;pose_cycle_initialized_=true;
+            previous_cycle_=desired;previous_stride_=direction;pose_cycle_initialized_=true;
         }
         const unsigned visual_motion=gait==Gait::crouch_idle||gait==Gait::crouch_walk?4u:
             gait==Gait::sprint?3u:gait==Gait::run?2u:gait==Gait::walk?1u:0u;
@@ -587,12 +612,13 @@ public:
         anim->UpdateTracks();
         if(auto* bones=Visual()->dcast_PKinematics()){
             csce_engine_opt::Measure measure(bone_perf_);
-            const bool equipped_after=p.alive&&(!observed.attachments.empty()||observed.held!="-");
-            if(csce_remote_perf::force_bones(transition,old_torso!=torso_cycle_,
-                equipped_before,equipped_after,p.alive)){
-                bones->CalculateBones_Invalidate();++bone_forced_;
-            }else ++bone_native_;
-            bones->CalculateBones();
+            using csce_remote_perf::BoneUpdate;
+            const auto update=csce_remote_perf::bone_update(legs_changed,old_torso!=torso_cycle_,
+                !observed.attachments.empty(),observed.held!="-");
+            if(update==BoneUpdate::invalidate)++bone_forced_;
+            else if(update==BoneUpdate::exact)++bone_exact_;
+            else ++bone_native_;
+            csce_remote_perf::refresh(*bones,update);
         }
         // Render, attachments and native body queries all use this exact
         // transform; do not smooth the collision shape independently.
@@ -621,13 +647,14 @@ public:
     }
     void net_Destroy() override {
         appearance_cache_.clear();
+        loop_check_.clear();previous_stride_=csce_player_anim::Stride::forward;
         movement_.clear();pose_cycle_initialized_=false;cycle_started_=false;
         locomotion_cycle_.invalidate();full_body_phase_=false;cycle_reported_=0;
         locomotion_retry_.clear();torso_retry_.clear();
         previous_cycle_=csce_player_anim::Cycle::idle;
         torso_motion_=~0u;torso_cycle_.invalidate();
         pose_perf_={};bone_perf_={};next_perf_log_={};
-        appearance_hits_=attachment_layout_changes_=bone_forced_=bone_native_=0;
+        appearance_hits_=attachment_layout_changes_=bone_forced_=bone_native_=bone_exact_=0;
         remove_recognition();
         clear_torch();clear_attachment();actor_state_={};adopted_=false;peer_identity_.clear();motion_filter_.clear();
         interaction_fresh_.clear();peer_name_.clear();peer_faction_.clear();

@@ -34,5 +34,20 @@ int main(){
     CHECK(std::strcmp(candidates(Cycle::crouch_walk)[0],"cr_walk_fwd_0")==0);
     CHECK(std::strcmp(candidates(Cycle::sprint)[0],"norm_escape_00")==0);
     CHECK(std::strcmp(candidates(Cycle::sprint)[1],"norm_run_fwd_0")==0);
-    std::cout<<"PASS buffered player gait and phase selection\n";
+    m.clear();m.update(2,0,0,1);
+    CHECK(m.update(2,.05f,0,1.02)==Gait::run&&m.direction()==Stride::right);
+    m.update(2,.1f,.05f,1.04);CHECK(m.direction()==Stride::right); // diagonal hold
+    m.update(2,.11f,.1f,1.06);CHECK(m.direction()==Stride::forward);
+    m.update(2,.11f,.05f,1.08);CHECK(m.direction()==Stride::backward);
+    m.update(2,.11f,.05f,1.09);CHECK(m.direction()==Stride::backward);
+    m.update(2,.1f,.1f,1.1,1.57079633f);CHECK(m.direction()==Stride::left);
+    m.update(2,.1f,.1f,1.6);CHECK(m.direction()==Stride::forward); // outage
+    m.update(2,-100,.1f,1.7);CHECK(m.direction()==Stride::forward); // discontinuity
+    CHECK(leg_direction(Cycle::landing,Stride::left)==Stride::forward);
+    CHECK(!std::strcmp(candidates(Cycle::run,Stride::backward)[0],"norm_run_back_0"));
+    CHECK(!std::strcmp(candidates(Cycle::walk,Stride::right)[0],"norm_walk_rs_0"));
+    CHECK(!std::strcmp(candidates(Cycle::crouch_walk,Stride::left)[0],"cr_walk_ls_0"));
+    CHECK(!std::strcmp(candidates(Cycle::sprint,Stride::left)[0],"norm_escape_ls_00"));
+    CHECK(!std::strcmp(candidates(Cycle::air,Stride::right)[0],"norm_jump_idle"));
+    std::cout<<"PASS buffered player gait, local stride, diagonal hysteresis and phase selection\n";
 }
