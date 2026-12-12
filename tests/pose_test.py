@@ -39,6 +39,14 @@ try:
         assert 'Friend marsh 3 4 5 |' in cmd('STATE') or cmd('STATE').endswith('Friend marsh 3 4 5')
         wait(lambda:b.cst_remote_poses(b'marsh',out,3)==1)
         assert out[0].name==b'Friend' and out[0].motion==3 and out[0].outfit==1 and out[0].yaw==2
+        # Keep the TCP connection open but stop sending poses. The other
+        # player's polling must not keep an abandoned model alive forever.
+        time.sleep(3.2)
+        assert "Friend marsh" not in cmd("STATE2")
+        wait(lambda:b.cst_remote_poses(b'marsh',out,3)==0)
+        assert cmd('POSE marsh 8 4 5 2 3 1')=='OK POSE'
+        wait(lambda:b.cst_remote_poses(b'marsh',out,3)==1)
+        assert out[0].x==8
         assert b.cst_clear_pose()
         wait(lambda:'Scar marsh' not in cmd('STATE2'))
     assert b.cst_pose(b'marsh',1,2,3,0,1,0)

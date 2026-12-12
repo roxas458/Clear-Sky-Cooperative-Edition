@@ -59,6 +59,16 @@ int main(){
         long_session.update({newcomer,first,second},1,now);
         CHECK(long_session.visible("marsh",now).size()==3);
     }
+    auto changed=first;changed.binding=601;changed.incarnation=2;
+    auto outdated=second;outdated.binding=1;
+    long_session.update({changed,outdated},1,60.95);
+    // Reject the whole frame. The first update must not leak into history.
+    long_session.update({first,second},1,60.96);
+    auto stable=long_session.visible("marsh",60.96);
+    CHECK(stable.size()==2&&stable[0].binding==1&&stable[1].binding==2);
+    auto third=first;third.id=601;third.binding=602;
+    long_session.update({first,second,third},1,60.97);
+    CHECK(long_session.visible("marsh",60.97).size()==3);
     auto duplicate=first;duplicate.x=42;
     long_session.update({first,duplicate,second},1,61.);
     CHECK(long_session.visible("marsh",61.).size()==3);

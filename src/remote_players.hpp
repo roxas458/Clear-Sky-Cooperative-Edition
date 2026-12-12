@@ -124,20 +124,30 @@ public:
         // Validate the entire snapshot before changing tracks or freshness.
         // Old generations must not evict an already respawned player.
         std::set<unsigned> present;
-        for(const auto& p:ps)
-            if(p.id!=self&&!present.insert(p.id).second)return;
-        auto proposed=life_history;
-        for(const auto& p:ps)
-            if(p.id!=self&&!proposed.accept(p.id,p.binding,p.incarnation,p.alive,p.level,present))return;
-        life_history=std::move(proposed);
-        if(received>=0&&now-received>1.5)tracks.clear();
-        std::map<unsigned,Track> next;
+        bool stable=true;
         for(const auto& p:ps){
             if(p.id==self)continue;
-            Track t;
-            auto it=tracks.find(p.id);
-            if(it!=tracks.end()&&!it->second.samples.empty()&&continuous(it->second.samples.back().pose,p)){
-                t=std::move(it->second);
+            if(!present.insert(p.id).second)return;
+            if(!life_history.matches(p.id,p.binding,p.incarnation,p.alive,p.level))stable=false;
+        }
+        // A session can remember 256 past participants. Only stage a copy
+        // when an identity really changes, never for ordinary movement.
+        if(!stable){
+            auto proposed=life_history;
+            for(const auto& p:ps)
+                if(p.id!=self&&!proposed.accept(p.id,p.binding,p.incarnation,p.alive,p.level,present))return;
+            life_history=std::move(proposed);
+        }
+        if(received>=0&&now-received>1.5)tracks.clear();
+        for(auto it=tracks.begin();it!=tracks.end();){
+            if(!present.count(it->first))it=tracks.erase(it);
+            else ++it;
+        }
+        for(const auto& p:ps){
+            if(p.id==self)continue;
+            auto& t=tracks[p.id];
+            if(!t.samples.empty()&&!continuous(t.samples.back().pose,p))t=Track{};
+            if(!t.samples.empty()){
                 auto gap=now-t.samples.back().time;
                 if(gap>0){
                     const double error=std::abs(gap-t.interval);
@@ -155,9 +165,8 @@ public:
             while(t.samples.size()>64||(t.samples.size()>2&&
                 now-t.samples[1].time>1.4&&t.samples[1].time<=t.playhead))
                 t.samples.pop_front();
-            next.emplace(p.id,std::move(t));
         }
-        tracks=std::move(next);received=now;
+        received=now;
     }
     std::vector<Pose> visible(const std::string& level,double now) const{
         std::vector<Pose> result;

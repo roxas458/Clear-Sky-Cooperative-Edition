@@ -151,9 +151,14 @@ bool token(const std::string& s) {
 bool end(std::istringstream& s) { s>>std::ws; return s.eof(); }
 std::string state_line(bool detailed,bool presence=false,bool replica=false,unsigned appearance=0) {
         std::ostringstream out; out.imbue(std::locale::classic()); out<<std::setprecision(7)<<"STATE "<<world.host;
-        for(const auto& [pid,p]:world.players) if(!p.level.empty()) { out<<" | P "<<pid<<' '<<p.name<<' '<<p.level<<' '<<p.x<<' '<<p.y<<' '<<p.z; if(detailed) out<<' '<<p.yaw<<' '<<p.motion<<' '<<p.outfit; if(presence)out<<' '<<p.faction<<' '<<p.alive;
+        const auto now=csce_sync::Clock::now();
+        for(const auto& [pid,p]:world.players) {
+            // A still-open socket is not a new pose. Use the same lease
+            // as PARTYREAD and the actor registry, even for legacy STATE.
+            if(p.level.empty()||now<p.presence_at||now-p.presence_at>std::chrono::seconds(3))continue;
+            out<<" | P "<<pid<<' '<<p.name<<' '<<p.level<<' '<<p.x<<' '<<p.y<<' '<<p.z; if(detailed) out<<' '<<p.yaw<<' '<<p.motion<<' '<<p.outfit; if(presence)out<<' '<<p.faction<<' '<<p.alive;
         if(replica){
-            const auto* binding=world.actor_registry.current(pid);
+            const auto* binding=world.actor_registry.current(pid,now);
             const bool fresh=binding&&binding->map==p.level&&binding->alive==p.alive;
             out<<' '<<(fresh?binding->binding:0)<<' '<<(fresh?binding->incarnation:0);
             if(appearance){

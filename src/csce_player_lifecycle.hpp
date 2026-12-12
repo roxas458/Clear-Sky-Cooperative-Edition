@@ -17,6 +17,15 @@ class History {
     std::uint64_t retired_floor_=0;
 public:
     void clear(){latest_.clear();retired_floor_=0;}
+    // Fast path for stable identities. Any mismatch still goes through the
+    // transactional validation below, including legacy and malformed rows.
+    bool matches(unsigned id,std::uint64_t binding,std::uint64_t incarnation,
+                 unsigned alive,const std::string& map)const{
+        auto i=latest_.find(id);
+        if(i==latest_.end())return false;
+        const auto& p=i->second;
+        return p.binding==binding&&p.incarnation==incarnation&&p.alive==alive&&p.map==map;
+    }
     bool accept(unsigned id,std::uint64_t binding,std::uint64_t incarnation,
                 unsigned alive,const std::string& map,
                 const std::set<unsigned>& present={}){
