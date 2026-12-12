@@ -3,7 +3,11 @@
 #include <iostream>
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<"\n";return 1;}}while(0)
 using namespace csce_campaign_gate;
-struct Player {std::string level;};
+struct Player {
+    std::string level;
+    bool alive=true;
+    csce_travel::Clock::time_point presence_at=csce_travel::Clock::now();
+};
 int main(){
     using namespace csce_story;
     std::map<unsigned,Player> players{{1,{"marsh"}},{2,{"marsh"}}};
@@ -42,6 +46,12 @@ int main(){
     };
     CHECK(vote(1,"BEGIN 1 marsh gate",false)=="TRAVEL WAIT 1/2");
     CHECK(vote(2,"BEGIN 1 marsh gate",false)=="TRAVEL WAIT CAMPAIGN");
+    // Keep consent pending across a network pause, but never issue a grant
+    // until the missing player is reporting a live pose again.
+    players[2].presence_at-=std::chrono::seconds(4);
+    CHECK(vote(1,"POLL 1",true)=="TRAVEL WAIT 1/2");
+    CHECK(vote(2,"POLL 1",true)=="TRAVEL WAIT 1/2");
+    players[2].presence_at=csce_travel::Clock::now();
     CHECK(vote(1,"POLL 1",true)=="TRAVEL GO");
     travel.changed(1);players[1].level.clear();
     CHECK(vote(2,"POLL 1",false)=="TRAVEL GO");

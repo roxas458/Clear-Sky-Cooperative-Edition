@@ -273,7 +273,7 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         const bool changed=p.level!=level;
         const bool replaced=native_actor&&p.incarnation&&p.incarnation!=incarnation;
         if(!p.level.empty()&&(changed||replaced))world.leave_map(id);
-        else if(changed)world.travel.changed(id);
+        else if(changed||p.alive!=alive)world.travel.changed(id);
         if(changed)std::cout<<"[MAP] "<<p.name<<" -> "<<level<<std::endl;
         if(native_actor)p.incarnation=incarnation;
         p.level=level;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.motion=motion;p.outfit=outfit;

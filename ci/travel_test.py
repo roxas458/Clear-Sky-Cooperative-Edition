@@ -46,6 +46,10 @@ try:
         assert bridge.cst_tick(b"marsh", 1, 0, 0)
         wait(lambda: "Guest3 marsh" in host("STATE"))
         route = "marsh gate_123_456_7_8"
+        # Extraction as an unsigned integer previously treated -1 as UINT64_MAX
+        # and made every subsequent legitimate BEGIN stale on this connection.
+        for malformed in ("-1", "+1", "18446744073709551616", "1x", "0"):
+            assert host("TRAVEL BEGIN "+malformed+" "+route) == "ERR travel_request"
         assert host("TRAVEL BEGIN 1 "+route) == "TRAVEL WAIT 1/4"
         assert guests[0]("TRAVEL BEGIN 1 cordon x") == "ERR travel_exit"
         assert guests[0]("TRAVEL BEGIN 1 "+route) == "TRAVEL WAIT 2/4"
@@ -71,8 +75,13 @@ try:
         wait(lambda: status() == b"TRAVEL GO")
         host, _, _ = connect("Host")
         assert guests[0]("TRAVEL BEGIN 2 "+route) == "TRAVEL WAIT 1/4"
-        assert host("HIDE") == "OK HIDE"
+        assert host("POSEPROFILE marsh 0 0 0 0 0 0 csky 0").startswith("STATE ")
+        assert host("TRAVEL BEGIN 1 "+route) == "ERR travel_dead"
         assert guests[0]("TRAVEL POLL 2") == "ERR travel_stale"
+        assert host("POSEPROFILE marsh 0 0 0 0 0 0 csky 1").startswith("STATE ")
+        assert guests[0]("TRAVEL BEGIN 3 "+route) == "TRAVEL WAIT 1/4"
+        assert host("HIDE") == "OK HIDE"
+        assert guests[0]("TRAVEL POLL 3") == "ERR travel_stale"
         print("PASS: four-player group travel, different exits, cancel, stale vote and host unload")
 finally:
     bridge.cst_stop()

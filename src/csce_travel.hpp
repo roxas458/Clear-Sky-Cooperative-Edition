@@ -1,4 +1,5 @@
 #pragma once
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <map>
@@ -33,9 +34,13 @@ struct Council {
     template<class Players>
     std::string process(unsigned id, unsigned host, const Players& players, std::istream& in,
                         Clock::time_point now = Clock::now(), bool campaign_allowed = true) {
-        std::string op, extra;
-        uint64_t serial;
-        if (!(in >> op >> serial) || !serial) return "ERR travel_request";
+        std::string op, extra, token;
+        uint64_t serial = 0;
+        if (!(in >> op >> token)) return "ERR travel_request";
+        const auto end = token.data() + token.size();
+        const auto parsed = std::from_chars(token.data(), end, serial);
+        if (parsed.ec != std::errc{} || parsed.ptr != end || !serial)
+            return "ERR travel_request";
 
         Vote& vote = votes[id];
         if (op == "BEGIN") {
@@ -45,6 +50,7 @@ struct Council {
                     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
                 return "ERR travel_exit";
             if (!host) return "ERR travel_host";
+            if (!players.at(id).alive) return "ERR travel_dead";
             if (serial > vote.serial)
                 vote = {serial, source, exit, now + std::chrono::seconds(45), false};
             else if (vote.source != source || vote.exit != exit)
@@ -65,7 +71,9 @@ struct Council {
             const auto other = votes.find(member.first);
             if (other != votes.end() && !other->second.granted && other->second.deadline > now &&
                 other->second.source == vote.source && other->second.exit == vote.exit &&
-                member.second.level == vote.source)
+                member.second.level == vote.source && member.second.alive &&
+                member.second.presence_at <= now &&
+                now - member.second.presence_at <= std::chrono::seconds(3))
                 ++ready;
         }
         if (ready != players.size())
