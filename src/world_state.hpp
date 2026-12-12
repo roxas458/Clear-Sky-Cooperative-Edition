@@ -31,17 +31,27 @@ struct Snapshot {
 struct WorldState {
     Snapshot live, staged; bool active=false,meta=false;
     uint64_t serial=0;
+    // One immutable wire image per committed revision. Staging and failed
+    // writes must never change what other participants can read.
+    std::string serialized;
+    bool valid_scope(const std::string& map) const {
+        for(const auto& row:staged.entities)
+            if(row.second.detail.present&&row.second.level!=map)return false;
+        return true;
+    }
     std::chrono::steady_clock::time_point committed_at{};
     bool expired() const {return live.owner && std::chrono::steady_clock::now()-committed_at>std::chrono::seconds(5);}
-    void host_changed() {active=false;meta=false;staged={};live={};live.revision=++serial;}
+    void host_changed() {serialized.clear();active=false;meta=false;staged={};live={};live.revision=++serial;}
     std::string command(unsigned id,unsigned host,const std::string& op,std::istringstream& in) {
         if(op=="WORLD" && world_end(in)) {
             if(expired()) host_changed();
+            if(!serialized.empty())return serialized;
             std::ostringstream out; out.imbue(std::locale::classic()); out<<std::setprecision(9)<<"WORLD "<<live.revision<<' '<<live.owner<<' '<<live.game_time<<' '<<live.weather;
             for(const auto& [key,e]:live.entities) {out<<" | E "<<key<<' '<<e.kind<<' '<<e.level<<' '<<e.group<<' '<<e.x<<' '<<e.y<<' '<<e.z<<' '<<e.alive; csce_detail::write(out,e.detail);}
             for(const auto& [key,s]:live.squads) out<<" | S "<<key<<' '<<s.faction<<' '<<s.level<<' '<<s.point;
             for(const auto& [key,n]:live.factions) out<<" | G "<<key<<' '<<n;
-            return out.str();
+            serialized=out.str();
+            return serialized;
         }
         if(op!="WBEGIN"&&op!="WMETA"&&op!="WENTITY"&&op!="WSQUAD"&&op!="WFACTION"&&op!="WCOMMIT"&&op!="WABORT") return "ERR unknown_command";
         if(id!=host) return "ERR host_only";
@@ -73,6 +83,7 @@ struct WorldState {
         }
         if(op=="WCOMMIT"&&world_end(in)) {
             if(!meta) return "ERR missing_meta";
+            serialized.clear();
             staged.owner=id;staged.revision=++serial;live=std::move(staged);committed_at=std::chrono::steady_clock::now();staged={};active=false;meta=false;return "OK WCOMMIT";
         }
         return "ERR invalid_world_command";

@@ -9,6 +9,7 @@
 #include <sstream>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "csce_npc_detail.hpp"
 namespace csce_adapter {
@@ -31,13 +32,18 @@ struct Changes {unsigned added=0,removed=0,updated=0;};
 struct Replica {
     unsigned owner=0; uint64_t revision=0;std::string level;
     std::map<unsigned,Entity> records;
-    void clear(){owner=0;revision=0;level.clear();records.clear();}
-    bool apply(const std::string& text,const std::string& map,Changes& changes) {
+    std::string last_wire;
+    void clear(){owner=0;revision=0;level.clear();records.clear();last_wire.clear();}
+    bool apply(std::string_view text,const std::string& map,Changes& changes) {
         changes={};if(text.empty()||text.size()>=capacity||!token(map))return false;
-        std::istringstream input(text);std::string part,label,weather;uint64_t rev=0,time=0;unsigned host=0;
+        // The game polls twice as often as the host publishes. Identical
+        // bytes do not replace records or advance the authority revision.
+        if(level==map&&text==std::string_view(last_wire))return true;
+        std::istringstream input{std::string(text)};std::string part,label,weather;uint64_t rev=0,time=0;unsigned host=0;
         if(!std::getline(input,part,'|'))return false;
         std::istringstream header(part);header.imbue(std::locale::classic());
         if(!(header>>label>>rev>>host>>time>>weather)||label!="WORLD"||!token(weather)||!(header>>std::ws).eof())return false;
+        if(level==map&&owner==host&&rev<=revision&&!last_wire.empty())return false;
         std::map<unsigned,Entity> next;std::set<unsigned> ids;unsigned n=0;
         while(std::getline(input,part,'|')) {
             std::istringstream row(part);row.imbue(std::locale::classic());if(!(row>>label))return false;
@@ -47,10 +53,10 @@ struct Replica {
             else if(label=="G") {std::string f;unsigned count;if(!(row>>f>>count)||!token(f)||!(row>>std::ws).eof())return false;}
             else return false;
         }
-        if(owner==host&&level==map&&rev<revision)return false;
         if(owner!=host||level!=map) {changes.removed=static_cast<unsigned>(records.size());changes.added=static_cast<unsigned>(next.size());}
         else {for(const auto& p:records)if(!next.count(p.first))++changes.removed;
             for(const auto& p:next) {auto old=records.find(p.first);if(old==records.end())++changes.added;else {const auto& a=old->second;const auto& b=p.second;if(a.x!=b.x||a.y!=b.y||a.z!=b.z||a.alive!=b.alive||a.kind!=b.kind||a.group!=b.group||!csce_detail::equal(a.detail,b.detail))++changes.updated;}}}
+        last_wire.assign(text.data(),text.size());
         owner=host;revision=rev;level=map;records=std::move(next);return true;
     }
 };

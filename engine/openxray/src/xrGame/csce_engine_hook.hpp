@@ -2261,7 +2261,8 @@ struct Hook {
             const char* cycles[]={"IDLE","WALK","RUN"};
             for(unsigned j=0;j<3;++j) {auto name=env(prefix+cycles[j]); if(csce_profile::safe_asset(name,false)) npc_profiles[i].cycles[j]=name;}
         }
-        if(capture_world || npc_visuals || env("CST_WORLD_DIAGNOSTICS")=="1") {
+        native_npc=env("CST_NATIVE_NPC")=="1";
+        if(capture_world || native_npc || npc_visuals || env("CST_WORLD_DIAGNOSTICS")=="1") {
             auto enable=reinterpret_cast<WorldEnable>(GetProcAddress(module,"cst_world_enable"));
             auto read=reinterpret_cast<Status>(GetProcAddress(module,"cst_world_read"));
             world_role=reinterpret_cast<WorldRole>(GetProcAddress(module,"cst_world_role"));
@@ -2293,7 +2294,6 @@ struct Hook {
         story_mark=reinterpret_cast<WorldSubmit>(GetProcAddress(module,"cst_story_mark"));
         story_status=reinterpret_cast<Status>(GetProcAddress(module,"cst_story_status"));
         Msg("[CSCE] story journal transport=%d",story_submit&&story_read&&story_mark&&story_status?1:0);
-        native_npc=env("CST_NATIVE_NPC")=="1";
         host_idle=env("CST_HOST_IDLE")=="1";health_sync=env("CST_NPC_HEALTH")=="1";
         life_sync=env("CST_NPC_LIFE")=="1";busy_sync=env("CST_NPC_BUSY")=="1";
         Msg("[CSCE] native NPC position reconciliation=%d",native_npc?1:0);
@@ -2332,17 +2332,21 @@ struct Hook {
             }
             csce_adapter::Changes changes;
             const auto prior_revision=replica.revision;
-            if(replica.apply(snapshot.data(),map,changes)) {
+            if(static_cast<std::size_t>(n)<snapshot.size()&&
+               replica.apply(std::string_view(snapshot.data(),static_cast<std::size_t>(n)),map,changes)) {
                 if(npc_owner!=replica.owner || npc_map!=map) {clear_npc();npc_owner=replica.owner;npc_map=map;}
                 if(replica.revision!=prior_revision)npc_scan=now;
-                if(npc_tracks.update(replica,seconds(now))) Msg("[CSCE] NPC replica records=%u added=%u removed=%u updated=%u",unsigned(replica.records.size()),changes.added,changes.removed,changes.updated);
+                if(npc_visuals&&!native_npc&&npc_tracks.update(replica,seconds(now))) Msg("[CSCE] NPC replica records=%u added=%u removed=%u updated=%u",unsigned(replica.records.size()),changes.added,changes.removed,changes.updated);
             }
         }
     }
     void npc_frame(CLevel& level,CActor& actor,const char* map,std::chrono::steady_clock::time_point now) {
         if(!world_role || world_role()!=1) return;
         if(!actor.GetSpatialData().space) {clear_npc();return;}
-        auto poses=npc_tracks.visible(map,seconds(now));
+        // Native AI consumes replica.records directly. Avoid copying and
+        // interpolating every detailed NPC solely for disabled previews.
+        std::vector<csce_npc::Pose> poses;
+        if(npc_visuals&&!native_npc)poses=npc_tracks.visible(map,seconds(now));
         if(now>=npc_scan) {
             npc_scan=now+std::chrono::milliseconds(500);
             npc_local.clear();npc_blocked.clear();

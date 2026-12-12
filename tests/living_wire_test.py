@@ -35,6 +35,16 @@ try:
         assert host(pack.replace(r"actors\stalker_nebo\stalker_nebo_1.ogf",r"actors\..\bad.ogf"))=="ERR invalid_pack"
         assert host(pack.replace("npc marsh","npc cordon"))=="ERR invalid_scope"
         assert guest("WORLD")==snap
+        # The older staged protocol must enforce the same map boundary.
+        assert host("WBEGIN")=="OK WBEGIN"
+        assert host("WMETA 124 clear")=="OK WMETA"
+        assert host(row.replace("npc marsh","npc cordon"))=="OK WENTITY"
+        assert host("WCOMMIT")=="ERR invalid_scope"
+        assert guest("WORLD")==snap
+        assert host("WABORT")=="OK WABORT"
+        assert host(pack.replace("123 clear","125 fog"))=="OK WPACK"
+        assert guest("WORLD").startswith("WORLD 2 1 125 fog")
+        assert guest("WORLD")==host("WORLD")
         assert host("POS cordon 0 0 0")=="OK POS"
         assert " | E " not in guest("WORLD")
         assert host("POS marsh 0 0 0")=="OK POS"

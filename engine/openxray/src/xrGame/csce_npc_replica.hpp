@@ -37,8 +37,14 @@ public:
             if(!e.alive) continue; // no guessed corpse animation or ragdoll
             Pose p{e,e.detail.present?e.detail.yaw:0.f,0}; Track t{p,p,now,0};
             auto old=tracks.find(kv.first);
-            if(continuous&&old!=tracks.end()&&old->second.to.entity.kind==e.kind&&old->second.to.entity.group==e.group && (!e.detail.present||csce_detail::same_identity(old->second.to.entity.detail,e.detail))) {
-                const auto prev=old->second.to;
+            // The serial is local to the publishing host. Never interpolate
+            // from an earlier occupant of the same native object ID.
+            if(continuous&&old!=tracks.end()&&old->second.to.entity.kind==e.kind&&
+               old->second.to.entity.group==e.group&&
+               old->second.to.entity.detail.present==e.detail.present&&
+               old->second.to.entity.detail.instance==e.detail.instance&&
+               (!e.detail.present||csce_detail::same_identity(old->second.to.entity.detail,e.detail))){
+                const auto& prev=old->second.to;
                 const auto from=sample(old->second,now);
                 const float dx=e.x-prev.entity.x,dz=e.z-prev.entity.z;
                 const float horizontal=std::sqrt(dx*dx+dz*dz);
@@ -56,6 +62,7 @@ public:
     std::vector<Pose> visible(const std::string& map,double now) const {
         std::vector<Pose> out;
         if(!std::isfinite(now)||received<0||now<received||now-received>5.||map!=level) return out;
+        out.reserve(tracks.size());
         for(const auto& kv:tracks) out.push_back(sample(kv.second,now));
         return out;
     }

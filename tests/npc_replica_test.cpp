@@ -30,5 +30,13 @@ int main(){
  assert(apply("WORLD 9 2 108 unknown | E 3 mutant other none 2 0 0 1",14,"other"));assert(t.visible("marsh",14).empty());assert(t.visible("other",14).size()==1);
  assert(!apply("WORLD 10 0 0 unknown",15,"other"));assert(t.visible("other",15).empty());
  t.clear(); assert(t.visible("other",15).empty());
+ const std::string desc=" 0 0 1 D 0 stalker guide - 0 1 X 0 0 0 0 U ";
+ assert(apply("WORLD 11 2 109 unknown | E 7 npc marsh team_1 0"+desc+"4",16));
+ assert(apply("WORLD 12 2 110 unknown | E 7 npc marsh team_1 4"+desc+"4",17));
+ assert(t.visible("marsh",17.5).at(0).entity.x==2.f);
+ assert(apply("WORLD 13 2 111 unknown | E 7 npc marsh team_1 6"+desc+"5",18));
+ assert(t.visible("marsh",18).at(0).entity.x==6.f);
+ assert(apply("WORLD 14 2 112 unknown | E 7 npc marsh team_1 7 0 0 1",19));
+ assert(t.visible("marsh",19).at(0).entity.x==7.f);
  std::cout<<"PASS NPC interpolation, expiration, identity, removal and suppression\n";
 }

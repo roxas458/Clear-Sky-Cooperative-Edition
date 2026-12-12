@@ -949,7 +949,10 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
     if(op=="WPACK") {
         if(line.size()>=csce::world_capacity)return "ERR pack_size";
         if(id!=world.host) return "ERR host_only";
-        csce::WorldState candidate=world.alife;
+        // WPACK replaces the complete world. Do not copy the old live
+        // entities, staging area and wire cache just to discard them.
+        csce::WorldState candidate;
+        candidate.serial=world.alife.serial;
         std::string part, code; unsigned count=0;
         while(std::getline(in,part,'|')) {
             std::istringstream row(part); row.imbue(std::locale::classic()); row>>code;
@@ -966,7 +969,12 @@ if(op=="NATIVEGIVEWORK"||op=="NATIVEGIVERECEIPT"){
         cst_combat_journal.observe(id,world.players.at(id).level,candidate.live.entities);
         world.alife=std::move(candidate); return "OK WPACK";
     }
-    return world.alife.command(id,world.host,op,in);
+    if(op=="WCOMMIT"&&id==world.host&&world.alife.active&&
+       !world.alife.valid_scope(world.players.at(id).level))return "ERR invalid_scope";
+    const auto result=world.alife.command(id,world.host,op,in);
+    if(result=="OK WCOMMIT")
+        cst_combat_journal.observe(id,world.players.at(id).level,world.alife.live.entities);
+    return result;
 }
 void serve(Sock fd) {
     Socket sock(fd); low_latency(fd); unsigned id=0;
