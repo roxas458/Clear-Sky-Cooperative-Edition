@@ -2141,12 +2141,14 @@ struct Hook {
         csce_runtime::world_ready()=false;
         release_hud();
         ::cst_talk_close();::cst_talk_choice_reset();
+        ::cst_camera_reset();::cst_camera_follow_reset();
+        peer_choice={};dialogue_host=0;dialogue_revision=0;
+        dialogue_notice="Dialogue: waiting";scene_notice="Host camera: waiting";
         Msg("[CSCE reload] begin: invalidate old world before object removal");
         native_close();native_ready_pending=false;
         end_travel();
-        if(!clear)return;
         reset_zone_view();
-        clear();
+        if(clear)clear();
         clear_players();
         clear_npc();
         replica.clear();
@@ -2444,10 +2446,12 @@ struct Hook {
         else if(!IsGameTypeSingle()) gate=4;
         else if(!smart_cast<CActor*>(level.CurrentEntity())) gate=5;
         else { auto name=level.name(); if(!name.c_str() || !name.c_str()[0]) gate=6; }
-        const bool cst_actor_ready=(gate==0)&&g_actor&&
-            level.CurrentControlEntity()==g_actor&&!g_actor->getDestroy();
-        if(level.cst_hud_world.observe_actor(cst_actor_ready))
-            Msg("[CSCE reload] native actor ready; releasing cooperative gate");
+        if(!gate&&(!g_actor||!level.CurrentControlEntity()||level.CurrentEntity()!=g_actor||g_actor->getDestroy()||
+                   !g_actor->cst_incarnation()))gate=7;
+        const bool cst_actor_ready=!gate&&level.CurrentControlEntity()==g_actor;
+        if(level.cst_hud_world.observe_actor(cst_actor_ready,cst_actor_ready?g_actor->cst_incarnation():0))
+            Msg("[CSCE reload] native actor ready; releasing cooperative gate incarnation=%llu",
+                static_cast<unsigned long long>(g_actor->cst_incarnation()));
         csce_runtime::world_ready()=cst_actor_ready&&level.cst_hud_world.ready();
         cst_hud_frame_live=csce_runtime::world_ready();
         if(!cst_hud_frame_live)font.reset();
@@ -2457,14 +2461,13 @@ struct Hook {
         }
         if(gate!=last_gate) {
             last_gate=gate;
-            const char* reasons[]={"ready","dedicated server","no game","game not configured","not single player","no current actor","no map"};
+            const char* reasons[]={"ready","dedicated server","no game","game not configured","not single player","no current actor","no map","native actor not spawned"};
             Msg("[CSCE 0.79.0] frame hook active: %s; network requested=%d",reasons[gate],(!env("CST_IP").empty()&&!env("CST_NAME").empty())?1:0);
         }
         if(gate!=0) {end_travel();reset_party_view();hud_text.clear();reset_session();reset_interactions();reset_story_view();reset_zone_view();}
-        if(GEnv.isDedicatedServer || !level.game || !level.game_configured || !IsGameTypeSingle()) { clear_players(); clear_npc(); replica.clear(); if(clear) clear(); return; }
-        auto* actor=smart_cast<CActor*>(level.CurrentEntity());
-        if(!actor) { clear_players(); clear_npc(); replica.clear(); if(clear) clear(); return; }
-        auto map=level.name(); if(!map.c_str()||!map.c_str()[0]) { clear_players(); clear_npc(); replica.clear(); if(clear) clear(); return; }
+        if(gate) { clear_players(); clear_npc(); replica.clear(); if(clear) clear(); return; }
+        auto* actor=g_actor;
+        auto map=level.name();
         if(csce_runtime::controller().blocked())return;
         if(!attempted) setup();
         if(!tick) { if(env("CST_HUD")=="1") hud_text="CST | bridge inactive"; return; }

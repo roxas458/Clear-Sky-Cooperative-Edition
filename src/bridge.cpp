@@ -50,6 +50,9 @@ std::atomic<bool> stop{true};
 std::thread* worker=nullptr;
 std::string pending, status="OFFLINE";
 bool hide_pending=false;
+// Persists beyond the HIDE acknowledgement. A bridge that has never
+// published an actor may still be used by the legacy read-only tools.
+bool awaiting_pose=false;
 csce::Players players;
 bool world_enabled=false, world_busy=false;
 uint64_t world_generation=0;
@@ -335,7 +338,21 @@ void session(std::string ip, unsigned port, std::string name) {
             if(!exchange(s.fd,motion,reply)||reply.rfind("STATE ",0)!=0){report("ERROR state");return;}
             std::vector<csce::Pose> poses;
             if(!csce::parse(reply,poses,replica_stream,appearance_stream)) { report("ERROR invalid snapshot"); return; }
-            { std::lock_guard<std::mutex> l(data); if(csce_reload::accept_pose(pose_generation,world_generation,hide_pending,!p.empty()))players.update(poses,self,now_seconds()); status=reply;
+            {
+              std::unique_lock<std::mutex> l(data);
+              // A quickload can race an outstanding position request. Discard
+              // the entire old reply, including host role, flags and status.
+              if(hide_pending)continue;
+              if(awaiting_pose&&p.empty()){
+                  // Keep TCP alive, but do not poll or publish world data
+                  // until we have acknowledged a new local actor.
+                  wake.wait_for(l,milliseconds(50),[]{return stop.load()||hide_pending||!pending.empty();});
+                  continue;
+              }
+              awaiting_pose=false;
+              if(csce_reload::accept_pose(pose_generation,world_generation,hide_pending,!p.empty()))
+                  players.update(poses,self,now_seconds());
+              status=reply;
               std::istringstream h(reply);std::string label;h>>label>>host;
               if(current_host!=host) { reset_inv();reset_zone();reset_party();checkpoint.reset(); reset_story(); inter_snapshot.clear();inter_pending.clear();++inter_generation; coop_snapshot.clear();coop_pending.clear();++coop_generation; reset_world_cache(host?"HOST_CHANGED":"WAIT_HOST"); }
               current_self=self;current_host=host;
@@ -652,7 +669,7 @@ void session(std::string ip, unsigned port, std::string name) {
             }
             const auto elapsed=duration_cast<milliseconds>(Clock::now()-pose_pass).count();
             const auto pause=net_negotiated?csce_netopt::sleep_ms(static_cast<unsigned>(std::clamp<int64_t>(elapsed,0,60000))):35u;
-            std::unique_lock<std::mutex> l(data); wake.wait_for(l,milliseconds(pause),[]{return stop.load();});
+            std::unique_lock<std::mutex> l(data); wake.wait_for(l,milliseconds(pause),[]{return stop.load()||hide_pending;});
         }
     } catch(...) { report("ERROR network"); }
 }
@@ -670,7 +687,7 @@ void run(std::string ip,unsigned port,std::string name) {
 }
 void stop_locked() {
     stop=true; wake.notify_all(); if(worker) { if(worker->joinable()) worker->join(); delete worker; worker=nullptr; }
-    std::lock_guard<std::mutex> l(data); pending.clear(); hide_pending=false; players.clear(); status="OFFLINE"; world_enabled=false;reset_world("OFF");
+    std::lock_guard<std::mutex> l(data); pending.clear(); hide_pending=false; awaiting_pose=false; players.clear(); status="OFFLINE"; world_enabled=false;reset_world("OFF");
 }
 // Explicit cst_stop is required before DLL unload. Never join in DllMain.
 }
@@ -718,10 +735,11 @@ int cst_clear_pose() {
         if(stop)return 0;
         pending.clear();
         hide_pending=true;
-        reset_travel();
+        awaiting_pose=true;
+        status="LOADING";
         players.clear();
-        reset_world_cache(world_enabled?"READY":"OFF");
-        reset_coop();
+        reset_world(world_enabled?"READY":"OFF");
+        wake.notify_all();
         return 1;
     }catch(...){return 0;}
 }

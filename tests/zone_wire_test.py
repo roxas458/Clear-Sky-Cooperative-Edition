@@ -10,6 +10,8 @@ bridge=C.CDLL(sys.argv[2])
 bridge.cst_start.argtypes=[C.c_char_p,C.c_uint,C.c_char_p]
 bridge.cst_tick.argtypes=[C.c_char_p,C.c_float,C.c_float,C.c_float]
 bridge.cst_clear_pose.argtypes=[]
+bridge.cst_status.argtypes=[C.c_char_p,C.c_uint]
+bridge.cst_world_role.argtypes=[]
 bridge.cst_world_enable.argtypes=[C.c_int]
 bridge.cst_world_read.argtypes=[C.c_char_p,C.c_uint]
 bridge.cst_zone_enable.argtypes=[]
@@ -60,7 +62,27 @@ def verify_reload_order():
                 assert bridge.cst_world_read(buf,len(buf))==0
                 reply("OK HIDE")
                 expect("POSSTATE marsh 2 0 0")
+                # Delay the old actor's response until *after* a second
+                # reload starts. It must not publish host authority or flags.
+                assert bridge.cst_clear_pose()
+                reply("STATE 1 | P 2 OldPeer marsh 9 0 0 | F stale_task 1")
+                expect("HIDE")
+                assert bridge.cst_world_role()==0
+                bridge.cst_status(buf,len(buf))
+                assert b"OldPeer" not in buf.value and b"stale_task" not in buf.value,buf.value
+                reply("OK HIDE")
+                expect("STATE2")
+                reply("STATE 1 | F stale_task 1")
+                expect("STATE2")
+                assert bridge.cst_world_role()==0
+                assert not bridge.cst_world_submit(b"WBEGIN\nWMETA 9 rain\nWCOMMIT")
+                assert bridge.cst_tick(b"marsh",3,0,0)
                 reply("STATE 1")
+                expect("POSSTATE marsh 3 0 0")
+                reply("STATE 1 | P 1 Host marsh 3 0 0")
+                wait(lambda:bridge.cst_world_role()==2)
+                bridge.cst_status(buf,len(buf))
+                assert b"Host marsh 3" in buf.value
         finally:
             bridge.cst_stop()
 

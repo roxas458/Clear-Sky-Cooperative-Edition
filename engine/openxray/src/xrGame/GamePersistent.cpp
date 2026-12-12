@@ -684,7 +684,7 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
 
         pstr saved_name = (pstr)(P1);
 
-        Level().cst_hud_world.begin_reload();
+        Level().cst_hud_world.begin_reload(g_actor ? g_actor->cst_incarnation() : 0);
         cst_before_quick_load();
         Level().remove_objects();
         game_sv_Single* game = smart_cast<game_sv_Single*>(Level().Server->GetGameState());
