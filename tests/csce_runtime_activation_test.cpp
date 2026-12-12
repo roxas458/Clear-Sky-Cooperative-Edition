@@ -5,29 +5,53 @@
 
 using namespace csce_runtime;
 int main(){
+    // Keep readiness gated on the newly spawned native actor after reload.
     CstHudWorld first;
     first.finish_load();
     if(first.ready())return 1;
-    first.begin_load();first.finish_load();
-    if(!first.ready())return 1;
+    first.begin_load();
+    if(first.ready()||!first.replication_blocked())return 1;
+    first.finish_load();
+    if(!first.ready()||first.replication_blocked())return 1;
     first.begin_reload();
-    if(first.ready())return 1;
+    if(first.ready()||!first.replication_blocked()||first.observe_actor(true))return 1;
     first.finish_reload();
-    if(!first.ready())return 1;
+    if(first.ready()||!first.replication_blocked())return 1;
+    if(first.observe_actor(false)||first.ready()||!first.replication_blocked())return 1;
+    if(!first.observe_actor(true)||!first.ready()||first.replication_blocked())return 1;
+    if(first.observe_actor(true))return 1;
+
+    // A second reload supersedes the pending actor observation.
+    first.begin_reload();first.finish_reload();
+    first.begin_reload();
+    if(first.observe_actor(true)||first.ready()||!first.replication_blocked())return 1;
+    first.finish_reload();
+    if(first.ready()||!first.replication_blocked()||first.observe_actor(false))return 1;
+    if(!first.observe_actor(true)||!first.ready()||first.replication_blocked())return 1;
+
     first.begin_reload();first.stop();
     first.finish_reload();first.begin_load();first.finish_load();
-    if(first.ready())return 1;
+    if(first.observe_actor(true)||first.ready()||!first.replication_blocked())return 1;
     CstHudWorld next;
     next.begin_load();next.finish_load();
-    if(!next.ready())return 1;
+    if(!next.ready()||next.replication_blocked())return 1;
     CstHudWorld pending;
     pending.begin_load();pending.stop();pending.finish_load();
-    if(pending.ready())return 1;
+    if(pending.observe_actor(true)||pending.ready()||!pending.replication_blocked())return 1;
+    CstHudWorld stopped_waiting;
+    stopped_waiting.begin_load();stopped_waiting.finish_load();
+    stopped_waiting.begin_reload();stopped_waiting.finish_reload();stopped_waiting.stop();
+    if(stopped_waiting.observe_actor(true)||stopped_waiting.ready()||!stopped_waiting.replication_blocked())return 1;
+    CstHudWorld ending_waiting;
+    ending_waiting.begin_load();ending_waiting.finish_load();
+    ending_waiting.begin_reload();ending_waiting.finish_reload();
     CstHudWorld::end_app();
     next.begin_reload();next.finish_reload();
     CstHudWorld late;
     late.begin_load();late.finish_load();
-    if(next.ready()||late.ready())return 1;
+    if(next.observe_actor(true)||ending_waiting.observe_actor(true)||late.observe_actor(true))return 1;
+    if(next.ready()||ending_waiting.ready()||late.ready())return 1;
+    if(!next.replication_blocked()||!ending_waiting.replication_blocked()||!late.replication_blocked())return 1;
 
     Config c{"lan_host","127.0.0.1","Host",std::string(64,'a')};
     Activation legacy;
