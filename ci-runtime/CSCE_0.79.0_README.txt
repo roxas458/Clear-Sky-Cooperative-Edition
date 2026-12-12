@@ -1,25 +1,16 @@
-NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
-Start bin/xrEngine.exe -> Cooperative / Кооператив. The public CST_LAUNCHER.exe is retired.
-Keep bin/csce_launcher.exe and bin/csce_coop_menu.exe: they are internal services.
-Do not start a separate local game in each profile.
-No automated build without an explicit request; use manual CI only when approved.
-Historical sections below are not current installation instructions.
+Clear Sky: Cooperative Edition (CSCE) 0.79.0
+Экспериментальная сборка для Windows x64. Установка и проверка описаны в PLAYTEST_RU.md.
+Запустите bin/xrEngine.exe и выберите «Кооператив». Сначала сделайте резервную копию игры и сохранений.
+Запускайте одну копию на ПК. Сверяйте source_commit в CSCE_MANIFEST.json на всех ПК.
 
-Clear Sky: Cooperative Edition (CSCE) 0.79.0 - Performance & Gameplay Stabilization
+Use a separate copy of Clear Sky 1.5.10 with compatible OpenXRay resources. Back up your game and saves.
+Check the extracted package with VERIFY_CSCE.ps1 before installation. Keep your original fsgame.ltx.
+Start bin/xrEngine.exe and choose Cooperative. Both bin/csce_launcher.exe and bin/csce_coop_menu.exe
+are internal services. Use a private LAN or VPN. All participants need the same build.
+Confirm group travel together at the same exit. Gameplay validation is still pending.
 
-Install bin and CST_LAUNCHER.exe into the existing OpenXRay Clear Sky game.
-Keep original archives, gamedata, fsgame.ltx and cst_profiles. No root CMD
-launchers are shipped in 0.14.0. Previously installed CMD files are obsolete;
-you may keep or manually remove only the old CST_*.cmd files.
-Run CST_LAUNCHER.exe. Local two-player test is selected by default.
-PLAY launches a loopback server and two isolated clients. Load the same map.
-Host / Join / Server only accept IPv4 and Latin player names; host and guest
-use the original game profile, local test uses separate existing profiles.
-No public server exposure: the experimental network has no authentication.
-If Windows reports error 740, check the game executable compatibility settings;
-use authorized administrator launch only if needed. No automatic elevation.
-Close both games before stopping the owned server. Closing the GUI does not
-terminate the games or server; close the separate server console when done.
+Архивные заметки. Для установки и запуска используйте только инструкции выше.
+Historical notes below may describe older builds and retired tools.
 
 Optional local settings: model preview, clock/weather, NPC preview, inventory
 lab, interaction telemetry, paused door pose. NPC and inventory labs are off

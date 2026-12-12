@@ -1,16 +1,16 @@
-NATIVE ENTRY ONLY / ЕДИНСТВЕННЫЙ ЗАПУСК
-Start bin/xrEngine.exe -> Cooperative / Кооператив. The public CST_LAUNCHER.exe is retired.
-Keep bin/csce_launcher.exe and bin/csce_coop_menu.exe: they are internal services.
-Do not start a separate local game in each profile.
-No automated build without an explicit request; use manual CI only when approved.
-Historical sections below are not current installation instructions.
+Clear Sky: Cooperative Edition (CSCE) 0.79.0
+Экспериментальная сборка для Windows x64. Установка и проверка описаны в PLAYTEST_RU.md.
+Запустите bin/xrEngine.exe и выберите «Кооператив». Сначала сделайте резервную копию игры и сохранений.
+Запускайте одну копию на ПК. Сверяйте source_commit в CSCE_MANIFEST.json на всех ПК.
 
-Clear Sky: Cooperative Edition (CSCE) 0.79.0 — экспериментальная сборка для Чистого Неба 1.5.10.
+Use a separate copy of Clear Sky 1.5.10 with compatible OpenXRay resources. Back up your game and saves.
+Check the extracted package with VERIFY_CSCE.ps1 before installation. Keep your original fsgame.ltx.
+Start bin/xrEngine.exe and choose Cooperative. Both bin/csce_launcher.exe and bin/csce_coop_menu.exe
+are internal services. Use a private LAN or VPN. All participants need the same build.
+Confirm group travel together at the same exit. Gameplay validation is still pending.
 
-Сделайте резервную копию игры и сохранений. Распакуйте сборку в тестовую
-копию игры с ресурсами OpenXRay для Clear Sky. Откройте CST_LAUNCHER.exe,
-выберите «Два игрока на одном компьютере» и нажмите «Играть». Для обычной игры в лаунчере
-есть режим «Одиночная игра». Для первого теста оставьте «Перемещения A-Life вне карты» выключенным.
+Архивные заметки. Для установки и запуска используйте только инструкции выше.
+Historical notes below may describe older builds and retired tools.
 
 Для проверки 0.64.8 загрузите обоих игроков на одну карту. Выполните
 cst_zone list в игровой консоли гостя. Затем быстро загрузите сохранение

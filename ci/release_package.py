@@ -10,6 +10,7 @@ from pathlib import Path
 
 VERSION = "0.79.0"
 REQUIRED = (
+    "csce_playtest.py", "PLAYTEST_RU.md",
     "gamedata/textures/cst/menu_fill.dds",
     "bin/xrEngine.exe", "bin/xrGame.dll",
     "bin/csce_bridge.dll", "bin/csce_server.exe", "bin/csce_client.exe",

@@ -3,7 +3,20 @@ $ErrorActionPreference = 'Stop'
 try {
     $root = $PSScriptRoot
     $manifest = Get-Content -LiteralPath (Join-Path $root 'CSCE_MANIFEST.json') -Raw | ConvertFrom-Json
-    if ($manifest.version -ne '0.30.0' -or $manifest.channel -ne 'experimental') { throw 'Wrong package version' }
+    if ($manifest.version -ne '0.79.0' -or $manifest.channel -ne 'experimental' -or
+        $manifest.milestone -ne 'cooperative_beta_candidate' -or $manifest.gameplay_validated -ne $false) {
+        throw 'Unexpected CSCE package identity'
+    }
+    $upstream = (Get-Content -LiteralPath (Join-Path $root 'OPENXRAY_COMMIT.txt') -Raw).Trim()
+    if ($upstream -ne 'e973013044fd9afcfa4eb214a811988d14b71a0d' -or
+        $upstream -ne $manifest.openxray_commit -or $manifest.source_commit -notmatch '^[a-f0-9]{40}$') {
+        throw 'Unexpected source revision'
+    }
+    foreach ($required in @('bin/xrEngine.exe','bin/xrGame.dll','bin/csce_bridge.dll','bin/csce_server.exe',
+                           'bin/csce_launcher.exe','bin/csce_coop_menu.exe','bin/csce_client.exe',
+                           'csce_playtest.py','PLAYTEST_RU.md','OPENXRAY_COMMIT.txt')) {
+        if (-not $manifest.files.PSObject.Properties[$required]) { throw "Missing file in manifest: $required" }
+    }
     $base = [IO.Path]::GetFullPath($root).TrimEnd('\') + '\'
     $count = 0
     foreach ($entry in $manifest.files.PSObject.Properties) {
@@ -18,7 +31,7 @@ try {
         $count++
     }
     if ($count -eq 0) { throw 'Empty manifest' }
-    Write-Host "OK: $count manifest files verified. This is not a gameplay test."
+    Write-Host "Verified $count files for CSCE $($manifest.version) at $($manifest.source_commit)"
     exit 0
 } catch {
     Write-Error $_ -ErrorAction Continue

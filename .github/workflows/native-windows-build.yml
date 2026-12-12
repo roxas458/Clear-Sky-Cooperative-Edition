@@ -45,6 +45,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/release_package_test.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/playtest_probe_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/world_probe_test.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: microsoft/setup-msbuild@v2
@@ -237,8 +239,16 @@ jobs:
         run: |
           python ci/release_package.py out release $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python ci/verify_beta_zip.py release/CSCE-0.79.0-Windows-x64.zip
+          $zip = 'release/CSCE-0.79.0-Windows-x64.zip'
+          $digest = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
+          python ci/verify_beta_zip.py $zip --sha256 $digest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath $zip -DestinationPath verified
+          $manifest = Get-Content -LiteralPath verified/CSCE_MANIFEST.json -Raw | ConvertFrom-Json
+          if ($manifest.source_commit -ne $env:GITHUB_SHA) { throw 'Wrong packaged source commit' }
+          pwsh -NoProfile -File verified/VERIFY_CSCE.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "CSCE installable ZIP SHA256 $digest"
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.source_only }}
         with:

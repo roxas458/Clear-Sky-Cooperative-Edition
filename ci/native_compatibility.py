@@ -54,6 +54,8 @@ def validate_source():
             check((ROOT / "ci-runtime" / name).is_file(), "Missing runtime asset: " + name)
     check(read("ci/verify_beta_zip.py") == read("ci-runtime/verify_beta_zip.py"),
           "Packaged verifier differs from build verifier")
+    check(f"$manifest.version -ne '{release_package.VERSION}'" in read("ci-runtime/VERIFY_CSCE.ps1"),
+          "PowerShell verifier disagrees with the distribution version")
     check(release_package.NAME == f"CSCE-{release_package.VERSION}-Windows-x64.zip",
           "Package naming mismatch")
     print(f"PASS source compatibility: {len(EXPECTED_EXPORTS)} legacy exports, "

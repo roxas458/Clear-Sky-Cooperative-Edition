@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 VERSION = "0.79.0"
-REQUIRED = {"gamedata/textures/cst/menu_fill.dds",
+REQUIRED = {"gamedata/textures/cst/menu_fill.dds", "VERIFY_CSCE.ps1", "csce_playtest.py", "PLAYTEST_RU.md",
             "bin/xrEngine.exe", "bin/xrGame.dll", "bin/csce_bridge.dll",
             "bin/csce_server.exe", "bin/csce_client.exe", "bin/csce_launcher.exe",
             "bin/csce_coop_menu.exe", "COOPERATIVE_BETA_050.md", "NATIVE_MENU_UX_051.md", "NATIVE_SERVER_BROWSER_052.md", "COOPERATIVE_LOBBY_053.md", "NEXT_GENERATION_060.md", "SESSION_STABILIZATION_061.md", "SEAMLESS_SESSION_0610.md", "NATIVE_ACTOR_LIFECYCLE_062.md", "NATIVE_NPC_INTEGRATION_063.md", "SHARED_ALIFE_064.md", "WORLD_CONVERGENCE_0641.md", "NATIVE_ENTITY_REPLICATION_0642.md", "AI_AUTHORITY_0643.md", "SHARED_COMBAT_0644.md", "SHARED_SQUADS_0645.md", "SHARED_ENVIRONMENT_0646.md", "SHARED_OBJECTS_0647.md", "WORLD_PERSISTENCE_0648.md", "verify_beta_zip.py",

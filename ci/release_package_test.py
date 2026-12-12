@@ -67,6 +67,11 @@ with tempfile.TemporaryDirectory() as td:
     guide.unlink()
     rejects(lambda: inventory(root))
     guide.write_bytes(content)
+    for name in ("csce_playtest.py", "PLAYTEST_RU.md", "VERIFY_CSCE.ps1"):
+        tool = root / name
+        tool.unlink()
+        rejects(lambda: inventory(root))
+        tool.write_bytes(b"fixture")
     path = create(root, out, "b" * 40)
     with zipfile.ZipFile(path) as z:
         manifest = json.loads(z.read(MANIFEST))
