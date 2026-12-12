@@ -178,6 +178,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/native_compatibility.py --dll build/Release/csce_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify four isolated Release bridges and actor reconnections
+        if: ${{ !inputs.source_only }}
+        env:
+          CST_NET_OPT: "1"
+        run: |
+          python ci/party_bridge_test.py build/Release/csce_server.exe build/Release/csce_bridge.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/party_soak.py build/Release/csce_server.exe build/Release/csce_bridge.dll --rounds 12
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ci/world_snapshot_benchmark.py build/Release/csce_server.exe --rounds 5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Restore engine dependencies
         if: ${{ !inputs.source_only }}
         working-directory: upstream
