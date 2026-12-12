@@ -58,7 +58,20 @@ static csce_combat::Journal cst_combat_journal;
 #include "csce_travel.hpp"
 #include "csce_campaign_gate.hpp"
 #include "csce_checkpoint.hpp"
-struct Player { std::string name, level; float x=0,y=0,z=0,yaw=0; unsigned motion=0,outfit=0; std::string faction="-"; unsigned alive=1; csce_sync::Clock::time_point presence_at{}; };
+struct Player {
+    std::string name, level;
+    float x=0,y=0,z=0,yaw=0;
+    unsigned motion=0,outfit=0;
+    std::string faction="-";
+    unsigned alive=1;
+    csce_sync::Clock::time_point presence_at{};
+    uint64_t incarnation=0;
+    uint64_t dialogue_seen=0,dialogue_retired=0,scene_seen=0,scene_retired=0;
+    void retire_captures(){
+        dialogue_retired=dialogue_seen;
+        scene_retired=scene_seen;
+    }
+};
 struct World {
     std::mutex mutex;
     unsigned next=1, host=0;
@@ -89,6 +102,40 @@ struct World {
     csce_lobby::Room lobby;
     csce_character::Store<csce_persist::Disk> character_profiles;
     csce_travel::Council travel;
+    csce_dialogue::ChoiceFeed choices;
+    csce_dialogue::State dialogue;
+    csce_dialogue::GuestHold guest_hold;
+    csce_cutscene::State cutscene;
+    // Called with mutex held. Invalidate before any new actor can publish
+    // the same map name, even if nobody polled during the unload.
+    void retire_captures(unsigned id){
+        choices.unload(id,id==host);
+        if(id==host){
+            for(auto& row:players)row.second.retire_captures();
+            dialogue={};cutscene={};guest_hold.clear();
+            checkpoint.expected=0;checkpoint.staged.clear();
+        }else{
+            players.at(id).retire_captures();
+            if(guest_hold.owner()==id)guest_hold.clear();
+        }
+    }
+    void leave_map(unsigned id){
+        auto& p=players.at(id);
+        retire_captures(id);
+        dynamic_world.reservations.leave(id);
+        lobby.invalidate();stash.scope_changed();teamplay.remove(id);
+        if(!p.level.empty())travel.changed(id);
+        story.remove(id);campaign_revision.remove(id);
+        coop.remove(id);authority.remove(id);character_profiles.remove(id);
+        if(id==host&&!p.level.empty()){
+            alife.host_changed();cst_combat_journal.clear();
+            // The old host's event log and ready votes cannot prove progress
+            // in a newly loaded save, even on the same map.
+            story.host_changed();campaign_revision.reset();
+            inventory.clear_ground();interactions.clear();dynamic_world.clear();zone.clear();
+        }
+        p.level.clear();
+    }
     bool campaign_guard=false;
     csce_teamplay::Store teamplay;
     csce_save_history::Checkpoint checkpoint;
@@ -222,9 +269,23 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
             return "ERR actor_binding";
         if(native_actor)world.actor_registry.appearance(id,appearance);
         else world.actor_registry.hide(id);
-        auto& p=world.players.at(id); if(p.level!=level) std::cout<<"[MAP] "<<p.name<<" -> "<<level<<std::endl; if(p.level!=level) {world.dynamic_world.reservations.leave(id);if(!p.level.empty())world.stash.scope_changed();world.teamplay.remove(id);world.travel.changed(id);world.story.remove(id),world.campaign_revision.remove(id);world.coop.remove(id),world.authority.remove(id),world.character_profiles.remove(id); if(id==world.host&&!p.level.empty()){(world.alife.host_changed(),cst_combat_journal.clear());world.inventory.clear_ground();world.interactions.clear();world.dynamic_world.clear();world.zone.clear();}} p.level=level; p.x=x; p.y=y; p.z=z; p.yaw=yaw; p.motion=motion; p.outfit=outfit;p.faction=faction;p.alive=alive;p.presence_at=csce_sync::Clock::now(); if(combined)return state_line(true,presence,replica_pose,appearance_pose?(attachment_pose?2u:1u):0u); return op=="POSE"?"OK POSE":"OK POS";
+        auto& p=world.players.at(id);
+        const bool changed=p.level!=level;
+        const bool replaced=native_actor&&p.incarnation&&p.incarnation!=incarnation;
+        if(!p.level.empty()&&(changed||replaced))world.leave_map(id);
+        else if(changed)world.travel.changed(id);
+        if(changed)std::cout<<"[MAP] "<<p.name<<" -> "<<level<<std::endl;
+        if(native_actor)p.incarnation=incarnation;
+        p.level=level;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.motion=motion;p.outfit=outfit;
+        p.faction=faction;p.alive=alive;p.presence_at=csce_sync::Clock::now();
+        if(combined)return state_line(true,presence,replica_pose,appearance_pose?(attachment_pose?2u:1u):0u);
+        return op=="POSE"?"OK POSE":"OK POS";
     }
-    if(op=="HIDE" && end(in)) { world.dynamic_world.reservations.leave(id); world.lobby.invalidate(); world.actor_registry.hide(id); world.stash.scope_changed();world.teamplay.remove(id); if(!world.players.at(id).level.empty())world.travel.changed(id); world.story.remove(id),world.campaign_revision.remove(id); if(id==world.host&&!world.players.at(id).level.empty()){(world.alife.host_changed(),cst_combat_journal.clear());world.inventory.clear_ground();world.interactions.clear();world.dynamic_world.clear();world.zone.clear();} world.coop.remove(id),world.authority.remove(id),world.character_profiles.remove(id); world.players.at(id).level.clear(); return "OK HIDE"; }
+    if(op=="HIDE"&&end(in)){
+        world.actor_registry.hide(id);
+        world.leave_map(id);
+        return "OK HIDE";
+    }
     if(op=="FACTIONINFO"||op=="FACTIONSTABLE"||op=="FACTIONEVENTS"){
         auto& registry=world.zone.registry;
         registry.expire(world.host);
@@ -387,7 +448,7 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
             " frozen="+std::to_string(world.stash.frozen?1:0);
     }
     if(op=="DIALOGCHOICE"){
-        static csce_dialogue::ChoiceFeed choices;
+        auto& choices=world.choices;
         choices.scope(world.host);
         choices.prune([&](unsigned who){return world.players.count(who)!=0;});
         if(!id||!world.players.count(id)||line.size()>csce_dialogue::wire_limit)return "ERR dialogue_arguments";
@@ -400,8 +461,9 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         return csce_dialogue::choice_encode(choices.exchange(id,world.players.at(id).level,clicked,live));
     }
     if(op=="DIALOGUE"||op=="DIALOGUEREAD"||op=="DIALOGUEGUEST"){
-        static csce_dialogue::State dialogue;
-        static csce_dialogue::GuestHold guest_hold;
+        auto& dialogue=world.dialogue;
+        auto& guest_hold=world.guest_hold;
+        auto& sender=world.players.at(id);
         if(!id||!world.players.count(id))return "ERR dialogue_session";
         if(line.size()>csce_dialogue::wire_limit)return "ERR dialogue_arguments";
         const auto host=world.players.find(world.host);
@@ -428,13 +490,23 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
                 return "ERR dialogue_map";
             if(dialogue.read(world.host,host->second.level).talk.active&&sample.active)
                 return "ERR dialogue_busy";
-            return guest_hold.update(id,world.host,sample)?"OK DIALOGUE":"ERR dialogue_busy";
+            if((sample.active&&sample.revision<=sender.dialogue_retired)||
+               !guest_hold.update(id,world.host,sample))return "ERR dialogue_busy";
+        }else{
+            if((sample.active&&sample.revision<=sender.dialogue_retired)||
+               !dialogue.update(id,world.host,sample))return "ERR dialogue_owner_or_revision";
+            if(sample.active&&guest_hold.owner()){
+                auto& guest=world.players.at(guest_hold.owner());
+                guest.dialogue_retired=guest.dialogue_seen;
+                guest_hold.clear();
+            }
         }
-        return dialogue.update(id,world.host,sample)?"OK DIALOGUE":"ERR dialogue_owner_or_revision";
+        sender.dialogue_seen=(std::max)(sender.dialogue_seen,sample.revision);
+        return "OK DIALOGUE";
     }
     if(op=="CUTSCENE"||op=="CUTSCENEREAD"){
         // process() holds the world mutex; never persist or replay this state.
-        static csce_cutscene::State cutscene;
+        auto& cutscene=world.cutscene;
         if(!id||!world.players.count(id))return "ERR cutscene_session";
         if(line.size()>csce_cutscene::wire_limit)return "ERR cutscene_arguments";
         if(op=="CUTSCENEREAD")
@@ -451,7 +523,11 @@ std::string process(unsigned& id, const std::string& line,const std::string& han
         csce_cutscene::Sample sample;
         if(!csce_cutscene::parse_sample(in,sample))return "ERR cutscene_arguments";
         if(!sample.pose.map.empty()&&sample.pose.map!=world.players.at(id).level)sample.pose={};
-        return cutscene.update(id,world.host,sample)?"OK CUTSCENE":"ERR cutscene_owner_or_revision";
+        auto& sender=world.players.at(id);
+        if((sample.active&&sample.serial<=sender.scene_retired)||
+           !cutscene.update(id,world.host,sample))return "ERR cutscene_owner_or_revision";
+        sender.scene_seen=(std::max)(sender.scene_seen,sample.serial);
+        return "OK CUTSCENE";
     }
     if(op=="FIRSTCHECKPOINT"){
         if(!world.campaign.enabled()||world.disk.fault||!id||id!=world.host)
@@ -1045,7 +1121,13 @@ void serve(Sock fd) {
         }
     } catch(...) {}
     {
-        std::lock_guard<std::mutex> lock(world.mutex); std::string name; if(id && world.players.count(id)) name=world.players.at(id).name; if(id){world.dynamic_world.reservations.leave(id);world.stash.leave(id);world.teamplay.remove(id);world.travel.leave(id);world.inventory.leave(id);world.story.remove(id),world.campaign_revision.remove(id);world.story.joined();} world.coop.remove(id),world.authority.remove(id),world.character_profiles.remove(id); cst_access.leave(id); world.actor_registry.remove(id); world.delivery_peers.erase(id); world.campaign.leave(id); if(id)world.lobby.invalidate(); world.players.erase(id);
+        std::lock_guard<std::mutex> lock(world.mutex);
+        std::string name;
+        if(id&&world.players.count(id)){
+            name=world.players.at(id).name;
+            world.retire_captures(id);
+        }
+        if(id){world.dynamic_world.reservations.leave(id);world.stash.leave(id);world.teamplay.remove(id);world.travel.leave(id);world.inventory.leave(id);world.story.remove(id),world.campaign_revision.remove(id);world.story.joined();} world.coop.remove(id),world.authority.remove(id),world.character_profiles.remove(id); cst_access.leave(id); world.actor_registry.remove(id); world.delivery_peers.erase(id); world.campaign.leave(id); if(id)world.lobby.invalidate(); world.players.erase(id);
         if(id && world.host==id) {world.checkpoint.reset();  world.host=designated_host.empty()&&!world.players.empty()?world.players.begin()->first:0; (world.alife.host_changed(),cst_combat_journal.clear()); world.coop.host_changed(),world.authority.reset(); world.interactions.clear();world.dynamic_world.clear(); world.story.host_changed(),world.campaign_revision.reset();world.campaign_guard=false;world.teamplay.clear();world.zone.clear(); if(!designated_host.empty()) world.flags.clear(); }
         if(!name.empty()) std::cout<<"[LEAVE] "<<name<<" id="<<id<<" players="<<world.players.size()<<"/4 host="<<world.host<<std::endl;
     }

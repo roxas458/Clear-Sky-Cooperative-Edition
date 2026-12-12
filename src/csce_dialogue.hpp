@@ -116,6 +116,11 @@ class ChoiceFeed {
     std::map<unsigned,uint64_t> watermarks_;
     unsigned host_=0;
 public:
+    // Keep per-connection watermarks when an actor unloads and immediately
+    // returns to the same map. Only a new click may become visible again.
+    void unload(unsigned id,bool host){
+        if(host)rows_.clear();else rows_.erase(id);
+    }
     void scope(unsigned host){
         if(host_!=host){rows_.clear();watermarks_.clear();host_=host;}
     }
