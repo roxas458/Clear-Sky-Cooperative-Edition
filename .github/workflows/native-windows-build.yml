@@ -172,6 +172,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python ci/native_compatibility.py --dll build/Release/csce_bridge.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Restore engine dependencies

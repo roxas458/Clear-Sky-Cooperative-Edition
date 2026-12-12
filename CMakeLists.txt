@@ -311,3 +311,16 @@ set_tests_properties(npc_bulk_scheduling PROPERTIES TIMEOUT 120)
 add_executable(csce_npc_position_test tests/npc_position_test.cpp)
 add_test(NAME npc_position_reconciliation COMMAND csce_npc_position_test)
 set_tests_properties(npc_position_reconciliation PROPERTIES TIMEOUT 120)
+
+# These standalone tests use assert for both setup and verification. Keep
+# those expressions in optimized builds without changing shipping targets.
+get_property(csce_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(target IN LISTS csce_targets)
+  if(target MATCHES "^csce_.*_test$")
+    if(MSVC)
+      target_compile_options(${target} PRIVATE /UNDEBUG)
+    else()
+      target_compile_options(${target} PRIVATE -UNDEBUG)
+    endif()
+  endif()
+endforeach()
