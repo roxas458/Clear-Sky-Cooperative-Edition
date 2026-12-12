@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cmath>
 #include "csce_actor_profile.hpp"
+#include "csce_exit_token.hpp"
 #include "csce_player_presence.hpp"
 #include "csce_party.hpp"
 #include "csce_peer_markers.hpp"
@@ -367,7 +368,7 @@ struct Hook {
     }
     bool watching_checkpoint=false;
     void campaign_command(const char* args) {
-        if(!checkpoint_request||!checkpoint_status){Msg("[CSCE campaign] Connect to a CST session.");return;}
+        if(!checkpoint_request||!checkpoint_status){Msg("[CSCE campaign] Connect to a CSCE session.");return;}
         std::string cmd=args?args:"";
         if(cmd=="status"){
             char result[160]{};
@@ -1776,7 +1777,7 @@ struct Hook {
             const float edge=static_cast<float>(Device.dwWidth)-24.f;
             const float max_width=static_cast<float>(Device.dwWidth)*.38f;
             font->SetColor(0xffe6d9a8u);
-            const std::string heading="CST | Player #"+std::to_string(peer_choice.sender);
+            const std::string heading="CSCE | Player #"+std::to_string(peer_choice.sender);
             font->Out((std::max)(16.f,edge-font->SizeOf_(heading.c_str())),108.f,"%s",heading.c_str());
             std::istringstream words(text);std::string word,line;float y=132.f;unsigned lines=0;
             while(words>>word){
@@ -1799,27 +1800,31 @@ struct Hook {
             font->SetColor(color);font->Out(x,y,"%s",text.c_str());y+=step;
         };
         if(!native_panel.open){
-            row("F9  |  Clear Sky Together",0xff9ee7ff);
+            row("F9  |  Clear Sky: Cooperative Edition",0xff9ee7ff);
             font->OnRender();return;
         }
         csce_party::Snapshot roster;
         const auto c=native_context(roster);
         native_panel.reconcile(c);
         using csce_native_ui::Page;
-        row("CLEAR SKY TOGETHER 0.79.0",0xff9ee7ff);
+        row("Clear Sky: Cooperative Edition",0xff9ee7ff);
         row(std::string("[ < ]  ")+csce_native_ui::page_name(native_panel.page)+"  [ > ]",0xffb7d99b);
         row("Left/Right: tabs   Esc/F9: close");
         switch(native_panel.page){
         case Page::Session:
             row(c.connected?(!c.host?"Online | Waiting for host":c.self==c.host?"Online | HOST":"Online | GUEST"):
-                (c.configured?"Waiting for connection / loaded map":"Single player / CST not configured"));
+                (c.configured?"Waiting for connection / loaded map":"Single player / co-op inactive"));
             if(c.configured){
                 row("Player: "+env("CST_NAME"));
                 row("Server: "+env("CST_IP")+":"+env("CST_PORT"));
             }
-            row("Host/Join: use CST_LAUNCHER.exe");
+            row("Host or join via the Cooperative menu");
             row("Load a save to activate the bridge.");
             row("Reconnect is handled by the bridge.");
+            if(travel_enabled){
+                row(travel_waiting?"Group travel pending":"Group travel enabled");
+                if(!travel_hud.empty())row(travel_hud);
+            }
             break;
         case Page::Team:{
             if(!c.connected){row("No current roster");break;}
@@ -1945,7 +1950,7 @@ struct Hook {
         case Page::Display:
             row(std::string("Gameplay HUD: ")+csce_native_ui::hud_name(native_panel.hud));
             row("Enter: Compact / Full / Hidden");
-            row("Applies to CST overlay only.");
+            row("Applies to the CSCE overlay only.");
             row("Original game HUD is unchanged.");
             break;
         default:break;
@@ -1964,8 +1969,12 @@ struct Hook {
         // Split the old diagnostic summary at its separators, avoiding an
         // unreadably wide single line.
         if(native_panel.hud==csce_native_ui::Hud::Compact){
-            font->Out(16.f,y,"%s",party_view.self?"CST | Online | F9 in pause menu":"CST | Waiting | F9 in pause menu");
+            font->Out(16.f,y,"%s",party_view.self?"CSCE | Online | F9 in pause menu":"CSCE | Waiting | F9 in pause menu");
             y+=24.f;
+            if(!travel_hud.empty()){
+                font->Out(16.f,y,"%s",travel_hud.c_str());
+                y+=24.f;
+            }
         }else if(!hud_text.empty()){
             std::string line;
             size_t pos=0;
@@ -2198,7 +2207,7 @@ struct Hook {
         DWORD ni=GetEnvironmentVariableA("CST_IP",ip,sizeof(ip));
         DWORD nn=GetEnvironmentVariableA("CST_NAME",player,sizeof(player));
         DWORD np=GetEnvironmentVariableA("CST_PORT",port_text,sizeof(port_text));
-        if(!ni||ni>=sizeof(ip)||!nn||nn>=sizeof(player)) { Msg("[CSCE] missing or invalid CST_IP/CST_NAME; start multiplayer from CST_LAUNCHER.exe"); return; }
+        if(!ni||ni>=sizeof(ip)||!nn||nn>=sizeof(player)) { Msg("[CSCE] missing or invalid CST_IP/CST_NAME; start multiplayer from the Cooperative menu"); return; }
         Msg("[CSCE] setup requested: %s:%s as %s",ip,np?port_text:"27040",player);
         unsigned long port=27040;
         if(np) { if(np>=sizeof(port_text)) return; char* end=nullptr; port=std::strtoul(port_text,&end,10); if(*end||!port||port>65535) { Msg("[CSCE] invalid CST_PORT"); return; } }
@@ -2479,7 +2488,7 @@ struct Hook {
         auto map=level.name();
         if(csce_runtime::controller().blocked())return;
         if(!attempted) setup();
-        if(!tick) { if(env("CST_HUD")=="1") hud_text="CST | bridge inactive"; return; }
+        if(!tick) { if(env("CST_HUD")=="1") hud_text="CSCE | bridge inactive"; return; }
         auto now=std::chrono::steady_clock::now();
         if(now>=next) {
             next=now+std::chrono::milliseconds(50);
@@ -2628,10 +2637,10 @@ struct Hook {
             char buffer[8192]{}; status(buffer,sizeof(buffer)); Msg("[CSCE] %s",buffer);
             if(env("CST_HUD")=="1") {
                 std::string state(buffer);
-                if(state.rfind("STATE ",0)==0) { hud_text="CST | Online | other players on map: "+std::to_string(count); if(visuals) hud_text+=" | models: "+std::to_string(ready_models); hud_text+=coop_hud+npc_hud+inter_hud+dynamic_hud+story_hud+zone_hud+travel_hud; if(inv_enabled)hud_text+=" | Inv lab"+stash_hud; }
-                else if(state.rfind("ERROR",0)==0) hud_text="CST | Connection error";
-                else if(state=="RECONNECTING") hud_text="CST | Reconnecting";
-                else hud_text="CST | Connecting";
+                if(state.rfind("STATE ",0)==0) { hud_text="CSCE | Online | other players on map: "+std::to_string(count); if(visuals) hud_text+=" | models: "+std::to_string(ready_models); hud_text+=coop_hud+npc_hud+inter_hud+dynamic_hud+story_hud+zone_hud+travel_hud; if(inv_enabled)hud_text+=" | Inv lab"+stash_hud; }
+                else if(state.rfind("ERROR",0)==0) hud_text="CSCE | Connection error";
+                else if(state=="RECONNECTING") hud_text="CSCE | Reconnecting";
+                else hud_text="CSCE | Connecting";
             } else hud_text.clear();
             if(world_read) {
                 if(world_status) { char result[128]{}; if(world_status(result,sizeof(result))>=0) Msg("[CSCE] world status=%s role=%d",result,world_role?world_role():0); }

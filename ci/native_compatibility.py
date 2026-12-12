@@ -26,6 +26,8 @@ def validate_source():
     check(lookups and lookups <= EXPECTED_EXPORTS,
           "Unknown legacy bridge lookup: " + str(sorted(lookups - EXPECTED_EXPORTS)))
     check('L"csce_bridge.dll"' in hook, "Engine must load the renamed bridge")
+    check("clear sky together" not in hook.lower() and "cst_launcher.exe" not in hook.lower(),
+          "Obsolete title or retired launcher in the native UI")
     workflow = read(".github/workflows/native-windows-build.yml")
     scripts = set(re.findall(r"\b(?:ci|tests)/[\w.-]+\.py\b", workflow))
     for path in scripts:
