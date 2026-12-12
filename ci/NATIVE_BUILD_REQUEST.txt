@@ -1,4 +1,4 @@
-CSCE — actor reload, native playback and optimized regressions
+CSCE — snapshot performance, dialogue, group travel and the packaged playtest tools
 Requested full Windows x64 Debug/Release, CTest, TCP/DLL and OpenXRay integration build.
-Source baseline: c59de68ab1c23f8d3f7a8d03a98e40c8fa6c150c
+Source baseline: dd183fed7cdd6ada698d169a30fca653be28222a
 Retain experimental distribution 0.79.0 until validation; no automatic release.
