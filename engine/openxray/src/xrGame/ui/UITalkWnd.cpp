@@ -45,9 +45,12 @@ void CUITalkWnd::InitTalkWnd()
 
 void CUITalkWnd::InitTalkDialog()
 {
-    m_pActor = Actor();
-    if (m_pActor && !m_pActor->IsTalking())
+    m_pActor = g_actor;
+    if (!m_pActor || m_pActor->getDestroy() || !m_pActor->IsTalking() || !m_pActor->GetTalkPartner())
+    {
+        m_pActor = nullptr;
         return;
+    }
 
     m_pOurInvOwner = smart_cast<CInventoryOwner*>(m_pActor);
     m_pOthersInvOwner = m_pActor->GetTalkPartner();
@@ -67,8 +70,12 @@ void CUITalkWnd::InitTalkDialog()
     UITalkDialogWnd->ClearAll();
 
     InitOthersStartDialog();
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
     NeedUpdateQuestions();
     Update();
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
 
     UITalkDialogWnd->mechanic_mode = m_pOthersInvOwner->SpecificCharacter().upgrade_mechanic();
     UITalkDialogWnd->SetOsoznanieMode(m_pOthersInvOwner->NeedOsoznanieMode());
@@ -169,7 +176,11 @@ void CUITalkWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
 //////////////////////////////////////////////////////////////////////////
 void UpdateCameraDirection(CGameObject* pTo)
 {
-    CCameraBase* cam = Actor()->cam_Active();
+    if (!pTo || !cst_dialog_actor(g_actor))
+        return;
+    CCameraBase* cam = g_actor->cam_Active();
+    if (!cam)
+        return;
 
     Fvector des_dir;
     Fvector des_pt;
@@ -191,17 +202,10 @@ void UpdateCameraDirection(CGameObject* pTo)
 void CUITalkWnd::Update()
 {
     //остановить разговор, если нужно
-    if (g_actor && m_pActor && !m_pActor->IsTalking())
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner) || !m_pOurInvOwner)
     {
         StopTalk();
-    }
-    else
-    {
-        CGameObject* pOurGO = smart_cast<CGameObject*>(m_pOurInvOwner);
-        CGameObject* pOtherGO = smart_cast<CGameObject*>(m_pOthersInvOwner);
-
-        if (NULL == pOurGO || NULL == pOtherGO)
-            HideDialog();
+        return;
     }
 
     CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
@@ -215,7 +219,11 @@ void CUITalkWnd::Update()
     {
         UpdateQuestions();
     }
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
     inherited::Update();
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
     UpdateCameraDirection(smart_cast<CGameObject*>(m_pOthersInvOwner));
 
     UITalkDialogWnd->UpdateButtonsLayout(!CanStopTalk(), m_pOthersInvOwner->IsTradeEnabled());
@@ -236,24 +244,24 @@ void CUITalkWnd::Show(bool status)
     if (status)
     {
         InitTalkDialog();
-        InventoryUtilities::SendInfoToLuaScripts("ui_talk_show");
+        if (cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+            InventoryUtilities::SendInfoToLuaScripts("ui_talk_show");
     }
     else
     {
         StopSnd();
         UITalkDialogWnd->Hide();
         cst_talk_close();
-        InventoryUtilities::SendInfoToLuaScripts("ui_talk_hide");
+        if (cst_dialog_actor(m_pActor))
+            InventoryUtilities::SendInfoToLuaScripts("ui_talk_hide");
 
-        if (m_pActor)
-        {
-            ToTopicMode();
-
-            if (m_pActor->IsTalking())
-                m_pActor->StopTalk();
-
-            m_pActor = NULL;
-        }
+        ToTopicMode();
+        if (cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+            m_pActor->StopTalk();
+        m_pActor = nullptr;
+        m_pOurInvOwner = m_pOthersInvOwner = nullptr;
+        m_pOurDialogManager = m_pOthersDialogManager = nullptr;
+        m_bNeedToUpdateQuestions = false;
     }
 }
 
@@ -261,6 +269,8 @@ bool CUITalkWnd::TopicMode() { return NULL == m_pCurrentDialog.get(); }
 void CUITalkWnd::ToTopicMode() { m_pCurrentDialog = DIALOG_SHARED_PTR((CPhraseDialog*)NULL); }
 void CUITalkWnd::AskQuestion()
 {
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
     if (m_bNeedToUpdateQuestions)
         return; // quick dblclick:(
     const bool cst_topic_selected=TopicMode();
@@ -301,7 +311,7 @@ void CUITalkWnd::SayPhrase(const shared_str& phrase_id)
     AddAnswer(m_pCurrentDialog->GetPhraseText(phrase_id), m_pOurInvOwner->Name());
     m_pOurDialogManager->SayPhrase(m_pCurrentDialog, phrase_id);
     //если диалог завершился, перейти в режим выбора темы
-    if (m_pCurrentDialog->IsFinished())
+    if (!m_pCurrentDialog || m_pCurrentDialog->IsFinished())
         ToTopicMode();
 }
 
@@ -320,7 +330,11 @@ void CUITalkWnd::AddAnswer(const shared_str& text, LPCSTR SpeakerName)
     {
         return;
     }
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
     PlaySnd(text.c_str());
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
 
     bool i_am = (0 == xr_strcmp(SpeakerName, m_pOurInvOwner->Name())); // XXX: not reliable when both persons have same names
     UITalkDialogWnd->AddAnswer(SpeakerName, StringTable().translate(text).c_str(), i_am);
@@ -329,6 +343,8 @@ void CUITalkWnd::AddAnswer(const shared_str& text, LPCSTR SpeakerName)
 
 void CUITalkWnd::SwitchToTrade()
 {
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
     if (m_pOurInvOwner->IsTradeEnabled() && m_pOthersInvOwner->IsTradeEnabled())
     {
         CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
@@ -345,6 +361,8 @@ void CUITalkWnd::SwitchToTrade()
 
 void CUITalkWnd::SwitchToUpgrade()
 {
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
     // if ( m_pOurInvOwner->IsInvUpgradeEnabled() && m_pOthersInvOwner->IsInvUpgradeEnabled() )
     {
         CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());
@@ -361,6 +379,8 @@ void CUITalkWnd::SwitchToUpgrade()
 
 bool CUITalkWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return false;
     if (inherited::OnKeyboardAction(dik, keyboard_action))
         return true;
 
@@ -440,6 +460,8 @@ bool CUITalkWnd::OnControllerAction(int axis, const ControllerAxisState& state, 
 
 void CUITalkWnd::PlaySnd(LPCSTR text)
 {
+    if (!cst_dialog_pair(m_pActor, m_pOthersInvOwner))
+        return;
     u32 text_len = xr_strlen(text);
     if (text_len == 0)
     {
@@ -463,7 +485,7 @@ void CUITalkWnd::PlaySnd(LPCSTR text)
     //	strconcat( sizeof(fn), fn, "characters_voice" DELIMITER "dialogs" DELIMITER, text2, ".ogg" );
 
     StopSnd();
-    if (FS.exist("$game_sounds$", fn))
+    if (cst_dialog_pair(m_pActor, m_pOthersInvOwner) && FS.exist("$game_sounds$", fn))
     {
         VERIFY(m_pActor);
         if (!m_pActor->OnDialogSoundHandlerStart(m_pOthersInvOwner, fn))
@@ -479,7 +501,7 @@ void CUITalkWnd::PlaySnd(LPCSTR text)
 
 void CUITalkWnd::StopSnd()
 {
-    if (m_pActor && m_pActor->OnDialogSoundHandlerStop(m_pOthersInvOwner))
+    if (cst_dialog_pair(m_pActor, m_pOthersInvOwner) && m_pActor->OnDialogSoundHandlerStop(m_pOthersInvOwner))
         return;
 
     if (m_sound._feedback())
@@ -496,5 +518,6 @@ void CUITalkWnd::Stop() {}
 
 bool CUITalkWnd::CanStopTalk() const
 {
-    return !m_pOurInvOwner->bDisableBreakDialog && !m_pOthersInvOwner->bDisableBreakDialog;
+    return !cst_dialog_pair(m_pActor, m_pOthersInvOwner) || !m_pOurInvOwner ||
+        (!m_pOurInvOwner->bDisableBreakDialog && !m_pOthersInvOwner->bDisableBreakDialog);
 }

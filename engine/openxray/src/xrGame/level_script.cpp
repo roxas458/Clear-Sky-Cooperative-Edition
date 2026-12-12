@@ -440,29 +440,35 @@ void iterate_sounds2(LPCSTR prefix, u32 max_count, luabind::object object, luabi
 #include "ActorEffector.h"
 float add_cam_effector(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func)
 {
+    if (!g_actor || g_actor->getDestroy()) return 0.f;
     CAnimatorCamEffectorScriptCB* e = xr_new<CAnimatorCamEffectorScriptCB>(cb_func);
     e->SetType((ECamEffectorType)id);
     e->SetCyclic(cyclic);
     e->Start(fn);
-    Actor()->Cameras().AddCamEffector(e);
+    g_actor->Cameras().AddCamEffector(e);
     return e->GetAnimatorLength();
 }
 
 void cst_camera_started(const char* name,int id,const void* effector);
 float add_cam_effector2(LPCSTR fn, int id, bool cyclic, LPCSTR cb_func, float cam_fov)
 {
+    if (!g_actor || g_actor->getDestroy()) return 0.f;
     CAnimatorCamEffectorScriptCB* e = xr_new<CAnimatorCamEffectorScriptCB>(cb_func);
     e->m_bAbsolutePositioning = true;
     e->m_fov = cam_fov;
     e->SetType((ECamEffectorType)id);
     e->SetCyclic(cyclic);
     e->Start(fn);
-    Actor()->Cameras().AddCamEffector(e);
+    g_actor->Cameras().AddCamEffector(e);
     cst_camera_started(fn,id,e);
     return e->GetAnimatorLength();
 }
 
-void remove_cam_effector(int id) { Actor()->Cameras().RemoveCamEffector((ECamEffectorType)id); }
+void remove_cam_effector(int id)
+{
+    if (g_actor && !g_actor->getDestroy())
+        g_actor->Cameras().RemoveCamEffector((ECamEffectorType)id);
+}
 float get_snd_volume() { return psSoundVFactor; }
 void set_snd_volume(float v)
 {

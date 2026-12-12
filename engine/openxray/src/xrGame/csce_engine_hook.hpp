@@ -273,6 +273,9 @@ struct Hook {
     std::uint64_t dialogue_revision=0;
     std::string dialogue_notice="Dialogue: waiting";
     csce_dialogue::Sample guest_dialogue_sent;
+    std::chrono::steady_clock::time_point next_capture{};
+    unsigned last_choice_sender=0;
+    uint64_t last_choice_serial=0;
     csce_dialogue::Sample guest_dialogue_request(){
         csce_dialogue::Sample next;
         const auto talk=::cst_talk_sample();
@@ -337,8 +340,6 @@ struct Hook {
             csce_dialogue::ChoiceView received;
             if(dialogue_choice_read(selected,sizeof(selected))>0&&csce_dialogue::choice_decode(selected,received)&&
                received.sender&&g_pGameLevel&&received.choice.map==Level().name().c_str()){
-                static unsigned last_choice_sender=0;
-                static uint64_t last_choice_serial=0;
                 if(last_choice_sender!=received.sender||last_choice_serial!=received.choice.serial){
                     last_choice_sender=received.sender;last_choice_serial=received.choice.serial;
                     Msg("[CSCE dialogue choice] sender=%u serial=%llu key=%s",received.sender,
@@ -1733,8 +1734,8 @@ struct Hook {
         // The game-level frame can be suspended while the original menu is open.
         // Complete the save rescan on the main thread, never the network thread.
         if(watching_checkpoint)checkpoint_frame();
-        scene_frame();
-        dialogue_frame();
+        // This pump can run during actor teardown or without a level.
+        // Scene and dialogue capture belong to the ready level frame.
         char team_reply[256]{};
         if(teamplay_result&&teamplay_result(team_reply,sizeof(team_reply))>0)
             native_notice=std::string("Server: ")+team_reply;
@@ -2143,6 +2144,7 @@ struct Hook {
         ::cst_talk_close();::cst_talk_choice_reset();
         ::cst_camera_reset();::cst_camera_follow_reset();
         peer_choice={};dialogue_host=0;dialogue_revision=0;
+        next_capture={};last_choice_sender=0;last_choice_serial=0;watching_checkpoint=false;
         dialogue_notice="Dialogue: waiting";scene_notice="Host camera: waiting";
         Msg("[CSCE reload] begin: invalidate old world before object removal");
         native_close();native_ready_pending=false;
@@ -2161,6 +2163,7 @@ struct Hook {
     }
     void shutdown() {
         release_hud();
+        next_capture={};last_choice_sender=0;last_choice_serial=0;
         csce_shutdown::write("CST HUD disabled before shutdown");
         world_scratch.release();zone_scratch.release();story_scratch.release();dynamic_scratch.release();
         perf_zone={};perf_story={};perf_dynamic={};
@@ -2252,6 +2255,9 @@ struct Hook {
         if(!clear||!start||!tick||!status||!stop||!remotes||!start(ip,static_cast<unsigned>(port),player)) {
             Msg("[CSCE] bridge initialization failed"); shutdown(); attempted=true; return;
         }
+        // Role is also needed by dialogue, scenes, story and remote players
+        // in sessions that never request the large NPC snapshot.
+        world_role=reinterpret_cast<WorldRole>(GetProcAddress(module,"cst_world_role"));
         capture_world=env("CST_ALIFE_CAPTURE")=="1";
         npc_visuals=env("CST_NPC_VISUALS")=="1";
         for(unsigned i=0;i<2;++i) {
@@ -2265,7 +2271,6 @@ struct Hook {
         if(capture_world || native_npc || npc_visuals || env("CST_WORLD_DIAGNOSTICS")=="1") {
             auto enable=reinterpret_cast<WorldEnable>(GetProcAddress(module,"cst_world_enable"));
             auto read=reinterpret_cast<Status>(GetProcAddress(module,"cst_world_read"));
-            world_role=reinterpret_cast<WorldRole>(GetProcAddress(module,"cst_world_role"));
             world_status=reinterpret_cast<Status>(GetProcAddress(module,"cst_world_status"));
             world_submit=reinterpret_cast<WorldSubmit>(GetProcAddress(module,"cst_world_submit"));
             if(enable && read && enable(1)) world_read=read;
@@ -2341,7 +2346,7 @@ struct Hook {
         }
     }
     void npc_frame(CLevel& level,CActor& actor,const char* map,std::chrono::steady_clock::time_point now) {
-        if(!world_role || world_role()!=1) return;
+        if(!world_read || !world_role || world_role()!=1) return;
         if(!actor.GetSpatialData().space) {clear_npc();return;}
         // Native AI consumes replica.records directly. Avoid copying and
         // interpolating every detailed NPC solely for disabled previews.
@@ -2515,6 +2520,13 @@ struct Hook {
             }
         }
         world_frame(level,map.c_str(),now);
+        // Keep captures alive in normal play with the main menu closed.
+        // Renew the 1.25 s NPC hold without searching the roster every frame.
+        if (cst_actor_ready && now >= next_capture) {
+            next_capture=now+std::chrono::milliseconds(200);
+            scene_frame();
+            dialogue_frame();
+        }
         session_frame(level,*actor,map.c_str(),now);
         inventory_frame(level,*actor,map.c_str(),now);
         interactions_frame(level,*actor,map.c_str(),now);

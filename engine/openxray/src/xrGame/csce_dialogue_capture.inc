@@ -6,10 +6,23 @@ csce_dialogue::Capture cst_talk_capture;
 csce_dialogue::Choice cst_clicked_choice;
 csce_dialogue::Clock::time_point cst_clicked_at{};
 uint64_t cst_clicked_serial=0;
+uint64_t cst_talk_incarnation=0;
+
+// The engine can keep a dialog window alive across net_Destroy. Check the
+// global first, then its incarnation, before touching any cached pointers.
+bool cst_dialog_actor(CActor* actor){
+    return actor&&actor==g_actor&&!actor->getDestroy()&&
+        actor->cst_incarnation()==cst_talk_incarnation&&
+        (!ClearSkyMode||(g_pGameLevel&&Level().cst_hud_world.ready()));
+}
+bool cst_dialog_pair(CActor* actor,CInventoryOwner* other){
+    return cst_dialog_actor(actor)&&other&&actor->IsTalking()&&actor->GetTalkPartner()==other;
+}
 }
 void cst_talk_begin(unsigned npc){
     cst_talk_capture.close();
-    if(ClearSkyMode&&g_pGameLevel&&IsGameTypeSingle()&&g_actor&&g_actor->IsTalking())
+    cst_talk_incarnation=g_actor?g_actor->cst_incarnation():0;
+    if(ClearSkyMode&&cst_dialog_actor(g_actor)&&IsGameTypeSingle()&&g_actor->IsTalking())
         cst_talk_capture.begin(Level().name().c_str(),npc);
 }
 void cst_talk_line(unsigned speaker,const char* dialog,const char* text){
@@ -19,7 +32,7 @@ void cst_talk_choice(const char* dialog,const char* choice){
     if(dialog&&choice)cst_talk_capture.choose(dialog,choice);
 }
 void cst_talk_clicked(const char* key){
-    if(!key||!g_pGameLevel||!IsGameTypeSingle()||!g_actor)return;
+    if(!key||!g_pGameLevel||!IsGameTypeSingle()||!cst_dialog_actor(g_actor))return;
     const auto& sample=cst_talk_capture.sample();
     const std::string map=Level().name().c_str();
     if(!g_actor->IsTalking()&&(!sample.active||sample.map!=map))return;
@@ -46,7 +59,7 @@ std::string cst_talk_choice_text(const std::string& key){
 void cst_talk_choice_reset(){cst_clicked_choice={};cst_clicked_at={};}
 void cst_talk_close(){cst_talk_capture.close();}
 csce_dialogue::Sample cst_talk_sample(){
-    if(!g_pGameLevel||!IsGameTypeSingle()||!g_actor||!g_actor->IsTalking()||
+    if(!g_pGameLevel||!IsGameTypeSingle()||!cst_dialog_actor(g_actor)||!g_actor->IsTalking()||
         (cst_talk_capture.sample().active&&cst_talk_capture.sample().map!=Level().name().c_str()))
         cst_talk_close();
     return cst_talk_capture.sample();
